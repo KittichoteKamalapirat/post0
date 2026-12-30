@@ -11,6 +11,7 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { Button } from '@post0/react/form/button';
 import { useToaster } from '@post0/react/toaster/toaster';
+import { useUser } from '@post0/frontend/components/layout/user.context';
 import { useVariables } from '@post0/react/helpers/variable.context';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 const GenerateTab = observer(({ store }: any) => {
@@ -18,10 +19,11 @@ const GenerateTab = observer(({ store }: any) => {
   const [image, setImage] = React.useState(null);
   const [loading, setLoading] = React.useState(false);
   const { billingEnabled } = useVariables();
+  const user = useUser();
   const fetch = useFetch();
   const toast = useToaster();
   const loadCredits = useCallback(async () => {
-    if (!billingEnabled) {
+    if (!billingEnabled && !user?.workspacePlan) {
       return {
         credits: 1000,
       };
@@ -31,7 +33,7 @@ const GenerateTab = observer(({ store }: any) => {
         method: 'GET',
       })
     ).json();
-  }, []);
+  }, [billingEnabled, user?.workspacePlan]);
   const { data, mutate } = useSWR('copilot-credits', loadCredits);
   const t = useT();
 
@@ -54,7 +56,11 @@ const GenerateTab = observer(({ store }: any) => {
     });
     setLoading(false);
     if (!req.ok) {
-      alert('Something went wrong, please try again later...');
+      const error = await req.json().catch(() => ({}));
+      toast.show(
+        error?.message || t('something_went_wrong', 'Something went wrong'),
+        'warning'
+      );
       return;
     }
     mutate();

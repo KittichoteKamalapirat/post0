@@ -41,6 +41,14 @@ const table = (rows: Row[], unique: string[], defaults: () => Row) => {
         ? [{ _sum: { credits: found.reduce((n, row) => n + row.credits, 0) } }]
         : [];
     },
+    create: async ({ data }: Row) => {
+      const row = { ...defaults(), ...data };
+      rows.push(row);
+      return { ...row };
+    },
+    delete: async ({ where }: Row) => {
+      rows.splice(rows.findIndex((row) => matches(row, where)), 1);
+    },
     upsert: async ({ where, create, select }: Row) => {
       let row = rows.find((p) => matches(p, where));
       if (!row) {
@@ -82,12 +90,13 @@ const table = (rows: Row[], unique: string[], defaults: () => Row) => {
 };
 
 // the real repository and service over rows kept in memory
-export const ledger = () => {
+export const ledger = (post0Access = {} as any) => {
   const credits: Row[] = [];
   const purchases: Row[] = [];
   let next = 0;
   const creditModel = {
     credits: table(credits, ['id'], () => ({
+      id: `credit-${++next}`,
       createdAt: new Date(),
       allowanceCredits: null,
     })),
@@ -113,6 +122,6 @@ export const ledger = () => {
   return {
     credits,
     purchases,
-    service: new SubscriptionService(repository, {} as any, {} as any),
+    service: new SubscriptionService(repository, {} as any, {} as any, post0Access),
   };
 };

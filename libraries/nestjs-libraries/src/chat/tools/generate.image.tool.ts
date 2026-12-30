@@ -1,7 +1,7 @@
 import { AgentToolInterface } from '@post0/nestjs-libraries/chat/agent.tool.interface';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { MediaService } from '@post0/nestjs-libraries/database/prisma/media/media.service';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { checkAuth } from '@post0/nestjs-libraries/chat/auth.context';
@@ -71,6 +71,9 @@ export class GenerateImageTool implements AgentToolInterface {
             file
           );
         } catch (err) {
+          if (err instanceof HttpException && err.getStatus() === 429) {
+            return { error: err.message };
+          }
           return {
             error: `Image generation failed: ${
               err instanceof Error ? err.message : String(err)

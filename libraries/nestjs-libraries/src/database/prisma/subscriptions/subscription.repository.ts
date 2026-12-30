@@ -275,7 +275,7 @@ export class SubscriptionRepository {
   }
 
   async useCredit<T>(
-    org: Organization,
+    org: Pick<Organization, 'id'>,
     type = 'ai_images',
     func: () => Promise<T>
   ) {

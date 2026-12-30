@@ -125,7 +125,7 @@ integration('SEO in PostgreSQL', () => {
         };
       },
     };
-    const ledger = new SubscriptionService(credits, null!, null!);
+    const ledger = new SubscriptionService(credits, null!, null!, null!);
     const subscription = {
       usedCredits: credits.getCreditsFrom.bind(credits),
       extraCredits: ledger.extraCredits.bind(ledger),
@@ -633,7 +633,7 @@ integration('SEO in PostgreSQL', () => {
   it('spends bought credits after the allowance and counts a checkout once', async () => {
     const org = await workspace();
     const other = await workspace();
-    const ledger = new SubscriptionService(credits, null!, null!);
+    const ledger = new SubscriptionService(credits, null!, null!, null!);
     const purchase = {
       organizationId: org,
       type: 'seo_credits',
