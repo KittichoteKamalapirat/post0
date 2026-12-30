@@ -218,10 +218,13 @@ export class ToolsService {
     return { left: Math.max(0, limit - used), limit };
   }
 
-  // A plan that cannot be looked up counts as Free, so an outage at the store
-  // never opens the paid part
+  // The plan the customer sees. One that cannot be looked up counts as Free, so
+  // an outage at the store never opens the paid part
   private async isPro(org: string) {
     try {
+      if (this._post0AccessService.enabled()) {
+        return await this._post0AccessService.hasActivePro(org);
+      }
       return (
         (await this._post0AccessService.planTier(
           org,
