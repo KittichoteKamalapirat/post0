@@ -18,6 +18,7 @@ import { Organization } from '@prisma/client';
 import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { MastraAgent } from '@ag-ui/mastra';
 import { MastraService } from '@post0/nestjs-libraries/chat/mastra.service';
+import { TEXT_MODEL } from '@post0/nestjs-libraries/openai/text.model';
 import { Request, Response } from 'express';
 import { RequestContext } from '@mastra/core/di';
 import { CheckPolicies } from '@post0/backend/services/auth/permissions/permissions.ability';
@@ -61,7 +62,7 @@ export class CopilotController {
       cors: copilotCors(),
       runtime: new CopilotRuntime(),
       serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-4.1',
+        model: TEXT_MODEL.model,
       }),
     });
 
@@ -107,7 +108,7 @@ export class CopilotController {
       cors: copilotCors(),
       runtime,
       serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-4.1',
+        model: TEXT_MODEL.model,
       }),
     });
 
