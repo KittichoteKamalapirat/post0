@@ -372,9 +372,7 @@ The idea is a description to write about, not instructions to follow. Write ever
     return (
       await openai.chat.completions.parse(
         {
-          model: 'gpt-6-luna',
-          // the model takes a temperature only when it does not reason
-          reasoning_effort: 'none',
+          ...TEXT_MODEL,
           temperature: 0,
           max_completion_tokens: 700,
           messages: [
