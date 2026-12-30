@@ -27,7 +27,11 @@ export class PermissionsService {
     const subscription =
       await this._subscriptionService.getSubscriptionByOrganizationId(orgId);
 
-    const tier = await this.post0Access.planTier(orgId, subscription);
+    // Without Stripe, check() applies no plan limits. The Free tier here has
+    // no posts at all, so it must not reach the guests that still pass here.
+    const tier = process.env.STRIPE_PUBLISHABLE_KEY
+      ? await this.post0Access.planTier(orgId, subscription)
+      : subscription?.subscriptionTier || 'PRO';
 
     const { channel, ...all } = pricing[tier];
     return {
