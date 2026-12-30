@@ -1128,6 +1128,8 @@ export class IntegrationRepository {
       }),
       // nothing else refers to a saved link, its channel rows go with it
       this._prisma.inspiration.deleteMany({ where }),
+      // the lines it scored, their link to a post goes with them
+      this._prisma.hookScore.deleteMany({ where }),
       // runs and items go with their listener
       this._prisma.listener.deleteMany({ where }),
       // its checks stay, no longer linked to it

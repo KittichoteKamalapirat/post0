@@ -40,6 +40,7 @@ model Organization {
   github              GitHub[]
   Integration         Integration[]
   inspirations        Inspiration[]
+  hookScores          HookScore[]
   listeners           Listener[]
   media               Media[]
   buyerOrganization   MessagesGroup[]
@@ -604,6 +605,7 @@ model Post {
   submittedForOrder          Orders?                   @relation(fields: [submittedForOrderId], references: [id])
   submittedForOrganization   Organization?             @relation("submittedForOrg", fields: [submittedForOrganizationId], references: [id])
   tags                       TagsPosts[]
+  hookScore                  HookScorePosts?
 
   @@index([group])
   @@index([batchId])
@@ -831,6 +833,30 @@ model InspirationChannels {
 
   @@id([inspirationId, integrationId])
   @@index([integrationId])
+}
+
+// A first line that was scored before it was posted, and the posts made with it.
+// The views of those posts are read live and never kept here
+model HookScore {
+  id             String           @id @default(uuid())
+  organizationId String
+  line           String
+  score          Int
+  kind           String
+  createdAt      DateTime         @default(now())
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  posts          HookScorePosts[]
+
+  @@index([organizationId, line])
+}
+
+model HookScorePosts {
+  postId      String    @id
+  hookScoreId String
+  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hookScore   HookScore @relation(fields: [hookScoreId], references: [id], onDelete: Cascade)
+
+  @@index([hookScoreId])
 }
 
 model Webhooks {

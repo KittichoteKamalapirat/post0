@@ -25,59 +25,76 @@ import {
   seen,
   Working,
 } from '@post0/frontend/components/design/working';
-import { useHookTest } from '@post0/frontend/components/tools/use.tools';
+import {
+  useHookTest,
+  useLinkHook,
+} from '@post0/frontend/components/tools/use.tools';
+import { useOpenComposer } from '@post0/frontend/components/launches/helpers/use.open.composer';
+import { UpgradeButton } from '@post0/frontend/components/seo/seo.weekly';
 import { drawHookCard } from '@post0/frontend/components/tools/hook.card';
 import { HOOK_LENGTH } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import type {
   HookResult,
-  Tries,
+  HookTries,
   HookVersion,
 } from '@post0/frontend/components/tools/tools.types';
 
-const VersionRow: FC<{ version: HookVersion; onCopy: () => void }> = ({
-  version,
-  onCopy,
-}) => {
+// One of the lines to post: a stronger one, or the writer's own
+const LineOption: FC<{
+  option: HookVersion;
+  note?: string;
+  picked: boolean;
+  onPick: () => void;
+}> = ({ option, note, picked, onPick }) => {
   const t = useT();
   return (
-    <li className="flex items-center gap-[14px] py-[14px]">
+    <label className="flex cursor-pointer items-center gap-[14px] py-[14px]">
+      <input
+        type="radio"
+        name="hook-line-pick"
+        checked={picked}
+        onChange={onPick}
+        className="h-[20px] w-[20px] shrink-0 accent-[var(--post0-ink)]"
+      />
+      <span className="flex-1 min-w-0 text-[16px] leading-[1.35] font-[600] [overflow-wrap:anywhere]">
+        {option.line}
+        {note && (
+          <span className="mt-[2px] block text-[13px] font-[500] text-post0-muted">
+            {note}
+          </span>
+        )}
+      </span>
       <span
         className={clsx(
-          'shrink-0 w-[44px] text-[26px] leading-none font-[700] tracking-[-0.03em] tabular-nums',
-          scoreBand(version.score).className
+          'shrink-0 text-[26px] leading-none font-[700] tracking-[-0.03em] tabular-nums',
+          scoreBand(option.score).className
         )}
         role="img"
         aria-label={t('hook_score_label', '{{score}} out of 100', {
-          score: version.score,
+          score: option.score,
         })}
       >
-        {version.score}
+        {option.score}
       </span>
-      <span className="flex-1 min-w-0 text-[16px] leading-[1.35] font-[600] [overflow-wrap:anywhere]">
-        {version.line}
-      </span>
-      <button
-        type="button"
-        onClick={onCopy}
-        className={`${pillOutlineClassName} inline-flex shrink-0 h-[44px] px-[16px] text-[14px]`}
-      >
-        {t('copy', 'Copy')}
-      </button>
-    </li>
+    </label>
   );
 };
 
 export const HookTest: FC<{
-  tries: Tries;
-  onTested: (tries: Tries) => void;
+  tries: HookTries;
+  onTested: (tries: HookTries) => void;
   onRefused: () => void;
-}> = ({ tries, onTested, onRefused }) => {
+  onPosted: (channels: string[]) => void;
+}> = ({ tries, onTested, onRefused, onPosted }) => {
   const t = useT();
   const toaster = useToaster();
   const testHook = useHookTest();
+  const linkHook = useLinkHook();
+  const compose = useOpenComposer();
   const [line, setLine] = useState('');
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<HookResult | null>(null);
+  const [picked, setPicked] = useState<string>();
   // the result takes the place of the form, a screen reader is taken to it
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -100,7 +117,15 @@ export const HookTest: FC<{
       return;
     }
     setResult(data);
-    onTested({ left: data.left, limit: data.limit });
+    // the versions come with the best first
+    const [best] = data.stronger;
+    setPicked(
+      (
+        data.stronger.find(({ works }) => works) ||
+        (best.score > data.score ? best : data)
+      ).id
+    );
+    onTested({ left: data.left, limit: data.limit, pro: data.pro });
   };
 
   const copy = async (text: string) => {
@@ -139,17 +164,50 @@ export const HookTest: FC<{
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const triesText = t(
-    'hook_tries_left',
-    '{{left}} of {{limit}} free tests left today',
-    { left: tries.left, limit: tries.limit }
-  );
+  // the posts keep the score of their line, to hold it against the real views
+  const post = ({ id, line }: { id: string; line: string }) =>
+    compose([{ content: line }], async (saved, type) => {
+      const { data } = await linkHook(
+        id,
+        saved.map(({ postId }) => postId)
+      );
+      if (!data) {
+        toaster.show(
+          t(
+            'hook_link_failed',
+            'Your post is saved, but we could not keep its score with it.'
+          ),
+          'warning'
+        );
+        return;
+      }
+      // a draft has no day to wait for yet
+      if (type !== 'draft') {
+        onPosted(saved.map(({ integration }) => integration));
+      }
+    }).catch(() =>
+      toaster.show(
+        t('hook_compose_failed', 'Could not open the post. Try again.'),
+        'warning'
+      )
+    );
+
+  const triesText = tries.pro
+    ? t('hook_tries_left_day', '{{left}} of {{limit}} scores left today', {
+        left: tries.left,
+        limit: tries.limit,
+      })
+    : t(
+        'hook_tries_left_month',
+        '{{left}} of {{limit}} free scores left this month',
+        { left: tries.left, limit: tries.limit }
+      );
 
   if (result) {
-    // the versions come with the best first
-    const [best, ...others] = result.stronger;
-    const better = best?.score > result.score;
-    const rows = better ? others : result.stronger;
+    const [best] = result.stronger;
+    const better = best.score > result.score;
+    const options = [...result.stronger, { ...result, works: false }];
+    const choice = options.find(({ id }) => id === picked) || options[0];
     return (
       <div
         ref={resultRef}
@@ -179,48 +237,50 @@ export const HookTest: FC<{
             </>
           )}
         </BigNumbers>
-        <div className="flex flex-col gap-[14px]">
-          {better && (
-            <ResultCard title={t('hook_use', 'Use this line')}>
-              <p className="mt-[10px] text-[20px] leading-[1.35] font-[600] [overflow-wrap:anywhere]">
-                {best.line}
-              </p>
-              <button
-                type="button"
-                onClick={() => void copy(best.line)}
-                className={`${pillPrimaryClassName} mt-[18px] flex w-full min-h-[56px] px-[20px] text-[17px]`}
-              >
-                {t('hook_copy_line', 'Copy this line')}
-              </button>
-            </ResultCard>
+        <ResultCard title={t('hook_pick', 'Pick your first line')}>
+          <fieldset className={resultRowsClassName}>
+            <legend className="sr-only">
+              {t('hook_pick', 'Pick your first line')}
+            </legend>
+            {options.map((option) => (
+              <LineOption
+                key={option.id}
+                option={option}
+                note={
+                  option.id === result.id
+                    ? t('hook_your_line', 'Your line')
+                    : option.works
+                    ? t('hook_works', 'This kind works for you')
+                    : undefined
+                }
+                picked={option.id === choice.id}
+                onPick={() => setPicked(option.id)}
+              />
+            ))}
+          </fieldset>
+          <button
+            type="button"
+            onClick={() => void post(choice)}
+            className={`${pillPrimaryClassName} mt-[18px] flex w-full min-h-[56px] px-[20px] text-[17px]`}
+          >
+            {t('hook_post_line', 'Post with this line')}
+          </button>
+          {choice.line.includes('[') && (
+            <p className="mt-[10px] text-center text-[13px] text-post0-muted">
+              {t(
+                'hook_brackets',
+                'Change the words in [brackets] to your real numbers before you post.'
+              )}
+            </p>
           )}
-          {rows.length > 0 && (
-            <ResultCard
-              title={
-                better
-                  ? t('hook_others', 'Or one of these')
-                  : t('hook_other_ways', 'Other ways to say it')
-              }
-            >
-              <ul className={resultRowsClassName}>
-                {rows.map((version) => (
-                  <VersionRow
-                    key={version.line}
-                    version={version}
-                    onCopy={() => void copy(version.line)}
-                  />
-                ))}
-              </ul>
-            </ResultCard>
-          )}
-        </div>
+        </ResultCard>
         <Folds>
           <Fold title={t('how_this_works', 'How this works')}>
             <div className={foldTextClassName}>
               <p>
                 {t(
                   'hook_estimate',
-                  'The score is an AI estimate, not a promise of views. Words in [brackets] are for your real numbers.'
+                  'The score looks at your first line only, not at the video. It is an AI estimate, not a promise of views. 7 days after you post, Post0 puts the real views next to it.'
                 )}
               </p>
             </div>
@@ -232,7 +292,14 @@ export const HookTest: FC<{
             onClick={() => setResult(null)}
             className={`${pillOutlineClassName} inline-flex h-[44px] px-[20px] text-[14px]`}
           >
-            {t('hook_another', 'Test another line')}
+            {t('hook_score_another', 'Score another line')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void copy(choice.line)}
+            className={`${pillOutlineClassName} inline-flex h-[44px] px-[20px] text-[14px]`}
+          >
+            {t('hook_copy_line', 'Copy this line')}
           </button>
           <button
             type="button"
@@ -271,12 +338,12 @@ export const HookTest: FC<{
       }}
     >
       <h2 className="mb-[8px] text-center text-[32px] leading-[1.15] font-[700] tracking-[-0.03em] mobile:text-[26px]">
-        {t('hook_title', 'Will your first line stop the scroll?')}
+        {t('hook_video_title', 'Will people stop for your video?')}
       </h2>
       <p className="mb-[20px] text-center text-[15px] text-post0-muted">
         {t(
-          'hook_subtitle',
-          'Get a score out of 100 and three stronger versions.'
+          'hook_video_subtitle',
+          'Get a score before you post. Then see if it was right.'
         )}
       </p>
       <div className="max-w-[760px] mx-auto p-[16px] rounded-[18px] bg-white border border-post0-line shadow-[0_12px_32px_rgba(36,43,46,0.07)] focus-within:ring-2 focus-within:ring-post0-ink">
@@ -302,9 +369,14 @@ export const HookTest: FC<{
           <span role="status" className="text-[13px] text-post0-muted">
             {tries.left > 0
               ? triesText
+              : tries.pro
+              ? t(
+                  'hook_no_tries_day',
+                  'You used all your scores for today. Come back tomorrow.'
+                )
               : t(
-                  'hook_no_tries',
-                  'You used all your free tests for today. Come back tomorrow.'
+                  'hook_no_tries_month',
+                  'You used all your free scores for this month. Pro gives you 10 a day.'
                 )}
           </span>
           <button
@@ -312,9 +384,14 @@ export const HookTest: FC<{
             disabled={!ready}
             className={`${pillPrimaryClassName} inline-flex ms-auto h-[44px] px-[20px] text-[14px] mobile:w-full`}
           >
-            {t('hook_test', 'Test my line')}
+            {t('hook_score_it', 'Score it')}
           </button>
         </div>
+        {!tries.pro && !tries.left && (
+          <div className="mt-[12px]">
+            <UpgradeButton />
+          </div>
+        )}
       </div>
     </form>
   );

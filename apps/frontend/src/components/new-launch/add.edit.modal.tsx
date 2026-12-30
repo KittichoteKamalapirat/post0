@@ -30,6 +30,11 @@ export interface AddEditModalProps {
   mutate: () => void;
   padding?: string;
   customClose?: () => void;
+  // what was saved, one entry for each channel
+  onSaved?: (
+    posts: { postId: string; integration: string }[],
+    type: string
+  ) => void;
   onlyValues?: Array<{
     content: string;
     id?: string;
