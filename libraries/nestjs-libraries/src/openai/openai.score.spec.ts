@@ -26,7 +26,7 @@ describe('OpenaiService.scoreConversations', () => {
             id: 'chatcmpl-test',
             object: 'chat.completion',
             created: 0,
-            model: 'gpt-4.1',
+            model: 'gpt-6-luna',
             choices: [{ index: 0, message, finish_reason: finishReason }],
           })
         );
