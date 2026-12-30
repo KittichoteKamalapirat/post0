@@ -8,7 +8,7 @@ import {
   pillPrimaryClassName,
   Skeleton,
 } from '@post0/frontend/components/design/primitives';
-import { HookTest } from '@post0/frontend/components/tools/hook.score';
+import { ScoreVideo } from '@post0/frontend/components/tools/score.video';
 import { GradeAccount } from '@post0/frontend/components/tools/grade.account';
 import { FormatBreakdown } from '@post0/frontend/components/tools/format.breakdown';
 import { RisingTopicsFinder } from '@post0/frontend/components/tools/rising.topics';
@@ -24,7 +24,7 @@ export const Tools: FC = () => {
   const { data, error, mutate } = useCreatorTools();
   const [tool, setTool] = useState<Tool>('hookTest');
   const names: Record<Tool, string> = {
-    hookTest: t('tools_hook', 'Hook test'),
+    hookTest: t('tools_score_video', 'Score my video'),
     format: t('tools_format', 'Steal this format'),
     rising: t('tools_rising', 'Rising topics'),
     ad: t('tools_ad', 'Score my ad'),
@@ -80,7 +80,8 @@ export const Tools: FC = () => {
       </div>
       {/* all stay on the page, so a switch keeps what was typed and answered */}
       <div hidden={tool !== 'hookTest'}>
-        <HookTest
+        <ScoreVideo
+          {...data.grade}
           tries={data.hookTest}
           onTested={(hookTest) =>
             void mutate((now) => now && { ...now, hookTest }, {

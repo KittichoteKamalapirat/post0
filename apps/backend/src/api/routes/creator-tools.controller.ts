@@ -2,7 +2,9 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -11,7 +13,10 @@ import { ApiTags } from '@nestjs/swagger';
 import { Organization } from '@prisma/client';
 import { GetOrgFromRequest } from '@post0/nestjs-libraries/user/org.from.request';
 import { ToolsService } from '@post0/nestjs-libraries/database/prisma/tools/tools.service';
-import { HookTestDto } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
+import {
+  HookPostsDto,
+  HookTestDto,
+} from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
 import { RisingTopicsDto } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
 import { FormatBreakdownDto } from '@post0/nestjs-libraries/dtos/tools/format.breakdown.dto';
@@ -32,6 +37,23 @@ export class CreatorToolsController {
   @Post('/hook-test')
   testHook(@GetOrgFromRequest() org: Organization, @Body() body: HookTestDto) {
     return this._toolsService.testHook(org.id, body);
+  }
+
+  @Post('/hook-test/:id/posts')
+  linkHook(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: HookPostsDto
+  ) {
+    return this._toolsService.linkHook(org.id, id, body);
+  }
+
+  @Get('/hook-results')
+  hookResults(
+    @GetOrgFromRequest() org: Organization,
+    @Query() query: GradeAccountDto
+  ) {
+    return this._toolsService.hookResults(org, query);
   }
 
   @Post('/format')

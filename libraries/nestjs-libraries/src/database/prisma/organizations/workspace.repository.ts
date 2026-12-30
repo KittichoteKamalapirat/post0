@@ -258,6 +258,7 @@ export class WorkspaceRepository {
         await tx.integration.updateMany({ where, data });
         await tx.post.updateMany({ where, data });
         await tx.media.updateMany({ where, data });
+        await tx.hookScore.updateMany({ where, data });
         const carried = await carriedInspirations(tx, sourceId, orgId);
         // a workspace holds a link once, the account's removed ones make room
         await tx.inspiration.deleteMany({

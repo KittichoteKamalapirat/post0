@@ -15,6 +15,7 @@ import type {
   CreatorTools,
   FormatBreakdown,
   HookResult,
+  HookResults,
   RisingTopics,
   WhatNext,
 } from '@post0/frontend/components/tools/tools.types';
@@ -35,6 +36,35 @@ export const useHookTest = () => {
         })
       ),
     []
+  );
+};
+
+// Remembers which posts were made with a scored line
+export const useLinkHook = () => {
+  const fetch = useFetch();
+  return useCallback(
+    (id: string, posts: string[]) =>
+      send<{ linked: boolean }>(
+        fetch(`/creator-tools/hook-test/${id}/posts`, {
+          method: 'POST',
+          body: JSON.stringify({ posts }),
+        })
+      ),
+    []
+  );
+};
+
+// Nothing is read until there is a channel to read
+export const useHookResults = (integration?: string) => {
+  const load = useLoad();
+  return useSWR<HookResults>(
+    integration
+      ? `/creator-tools/hook-results?integration=${encodeURIComponent(
+          integration
+        )}`
+      : null,
+    load,
+    { revalidateOnFocus: false, shouldRetryOnError: false }
   );
 };
 

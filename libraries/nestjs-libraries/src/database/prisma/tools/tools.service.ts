@@ -11,7 +11,11 @@ import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
 import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
 import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import {
+  HOOK_KINDS,
   HOOK_LENGTH,
+  HOOK_RULES,
+  HookKind,
+  HookPostsDto,
   HookTestDto,
 } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
@@ -19,6 +23,9 @@ import { PostsService } from '@post0/nestjs-libraries/database/prisma/posts/post
 import { hook } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.service';
 import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { AnalyticsData } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
+import { HookScoreRepository } from '@post0/nestjs-libraries/database/prisma/tools/hook.score.repository';
+import { Post0AccessService } from '@post0/nestjs-libraries/database/prisma/post0/post0-access.service';
+import { SubscriptionService } from '@post0/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { GradeAccountDto } from '@post0/nestjs-libraries/dtos/tools/grade.account.dto';
 import {
   DataforseoError,
@@ -34,27 +41,42 @@ import { FormatBreakdownDto } from '@post0/nestjs-libraries/dtos/tools/format.br
 
 dayjs.extend(utc);
 
+const PERIODS = {
+  day: { format: 'YYYY-MM-DD', seconds: 24 * 3600 },
+  month: { format: 'YYYY-MM', seconds: 31 * 24 * 3600 },
+} as const;
+
 // Free for the customer and not for us, so a workspace gets this many uses of
-// each tool a UTC day
+// each tool a UTC day or month
 const TOOLS = {
   hookTest: {
     counter: 'hookTests',
-    perDay: 10,
-    usedUp: 'You used all your hook tests for today. Come back tomorrow.',
+    limit: 5,
+    period: 'month',
+    usedUp: 'You used all your free scores for this month.',
+  },
+  hookTestPro: {
+    counter: 'hookTestsPro',
+    limit: 10,
+    period: 'day',
+    usedUp: 'You used all your scores for today. Come back tomorrow.',
   },
   format: {
     counter: 'formatBreakdowns',
-    perDay: 5,
+    limit: 5,
+    period: 'day',
     usedUp: 'You used all your breakdowns for today. Come back tomorrow.',
   },
   rising: {
     counter: 'risingTopics',
-    perDay: 5,
+    limit: 5,
+    period: 'day',
     usedUp: 'You used all your topic searches for today. Come back tomorrow.',
   },
   ad: {
     counter: 'adScores',
-    perDay: 5,
+    limit: 5,
+    period: 'day',
     usedUp: 'You used all your ad scores for today. Come back tomorrow.',
   },
 } as const;
@@ -109,6 +131,9 @@ const STOP = { timesUsual: 0.5 };
 const NEXT_KEPT = 15 * 60;
 const NEW_HOOK = { timesUsual: 1.5, shares: 5 };
 
+// How long the kind that works is remembered for the next score
+const LESSON_KEPT = 30 * 24 * 3600;
+
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -135,6 +160,19 @@ const score = (value: unknown) =>
 const text = (value: unknown, length: number) =>
   (typeof value === 'string' ? value : '').trim().slice(0, length);
 
+type ReadPosts = {
+  posts: {
+    id: string;
+    hook: string;
+    publishDate: string;
+    url: string;
+    views: number;
+    shares?: number;
+  }[];
+  // posts the platform gave no numbers for
+  unread: number;
+};
+
 @Injectable()
 export class ToolsService {
   constructor(
@@ -142,7 +180,10 @@ export class ToolsService {
     private _integrationService: IntegrationService,
     private _integrationManager: IntegrationManager,
     private _dataforseoService: DataforseoService,
-    private _postsService: PostsService
+    private _postsService: PostsService,
+    private _hookScoreRepository: HookScoreRepository,
+    private _post0AccessService: Post0AccessService,
+    private _subscriptionService: SubscriptionService
   ) {}
 
   private canGrade(channel: {
@@ -168,22 +209,39 @@ export class ToolsService {
   }
 
   private key(tool: Tool, org: string) {
-    return `${TOOLS[tool].counter}:${org}:${dayjs.utc().format('YYYY-MM-DD')}`;
+    const { counter, period } = TOOLS[tool];
+    return `${counter}:${org}:${dayjs.utc().format(PERIODS[period].format)}`;
   }
 
   private tries(tool: Tool, used: number) {
-    const { perDay } = TOOLS[tool];
-    return { left: Math.max(0, perDay - used), limit: perDay };
+    const { limit } = TOOLS[tool];
+    return { left: Math.max(0, limit - used), limit };
   }
 
-  // Takes one of today's uses and runs the model. Only a use that got no
+  // A plan that cannot be looked up counts as Free, so an outage at the store
+  // never opens the paid part
+  private async isPro(org: string) {
+    try {
+      return (
+        (await this._post0AccessService.planTier(
+          org,
+          await this._subscriptionService.getSubscriptionByOrganizationId(org)
+        )) !== 'FREE'
+      );
+    } catch (err) {
+      console.error(`Could not read the plan of ${org}:`, err);
+      return false;
+    }
+  }
+
+  // Takes one of the uses left and runs the model. Only a use that got no
   // answer is given back: an answer was paid for, also one that was cut off
   // or held back, and a text can be written to make the answer useless
   private async use<T>(tool: Tool, org: string, ask: () => Promise<T>) {
     const key = this.key(tool, org);
     const used = await ioRedis.incr(key);
-    await ioRedis.expire(key, 24 * 3600);
-    if (used > TOOLS[tool].perDay) {
+    await ioRedis.expire(key, PERIODS[TOOLS[tool].period].seconds);
+    if (used > TOOLS[tool].limit) {
       await ioRedis.decr(key);
       throw new HttpException(TOOLS[tool].usedUp, 429);
     }
@@ -202,8 +260,11 @@ export class ToolsService {
 
   async getTools(org: string) {
     this.assertEnabled();
+    const pro = await this.isPro(org);
     const [hookTest, format, rising, ad] = await Promise.all(
-      (['hookTest', 'format', 'rising', 'ad'] as const).map(async (tool) =>
+      (
+        [pro ? 'hookTestPro' : 'hookTest', 'format', 'rising', 'ad'] as const
+      ).map(async (tool) =>
         this.tries(tool, Number(await ioRedis.get(this.key(tool, org))))
       )
     );
@@ -216,7 +277,7 @@ export class ToolsService {
         identifier: providerIdentifier,
       }));
     return {
-      hookTest,
+      hookTest: { ...hookTest, pro },
       format,
       // needs a DataForSEO account, which not every install has
       rising: this._dataforseoService.enabled() ? rising : null,
@@ -231,14 +292,18 @@ export class ToolsService {
   async testHook(org: string, body: HookTestDto) {
     this.assertEnabled();
     const line = body.line.trim();
-    const { answer, tries } = await this.use('hookTest', org, () =>
-      this._openAi.scoreHook(line)
+    const pro = await this.isPro(org);
+    const { answer, tries } = await this.use(
+      pro ? 'hookTestPro' : 'hookTest',
+      org,
+      () => this._openAi.scoreHook(line)
     );
 
     const stronger = (answer?.stronger || [])
       .map((version) => ({
         line: text(version.line, HOOK_LENGTH),
         score: score(version.score),
+        kind: this.hookKind(version.kind),
       }))
       .filter((version) => version.line)
       .sort((a, b) => b.score - a.score)
@@ -247,13 +312,38 @@ export class ToolsService {
       throw generationError(new Error('The hook test came back incomplete'));
     }
 
+    // every line is kept, the writer can post any of them
+    const [own, ...versions] = await this._hookScoreRepository.create(org, [
+      { line, score: score(answer.score), kind: this.hookKind(answer.kind) },
+      ...stronger,
+    ]);
+    const works = pro ? await ioRedis.hvals(`hookLessons:${org}`) : [];
     return {
-      line,
-      score: score(answer.score),
+      id: own.id,
+      line: own.line,
+      score: own.score,
       reason: answer.reason.slice(0, 500),
-      stronger,
+      stronger: versions.map(({ kind, ...version }) => ({
+        ...version,
+        // this kind of line got a channel more views before
+        works: works.includes(kind),
+      })),
+      pro,
       ...tries,
     };
+  }
+
+  private hookKind(value: unknown): HookKind {
+    return HOOK_KINDS.find((kind) => kind === value) || 'statement';
+  }
+
+  // Remembers which posts were made with a scored line
+  async linkHook(org: string, id: string, body: HookPostsDto) {
+    this.assertEnabled();
+    if (!(await this._hookScoreRepository.link(org, id, body.posts))) {
+      throw new HttpException('This score is gone', 404);
+    }
+    return { linked: true };
   }
 
   async breakDownFormat(org: string, body: FormatBreakdownDto) {
@@ -464,29 +554,32 @@ export class ToolsService {
     };
   }
 
-  // Marks each post of a channel: repeat it, give it a new hook, or stop.
-  // The numbers are kept in Redis for a short while, never in the database.
-  async whatNext(org: Organization, body: GradeAccountDto) {
-    this.assertEnabled();
+  // The settled posts of a channel with their live numbers, newest first. They
+  // are kept in Redis for a short while, never in the database.
+  private async readPosts(
+    org: Organization,
+    integration: string,
+    settledDays: number
+  ) {
     const channel = await this._integrationService.getIntegrationById(
       org.id,
-      body.integration
+      integration
     );
     if (!channel || !this.canGrade(channel)) {
       throw new HttpException('This channel cannot be read', 404);
     }
 
-    const kept = `whatNext:${org.id}:${channel.id}`;
+    const kept = `channelPosts:${org.id}:${channel.id}:${settledDays}`;
     const known = await ioRedis.get(kept);
     if (known) {
-      return JSON.parse(known);
+      return JSON.parse(known) as ReadPosts;
     }
 
     const published = await this._postsService.getPublishedPosts(
       org.id,
       channel.id,
       dayjs.utc().subtract(NEXT_DAYS, 'day').toDate(),
-      dayjs.utc().subtract(SETTLED_DAYS, 'day').toDate(),
+      dayjs.utc().subtract(settledDays, 'day').toDate(),
       NEXT_POSTS
     );
     // the channel is asked before its posts, so that a token that ran out is
@@ -506,7 +599,7 @@ export class ToolsService {
           return {
             id,
             hook: hook(content),
-            publishDate,
+            publishDate: publishDate.toISOString(),
             url: releaseURL!,
             views: total(numbers, VIEWS),
             shares: total(numbers, SHARES),
@@ -522,6 +615,20 @@ export class ToolsService {
         424
       );
     }
+
+    const read: ReadPosts = { posts, unread: published.length - posts.length };
+    await ioRedis.set(kept, JSON.stringify(read), 'EX', NEXT_KEPT);
+    return read;
+  }
+
+  // Marks each post of a channel: repeat it, give it a new hook, or stop
+  async whatNext(org: Organization, body: GradeAccountDto) {
+    this.assertEnabled();
+    const { posts, unread } = await this.readPosts(
+      org,
+      body.integration,
+      SETTLED_DAYS
+    );
 
     const usualViews = median(posts.map(({ views }) => views));
     // all shares over all views: the middle post of a small channel has none
@@ -551,11 +658,11 @@ export class ToolsService {
         : null;
     };
 
-    const next = {
+    return {
       usual: { views: Math.round(usualViews), shares: oneDecimal(usualShares) },
       // how many more posts it takes before any of them gets a mark
       missing: Math.max(0, POSTS_TO_JUDGE - posts.length),
-      unread: published.length - posts.length,
+      unread,
       posts: posts
         .map(({ shares, ...post }) => ({
           ...post,
@@ -567,7 +674,139 @@ export class ToolsService {
         }))
         .sort((a, b) => b.views - a.views),
     };
-    await ioRedis.set(kept, JSON.stringify(next), 'EX', NEXT_KEPT);
-    return next;
+  }
+
+  // The real views of the posts whose first line was scored, next to that
+  // score. What there is to learn from them is for Pro
+  async hookResults(org: Organization, body: GradeAccountDto) {
+    this.assertEnabled();
+    const { posts } = await this.readPosts(
+      org,
+      body.integration,
+      HOOK_RULES.days
+    );
+    const [scores, waiting, pro] = await Promise.all([
+      this._hookScoreRepository.getForPosts(
+        org.id,
+        posts.map(({ id }) => id),
+        posts.map((post) => post.hook).filter(Boolean)
+      ),
+      this._hookScoreRepository.getWaiting(
+        org.id,
+        body.integration,
+        dayjs.utc().subtract(HOOK_RULES.days, 'day').toDate()
+      ),
+      this.isPro(org.id),
+    ]);
+
+    const middle = median(posts.map(({ views }) => views));
+    const usual =
+      posts.length >= HOOK_RULES.postsForUsual && middle ? middle : null;
+    const times = (views: number) => (usual ? oneDecimal(views / usual) : null);
+    // a line that was copied into a post elsewhere counts as well. The newest
+    // score comes first
+    const scored = posts.flatMap(
+      ({ id, hook: line, publishDate, url, views }) => {
+        const found =
+          scores.find((item) =>
+            item.posts.some(({ postId }) => postId === id)
+          ) ||
+          scores.find(
+            (item) =>
+              item.line === line && dayjs(item.createdAt).isBefore(publishDate)
+          );
+        return found
+          ? [
+              {
+                id,
+                // the words in [brackets] were changed before it was posted
+                line: found.line.includes('[') && line ? line : found.line,
+                score: found.score,
+                kind: found.kind,
+                publishDate,
+                url,
+                views,
+              },
+            ]
+          : [];
+      }
+    );
+
+    return {
+      usual: usual && Math.round(usual),
+      posts: scored.map(({ kind: _kind, ...post }) => ({
+        ...post,
+        times: times(post.views),
+      })),
+      waiting: waiting.map(({ id, publishDate, hookScore }) => ({
+        id,
+        ...hookScore!.hookScore,
+        readyAt: dayjs
+          .utc(publishDate)
+          .add(HOOK_RULES.days, 'day')
+          .toISOString(),
+      })),
+      // null is a lesson that waits for Pro
+      lessons: pro
+        ? await this.learn(org.id, body.integration, scored, times)
+        : null,
+    };
+  }
+
+  private async learn(
+    org: string,
+    integration: string,
+    posts: { kind: string; score: number; views: number }[],
+    times: (views: number) => number | null
+  ) {
+    const missing = Math.max(0, HOOK_RULES.postsToLearn - posts.length);
+    const group = (group: typeof posts) => {
+      const views = median(group.map((post) => post.views));
+      return {
+        posts: group.length,
+        views: Math.round(views),
+        times: times(views),
+      };
+    };
+    const kinds = missing
+      ? []
+      : HOOK_KINDS.map((kind) => ({
+          kind,
+          ...group(posts.filter((post) => post.kind === kind)),
+        }))
+          .filter((found) => found.posts)
+          .sort((a, b) => b.views - a.views);
+    const sure = kinds.filter(
+      (found) => found.posts >= HOOK_RULES.postsOfAKind
+    );
+    const best =
+      sure.find((found) => (found.times ?? 0) >= HOOK_RULES.works)?.kind ??
+      null;
+    const worst =
+      sure.filter((found) => (found.times ?? 1) <= HOOK_RULES.fails).at(-1)
+        ?.kind ?? null;
+    if (!missing) {
+      // each channel has its own lesson
+      await ioRedis.hset(`hookLessons:${org}`, integration, best || '');
+      await ioRedis.expire(`hookLessons:${org}`, LESSON_KEPT);
+    }
+
+    const high = group(
+      posts.filter((post) => post.score >= HOOK_RULES.highScore)
+    );
+    const low = group(
+      posts.filter((post) => post.score < HOOK_RULES.highScore)
+    );
+    return {
+      missing,
+      kinds,
+      best,
+      worst,
+      // too few on one side says nothing about the scores
+      scores:
+        !missing && Math.min(high.posts, low.posts) >= HOOK_RULES.postsOfAKind
+          ? { high, low }
+          : null,
+    };
   }
 }

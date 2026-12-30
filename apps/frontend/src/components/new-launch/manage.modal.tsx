@@ -118,7 +118,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const modal = useModals();
   const { data: shortlinkPreferenceData } = useShortlinkPreference();
 
-  const { addEditSets, mutate, customClose, dummy } = props;
+  const { addEditSets, mutate, customClose, dummy, onSaved } = props;
   const calendarLabel = useCalendarLabel();
   // a new post starts from "What are you posting?"
   const [started, setStarted] = useState(() => {
@@ -897,6 +897,9 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               return;
             }
             saved = true;
+            if (onSaved) {
+              onSaved(await response.json(), requestType);
+            }
           }
         }
 
@@ -936,6 +939,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       current,
       integrations,
       selectedIntegrations,
+      onSaved,
       addEditSets,
       dummy,
       shortlinkPreferenceData,

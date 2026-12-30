@@ -16,6 +16,9 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
       return mockRedis.get(key);
     },
     set: async (key: string, value: string) => mockRedis.set(key, value),
+    hset: async (key: string, field: string, value: string) =>
+      mockRedis.set(key, { ...mockRedis.get(key), [field]: value }),
+    hvals: async (key: string) => Object.values(mockRedis.get(key) || {}),
     expire: async () => 1,
   },
 }));
@@ -30,9 +33,10 @@ const org = { id: 'org' } as any;
 const answer = {
   score: 38.4,
   reason: 'No number and no result.',
+  kind: 'howTo',
   stronger: [
-    { line: 'Stop chopping first', score: 79 },
-    { line: ' I cook dinner in [9 minutes] ', score: 91 },
+    { line: 'Stop chopping first', score: 79, kind: 'question' },
+    { line: ' I cook dinner in [9 minutes] ', score: 91, kind: 'nonsense' },
     { line: '', score: 99 },
     { line: 'Three things slow cooks do', score: 140 },
     { line: 'A fourth one', score: 60 },
@@ -143,7 +147,16 @@ const setup = (
   scoreAd = jest.fn(async (_picture: string) => adScore as any),
   youtubeTrends = jest.fn(async () => trends as any),
   enabled = true,
-  published: { views?: number; shares?: number }[] = []
+  published: { views?: number; shares?: number; days?: number }[] = [],
+  scores = {
+    create: jest.fn(async (_org: string, lines: any[]) =>
+      lines.map((line, index) => ({ id: `s${index}`, ...line }))
+    ),
+    link: jest.fn(async () => true),
+    getForPosts: jest.fn(async () => [] as any[]),
+    getWaiting: jest.fn(async () => [] as any[]),
+  },
+  planTier = jest.fn(async () => 'FREE')
 ) => ({
   service: new ToolsService(
     { scoreHook, breakDownFormat, scoreAd } as any,
@@ -165,14 +178,24 @@ const setup = (
     } as any,
     { youtubeTrends, enabled: () => enabled } as any,
     {
-      getPublishedPosts: async (org: string, integration: string) =>
+      getPublishedPosts: async (
+        org: string,
+        integration: string,
+        _from: Date,
+        to: Date
+      ) =>
         org === 'org' && integration === 'tiktok'
-          ? published.map((_post, index) => ({
-              id: String(index),
-              content: `<p>Post ${index}</p><p>More words</p>`,
-              publishDate: new Date('2026-12-01'),
-              releaseURL: `https://tiktok.test/${index}`,
-            }))
+          ? published
+              .map((_post, index) => ({
+                id: String(index),
+                content: `<p>Post ${index}</p><p>More words</p>`,
+                publishDate:
+                  _post.days === undefined
+                    ? new Date('2026-12-01')
+                    : new Date(Date.now() - _post.days * 24 * 3600 * 1000),
+                releaseURL: `https://tiktok.test/${index}`,
+              }))
+              .filter((post) => post.publishDate <= to)
           : [],
       checkPostAnalytics: async (_org: string, id: string) => {
         const { views, shares } = published[Number(id)];
@@ -181,8 +204,13 @@ const setup = (
           ...(shares === undefined ? [] : [metric('Shares', shares)]),
         ];
       },
-    } as any
+    } as any,
+    scores as any,
+    { planTier } as any,
+    { getSubscriptionByOrganizationId: async (): Promise<null> => null } as any
   ),
+  scores,
+  planTier,
   scoreHook,
   breakDownFormat,
   checkAnalytics,
@@ -212,6 +240,12 @@ describe('ToolsService', () => {
     await expect(
       service.testHook('org', { line: 'A line' })
     ).rejects.toMatchObject(status(404));
+    await expect(
+      service.linkHook('org', 's0', { posts: ['p'] })
+    ).rejects.toMatchObject(status(404));
+    await expect(
+      service.hookResults(org, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(404));
     await expect(service.breakDownFormat('org', body)).rejects.toMatchObject(
       status(404)
     );
@@ -229,7 +263,7 @@ describe('ToolsService', () => {
   });
 
   it('scores a line and gives the three best versions, best first', async () => {
-    const { service, scoreHook } = setup();
+    const { service, scoreHook, scores } = setup();
 
     const result = await service.testHook('org', {
       line: '  Here are some tips  ',
@@ -237,27 +271,42 @@ describe('ToolsService', () => {
 
     expect(scoreHook).toHaveBeenCalledWith('Here are some tips');
     expect(result).toEqual({
+      id: 's0',
       line: 'Here are some tips',
       score: 38,
       reason: 'No number and no result.',
       stronger: [
-        { line: 'Three things slow cooks do', score: 100 },
-        { line: 'I cook dinner in [9 minutes]', score: 91 },
-        { line: 'Stop chopping first', score: 79 },
+        {
+          id: 's1',
+          line: 'Three things slow cooks do',
+          score: 100,
+          works: false,
+        },
+        {
+          id: 's2',
+          line: 'I cook dinner in [9 minutes]',
+          score: 91,
+          works: false,
+        },
+        { id: 's3', line: 'Stop chopping first', score: 79, works: false },
       ],
-      left: 9,
-      limit: 10,
+      pro: false,
+      left: 4,
+      limit: 5,
     });
+    expect(scores.create.mock.calls[0][1].map(({ kind }: any) => kind)).toEqual(
+      ['howTo', 'statement', 'statement', 'question']
+    );
   });
 
-  it('gives a workspace 10 tests a day, each workspace its own', async () => {
+  it('gives a Free workspace 5 scores a month, each workspace its own', async () => {
     const { service, scoreHook } = setup();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
       await service.testHook('org', { line: 'A line' });
     }
 
     expect(await service.getTools('org')).toEqual({
-      hookTest: { left: 0, limit: 10 },
+      hookTest: { left: 0, limit: 5, pro: false },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
       ad: { left: 5, limit: 5 },
@@ -266,9 +315,10 @@ describe('ToolsService', () => {
     await expect(
       service.testHook('org', { line: 'A line' })
     ).rejects.toMatchObject(status(429));
-    expect(scoreHook).toHaveBeenCalledTimes(10);
+    expect(scoreHook).toHaveBeenCalledTimes(5);
+    expect([...mockRedis.keys()][0]).toMatch(/^hookTests:org:\d{4}-\d{2}$/);
     expect(await service.getTools('other')).toEqual({
-      hookTest: { left: 10, limit: 10 },
+      hookTest: { left: 5, limit: 5, pro: false },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
       ad: { left: 5, limit: 5 },
@@ -286,7 +336,7 @@ describe('ToolsService', () => {
       service.testHook('org', { line: 'A line' })
     ).rejects.toMatchObject(status(500));
     expect(await service.getTools('org')).toEqual({
-      hookTest: { left: 10, limit: 10 },
+      hookTest: { left: 5, limit: 5, pro: false },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
       ad: { left: 5, limit: 5 },
@@ -309,7 +359,7 @@ describe('ToolsService', () => {
       service.testHook('org', { line: 'A line' })
     ).rejects.toMatchObject(status(500));
     expect(await service.getTools('org')).toEqual({
-      hookTest: { left: 9, limit: 10 },
+      hookTest: { left: 4, limit: 5, pro: false },
       format: { left: 5, limit: 5 },
       rising: { left: 5, limit: 5 },
       ad: { left: 5, limit: 5 },
@@ -353,7 +403,7 @@ describe('ToolsService', () => {
     );
     expect(breakDownFormat).toHaveBeenCalledTimes(5);
     expect(await service.getTools('org')).toEqual({
-      hookTest: { left: 10, limit: 10 },
+      hookTest: { left: 5, limit: 5, pro: false },
       format: { left: 0, limit: 5 },
       rising: { left: 5, limit: 5 },
       ad: { left: 5, limit: 5 },
@@ -707,7 +757,7 @@ describe('ToolsService', () => {
     expect(result.posts[0]).toEqual({
       id: '8',
       hook: 'Post 8',
-      publishDate: new Date('2026-12-01'),
+      publishDate: '2026-12-01T00:00:00.000Z',
       url: 'https://tiktok.test/8',
       views: 2000,
       shares: 0,
@@ -791,6 +841,212 @@ describe('ToolsService', () => {
     }
     await expect(
       service.whatNext({ id: 'other' } as any, { integration: 'tiktok' })
+    ).rejects.toMatchObject(status(404));
+  });
+
+  const pro = () => jest.fn(async () => 'PRO');
+  const withPosts = (
+    published: { views?: number; days?: number }[],
+    scores: any = undefined,
+    plan = pro()
+  ) =>
+    setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      true,
+      published,
+      scores,
+      plan
+    );
+  const saved = (posts: any[], waiting: any[] = []) => ({
+    create: jest.fn(async (_org: string, lines: any[]) =>
+      lines.map((line, index) => ({ id: `s${index}`, ...line }))
+    ),
+    link: jest.fn(async () => true),
+    getForPosts: jest.fn(async () => posts),
+    getWaiting: jest.fn(async () => waiting),
+  });
+  const linked = (id: number, kind: string, score: number) => ({
+    line: `Line ${id}`,
+    score,
+    kind,
+    createdAt: new Date('2026-01-01'),
+    posts: [{ postId: String(id) }],
+  });
+  const tiktok = { integration: 'tiktok' };
+
+  it('gives a Pro workspace 10 scores a day', async () => {
+    const { service } = withPosts([]);
+    for (let i = 0; i < 10; i++) {
+      await service.testHook('org', { line: 'A line' });
+    }
+
+    await expect(
+      service.testHook('org', { line: 'A line' })
+    ).rejects.toMatchObject(status(429));
+    expect((await service.getTools('org')).hookTest).toEqual({
+      left: 0,
+      limit: 10,
+      pro: true,
+    });
+  });
+
+  it('counts a plan it cannot look up as Free', async () => {
+    const { service } = withPosts(
+      [],
+      undefined,
+      jest.fn(async () => {
+        throw new Error('RevenueCat is down');
+      })
+    );
+
+    expect((await service.getTools('org')).hookTest).toEqual({
+      left: 5,
+      limit: 5,
+      pro: false,
+    });
+  });
+
+  it('says so when a score cannot be linked to the posts', async () => {
+    const { service, scores } = setup();
+    await service.linkHook('org', 's0', { posts: ['p'] });
+    expect(scores.link).toHaveBeenCalledWith('org', 's0', ['p']);
+
+    scores.link.mockResolvedValueOnce(false);
+    await expect(
+      service.linkHook('org', 'other', { posts: ['p'] })
+    ).rejects.toMatchObject(status(404));
+  });
+
+  it('holds the real views against the usual ones, without posts under 7 days', async () => {
+    const { service, scores } = withPosts(
+      [
+        { views: 9999, days: 5 },
+        { views: 2300, days: 8 },
+        { views: 1000, days: 9 },
+        { views: 1000, days: 10 },
+        { views: 1000, days: 11 },
+        { views: 400, days: 12 },
+      ],
+      saved(
+        [
+          { ...linked(1, 'question', 78), line: 'Post [number]' },
+          // copied by hand into a post that came later, and one that was first
+          { ...linked(0, 'news', 30), line: 'Post 5', posts: [] },
+          {
+            ...linked(0, 'news', 99),
+            line: 'Post 4',
+            posts: [],
+            createdAt: new Date(),
+          },
+        ],
+        [
+          {
+            id: 'w',
+            publishDate: new Date('2026-12-29T10:00:00Z'),
+            hookScore: { hookScore: { line: 'New', score: 70 } },
+          },
+        ]
+      ),
+      jest.fn(async () => 'FREE')
+    );
+
+    const result = await service.hookResults(org, tiktok);
+
+    expect(result).toMatchObject({
+      usual: 1000,
+      lessons: null,
+      waiting: [
+        {
+          id: 'w',
+          line: 'New',
+          score: 70,
+          readyAt: '2027-01-05T10:00:00.000Z',
+        },
+      ],
+    });
+    expect(
+      result.posts.map(({ line, score, views, times }) => [
+        line,
+        score,
+        views,
+        times,
+      ])
+    ).toEqual([
+      ['Post 1', 78, 2300, 2.3],
+      ['Post 5', 30, 400, 0.4],
+    ]);
+    expect(result.posts[0]).not.toHaveProperty('kind');
+    expect(scores.getForPosts.mock.calls[0]).toEqual([
+      'org',
+      ['1', '2', '3', '4', '5'],
+      ['Post 1', 'Post 2', 'Post 3', 'Post 4', 'Post 5'],
+    ]);
+  });
+
+  it('does not compare with fewer than 5 settled posts', async () => {
+    const { service } = withPosts(
+      [{ views: 500 }, { views: 700 }],
+      saved([linked(0, 'news', 30)])
+    );
+
+    const result = await service.hookResults(org, tiktok);
+
+    expect(result.usual).toBeNull();
+    expect(result.posts[0]).toMatchObject({ views: 500, times: null });
+    expect(result.lessons).toEqual({
+      missing: 9,
+      kinds: [],
+      best: null,
+      worst: null,
+      scores: null,
+    });
+  });
+
+  it('learns which kind of line works, and marks it in the next score', async () => {
+    const views = [3000, 3200, 2800, 1000, 1100, 1000, 1000, 500, 600, 550];
+    const kinds = [
+      ...Array(3).fill('question'),
+      ...Array(4).fill('howTo'),
+      ...Array(3).fill('news'),
+    ];
+    const { service } = withPosts(
+      views.map((count) => ({ views: count })),
+      saved(kinds.map((kind, id) => linked(id, kind, id < 5 ? 75 : 40)))
+    );
+
+    expect((await service.hookResults(org, tiktok)).lessons).toEqual({
+      missing: 0,
+      kinds: [
+        { kind: 'question', posts: 3, views: 3000, times: 3 },
+        { kind: 'howTo', posts: 4, views: 1000, times: 1 },
+        { kind: 'news', posts: 3, views: 550, times: 0.6 },
+      ],
+      best: 'question',
+      worst: 'news',
+      scores: {
+        high: { posts: 5, views: 2800, times: 2.8 },
+        low: { posts: 5, views: 600, times: 0.6 },
+      },
+    });
+    expect(
+      (await service.testHook('org', { line: 'A line' })).stronger.map(
+        ({ works }) => works
+      )
+    ).toEqual([false, false, true]);
+  });
+
+  it('does not show the results of another workspace or a channel it may not read', async () => {
+    const { service } = withPosts([{ views: 1 }]);
+
+    await expect(
+      service.hookResults(org, { integration: 'tube' })
+    ).rejects.toMatchObject(status(404));
+    await expect(
+      service.hookResults({ id: 'other' } as any, tiktok)
     ).rejects.toMatchObject(status(404));
   });
 });

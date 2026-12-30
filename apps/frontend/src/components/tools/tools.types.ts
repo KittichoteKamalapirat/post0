@@ -1,4 +1,5 @@
 import type { TrendPeriod } from '@post0/nestjs-libraries/dtos/tools/rising.topics.dto';
+import type { HookKind } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import type {
   AdFormat,
   AdPart,
@@ -14,9 +15,47 @@ export interface Tries {
   limit: number;
 }
 
-export interface HookResult extends HookVersion, Tries {
+// Free has scores for each month, Pro for each day
+export interface HookTries extends Tries {
+  pro: boolean;
+}
+
+export interface HookResult extends HookVersion, HookTries {
+  id: string;
   reason: string;
-  stronger: HookVersion[];
+  // works is a kind of line that got the workspace more views before
+  stronger: (HookVersion & { id: string; works: boolean })[];
+}
+
+export interface HookPost extends HookVersion {
+  id: string;
+  publishDate: string;
+  url: string;
+  views: number;
+  // the usual views of the channel, null when they are not known yet
+  times: number | null;
+}
+
+export interface HookGroup {
+  posts: number;
+  views: number;
+  times: number | null;
+}
+
+export interface HookResults {
+  usual: number | null;
+  posts: HookPost[];
+  // too new to judge
+  waiting: (HookVersion & { id: string; readyAt: string })[];
+  // null when the plan has no lessons
+  lessons: {
+    // how many more posts it takes
+    missing: number;
+    kinds: (HookGroup & { kind: HookKind })[];
+    best: HookKind | null;
+    worst: HookKind | null;
+    scores: { high: HookGroup; low: HookGroup } | null;
+  } | null;
 }
 
 export interface FormatBeat {
@@ -49,7 +88,7 @@ export interface AdScore extends Tries {
 }
 
 export interface CreatorTools {
-  hookTest: Tries;
+  hookTest: HookTries;
   format: Tries;
   // null when the server has no source of trends
   rising: Tries | null;

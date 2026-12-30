@@ -13,8 +13,18 @@ const api = vi.hoisted(() => ({
   request: vi.fn(),
   toast: vi.fn(),
   createEnabled: true,
+  compose: vi.fn(),
 }));
 
+vi.mock(
+  '@post0/frontend/components/launches/helpers/use.open.composer',
+  () => ({
+    useOpenComposer: () => api.compose,
+  })
+);
+vi.mock('@post0/frontend/components/seo/seo.weekly', () => ({
+  UpgradeButton: () => <button type="button">Upgrade to Post0 Pro</button>,
+}));
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => api.request,
 }));
@@ -32,13 +42,14 @@ vi.mock('@post0/react/toaster/toaster', () => ({
 }));
 
 const result = {
+  id: 'own',
   line: 'Here are some tips',
   score: 38,
   reason: 'No number and no result.',
   stronger: [
-    { line: 'I cook dinner in [9 minutes]', score: 91 },
-    { line: 'Stop chopping first', score: 79 },
-    { line: 'Three things slow cooks do', score: 64 },
+    { id: 'a', line: 'I cook dinner in [9 minutes]', score: 91, works: false },
+    { id: 'b', line: 'Stop chopping first', score: 79, works: false },
+    { id: 'c', line: 'Three things slow cooks do', score: 64, works: false },
   ],
 };
 
@@ -97,6 +108,8 @@ const topics = {
 
 let rising: { left: number; limit: number } | null;
 let left: number;
+let pro: boolean;
+let results: Record<string, unknown>;
 let formatsLeft: number;
 let refuse: { status: number; body: unknown } | null;
 
@@ -105,7 +118,9 @@ const reply = (body: unknown, status = 200) =>
 
 // A stand-in for the API with the same answers and the same daily count
 beforeEach(() => {
-  left = 10;
+  left = 5;
+  pro = false;
+  results = { usual: null, posts: [], waiting: [], lessons: null };
   rising = { left: 5, limit: 5 };
   api.createEnabled = true;
   channels = [
@@ -134,11 +149,15 @@ beforeEach(() => {
   formatsLeft = 5;
   refuse = null;
   api.toast.mockReset();
+  api.compose.mockReset();
   api.request.mockReset();
   api.request.mockImplementation((path: string, init?: RequestInit) => {
+    if (path.startsWith('/creator-tools/hook-results')) {
+      return refuse ? reply(refuse.body, refuse.status) : reply(results);
+    }
     if (!init) {
       return reply({
-        hookTest: { left, limit: 10 },
+        hookTest: { left, limit: 5, pro },
         format: { left: formatsLeft, limit: 5 },
         rising,
         ad: { left: 5, limit: 5 },
@@ -164,12 +183,16 @@ beforeEach(() => {
     if (path === '/creator-tools/ad-score') {
       return reply({ ...adScore, left: 4, limit: 5 });
     }
+    if (path.startsWith('/creator-tools/hook-test/')) {
+      return reply({ linked: true });
+    }
     left -= 1;
     return reply({
       ...result,
       line: JSON.parse(String(init.body)).line.trim(),
       left,
-      limit: 10,
+      limit: 5,
+      pro,
     });
   });
 });
@@ -188,56 +211,67 @@ const open = async () => {
 
 const test = (field: HTMLTextAreaElement, line: string) => {
   fireEvent.change(field, { target: { value: line } });
-  fireEvent.click(screen.getByRole('button', { name: 'Test my line' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Score it' }));
 };
 
 it('scores a line next to the best new one, and lists the others', async () => {
   const field = await open();
-  expect(screen.getByText('10 of 10 free tests left today')).toBeTruthy();
+  expect(screen.getByText('5 of 5 free scores left this month')).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Test my line' }) as HTMLButtonElement)
+    (screen.getByRole('button', { name: 'Score it' }) as HTMLButtonElement)
       .disabled
   ).toBe(true);
 
   test(field, ' Here are some tips ');
 
-  expect(
-    (await screen.findByText('Your line')).parentElement!.textContent
-  ).toBe('38Your line');
+  await screen.findByText('Best new line');
+  expect(screen.getAllByText('Your line')[0].parentElement!.textContent).toBe(
+    '38Your line'
+  );
   expect(screen.getByText('Best new line').parentElement!.textContent).toBe(
     '91Best new line'
   );
-  expect(screen.getByText('Here are some tips')).toBeTruthy();
+  expect(screen.getAllByText('Here are some tips')).toHaveLength(2);
   expect(
     screen.getByRole('heading', { name: 'No number and no result.' })
   ).toBeTruthy();
   expect(screen.getByText('I cook dinner in [9 minutes]')).toBeTruthy();
   expect(
     screen
-      .getAllByRole('listitem')
-      .slice(0, 2)
-      .map((item) => item.textContent)
-  ).toEqual(['79Stop chopping firstCopy', '64Three things slow cooks doCopy']);
-  expect(screen.getByText('9 of 10 free tests left today')).toBeTruthy();
+      .getAllByRole('radio')
+      .map((radio) => [
+        radio.closest('label')!.textContent,
+        (radio as HTMLInputElement).checked,
+      ])
+  ).toEqual([
+    ['I cook dinner in [9 minutes]91', true],
+    ['Stop chopping first79', false],
+    ['Three things slow cooks do64', false],
+    ['Here are some tipsYour line38', false],
+  ]);
+  expect(screen.getByText('4 of 5 free scores left this month')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Test another line' }));
-  expect(screen.getByText('9 of 10 free tests left today')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Score another line' }));
+  expect(screen.getByText('4 of 5 free scores left this month')).toBeTruthy();
 });
 
 it('says the line is the best one when no new line beats it', async () => {
   result.score = 95;
   test(await open(), 'Here are some tips');
 
-  expect(await screen.findByText('Your line')).toBeTruthy();
+  await screen.findByRole('radio', { name: /Here are some tips/ });
   result.score = 38;
   expect(screen.queryByText('Best new line')).toBeNull();
   expect(
-    screen.getByRole('heading', { name: 'Other ways to say it' })
-  ).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(3);
+    (
+      screen.getByRole('radio', {
+        name: /Here are some tips/,
+      }) as HTMLInputElement
+    ).checked
+  ).toBe(true);
 });
 
-it('copies the best line or another one', async () => {
+it('copies the picked line', async () => {
   const writeText = vi.fn(async () => undefined);
   Object.assign(navigator, { clipboard: { writeText } });
   test(await open(), 'Here are some tips');
@@ -250,8 +284,174 @@ it('copies the best line or another one', async () => {
   );
   expect(writeText).toHaveBeenLastCalledWith('I cook dinner in [9 minutes]');
 
-  fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[0]);
+  fireEvent.click(screen.getByRole('radio', { name: /Stop chopping first/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy this line' }));
   expect(writeText).toHaveBeenLastCalledWith('Stop chopping first');
+});
+
+it('picks the kind of line that works, and keeps its score with the post', async () => {
+  result.stronger[1].works = true;
+  api.compose.mockImplementation(async (_values, onSaved) =>
+    onSaved(
+      [
+        { postId: 'p1', integration: 'youtube' },
+        { postId: 'p2', integration: 'insta' },
+      ],
+      'schedule'
+    )
+  );
+  results.waiting = [
+    {
+      id: 'p2',
+      line: 'Stop chopping first',
+      score: 79,
+      readyAt: '2027-01-06T12:00:00.000Z',
+    },
+  ];
+  test(await open(), 'Here are some tips');
+
+  await screen.findByText('This kind works for you');
+  result.stronger[1].works = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Post with this line' }));
+
+  expect(await screen.findByText('Now we wait 7 days')).toBeTruthy();
+  expect(api.compose.mock.calls[0][0]).toEqual([
+    { content: 'Stop chopping first' },
+  ]);
+  expect(api.request).toHaveBeenCalledWith('/creator-tools/hook-test/b/posts', {
+    method: 'POST',
+    body: JSON.stringify({ posts: ['p1', 'p2'] }),
+  });
+  expect(api.request).toHaveBeenCalledWith(
+    '/creator-tools/hook-results?integration=insta'
+  );
+  expect(screen.getByText('Still waiting')).toBeTruthy();
+});
+
+it('keeps the score with a draft, and stays on the line', async () => {
+  api.compose.mockImplementation(async (_values, onSaved) =>
+    onSaved([{ postId: 'p1', integration: 'insta' }], 'draft')
+  );
+  test(await open(), 'Here are some tips');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Post with this line' })
+  );
+
+  await waitFor(() =>
+    expect(api.request).toHaveBeenCalledWith(
+      '/creator-tools/hook-test/a/posts',
+      expect.anything()
+    )
+  );
+  expect(screen.getByRole('button', { name: 'Share my score' })).toBeTruthy();
+  expect(screen.queryByText('Nothing to check yet')).toBeNull();
+});
+
+const scored = (
+  line: string,
+  score: number,
+  views: number,
+  times: number | null
+) => ({
+  id: line,
+  line,
+  score,
+  views,
+  times,
+  publishDate: '2026-12-01T12:00:00.000Z',
+  url: 'https://tiktok.test/1',
+});
+
+const openStep = async (name: string) => {
+  await open();
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+
+it.each([
+  [78, 2.3, 'The score was right. This one worked.'],
+  [30, 0.4, 'The score was right. Few people stopped.'],
+  [30, 2, 'We scored it too low. People liked it.'],
+  [78, 0.5, 'We scored it too high. Few people stopped.'],
+  [78, 1.1, 'This one did about as well as usual.'],
+  [78, null, 'Too early to tell'],
+])(
+  'says how a score of %s with %sx the views did',
+  async (score, times, words) => {
+    results.posts = [scored('A line', score, 2300, times)];
+    await openStep('After 7 days');
+
+    expect(await screen.findByRole('heading', { name: words })).toBeTruthy();
+  }
+);
+
+it('says there is nothing to check before the first scored post', async () => {
+  await openStep('After 7 days');
+
+  expect(await screen.findByText('Nothing to check yet')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Score a video' }));
+  expect(screen.getByRole('button', { name: 'Score it' })).toBeTruthy();
+});
+
+it('keeps the lessons for Pro', async () => {
+  results.posts = Array.from({ length: 11 }, (_post, index) =>
+    scored(`Line ${index}`, 70, 1000, 1)
+  );
+  await openStep('What you learned');
+
+  expect(
+    await screen.findByText('Your 11 posts are enough to learn from')
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+});
+
+it('shows which kind of line works', async () => {
+  results.posts = [scored('A line', 70, 1000, 1)];
+  results.lessons = {
+    missing: 0,
+    kinds: [
+      { kind: 'question', posts: 4, views: 3000, times: 3 },
+      { kind: 'news', posts: 2, views: 500, times: 0.5 },
+    ],
+    best: 'question',
+    worst: null,
+    scores: {
+      high: { posts: 5, views: 2800, times: 2.8 },
+      low: { posts: 5, views: 600, times: 0.6 },
+    },
+  };
+  await openStep('What you learned');
+
+  expect(
+    await screen.findByText('Questions get you the most views')
+  ).toBeTruthy();
+  expect(screen.getByText('3x')).toBeTruthy();
+  expect(screen.getByText('3,000 views (4 posts)')).toBeTruthy();
+  expect(screen.getByText('500 views, too few posts (2)')).toBeTruthy();
+  expect(screen.getByText('High scores did get more views')).toBeTruthy();
+});
+
+it('says how many scored posts the lessons still need', async () => {
+  results.posts = [scored('A line', 70, 1000, 1)];
+  results.lessons = {
+    missing: 9,
+    kinds: [],
+    best: null,
+    worst: null,
+    scores: null,
+  };
+  await openStep('What you learned');
+
+  expect(await screen.findByText(/You have 1\./)).toBeTruthy();
+});
+
+it('says when the channel could not be read', async () => {
+  await open();
+  refuse = { status: 424, body: {} };
+  fireEvent.click(screen.getByRole('button', { name: 'After 7 days' }));
+
+  expect(await screen.findByRole('alert')).toBeTruthy();
 });
 
 it('says why when the server refuses, and keeps the line', async () => {
@@ -284,20 +484,33 @@ it('hides a crash behind plain words', async () => {
   );
 });
 
-it('stops testing when today is used up', async () => {
+it('stops scoring when the month is used up, and Pro when the day is', async () => {
   left = 0;
   const field = await open();
   fireEvent.change(field, { target: { value: 'A line' } });
 
   expect(
     screen.getByText(
-      'You used all your free tests for today. Come back tomorrow.'
+      'You used all your free scores for this month. Pro gives you 10 a day.'
     )
   ).toBeTruthy();
   expect(
-    (screen.getByRole('button', { name: 'Test my line' }) as HTMLButtonElement)
+    screen.getByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Score it' }) as HTMLButtonElement)
       .disabled
   ).toBe(true);
+
+  cleanup();
+  pro = true;
+  await open();
+  expect(
+    screen.getByText('You used all your scores for today. Come back tomorrow.')
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Upgrade to Post0 Pro' })
+  ).toBeNull();
 });
 
 const openFormat = async () => {
@@ -353,8 +566,8 @@ it('breaks a video down and writes the same format for the idea', async () => {
   );
 
   // the hook test keeps its own count
-  fireEvent.click(screen.getByRole('button', { name: 'Hook test' }));
-  expect(screen.getByText('10 of 10 free tests left today')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Score my video' }));
+  expect(screen.getByText('5 of 5 free scores left this month')).toBeTruthy();
 });
 
 it('keeps both texts when a breakdown is refused', async () => {
@@ -657,7 +870,7 @@ it('sends a post that needs a new hook to the hook test', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Test a new hook' }));
   expect(
     screen
-      .getByRole('button', { name: 'Hook test' })
+      .getByRole('button', { name: 'Score my video' })
       .getAttribute('aria-pressed')
   ).toBe('true');
 });
