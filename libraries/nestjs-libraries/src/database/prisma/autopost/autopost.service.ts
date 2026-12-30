@@ -19,6 +19,7 @@ import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { makeId } from '@post0/nestjs-libraries/services/make.is';
 import { TemporalService } from 'nestjs-temporal-core';
 import { TypedSearchAttributes } from '@temporalio/common';
+import { TEXT_MODEL } from '@post0/nestjs-libraries/openai/text.model';
 import {
   organizationId,
 } from '@post0/nestjs-libraries/temporal/temporal.search.attribute';
@@ -40,7 +41,9 @@ interface WorkflowChannelsState {
 
 const model = new ChatOpenAI({
   apiKey: process.env.OPENAI_API_KEY || 'sk-proj-',
-  model: 'gpt-4.1',
+  model: TEXT_MODEL.model,
+  // the client does not know the model reasons, and drops its own option for it
+  modelKwargs: { reasoning_effort: TEXT_MODEL.reasoning_effort },
   temperature: 0.7,
 });
 
