@@ -83,6 +83,29 @@ describe('Instagram aspect ratio check', () => {
   });
 });
 
+describe('Instagram carousel size', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('accepts 20 images and refuses 21', async () => {
+    mockDimensions();
+    const provider = new InstagramProvider();
+    await expect(
+      provider.checkValidity(media(...Array(20).fill('square.jpg')), {
+        post_type: 'post',
+      })
+    ).resolves.toBe(true);
+    await expect(
+      provider.checkValidity(media(...Array(21).fill('square.jpg')), {
+        post_type: 'post',
+      })
+    ).resolves.toBe(
+      'Instagram carousel only supports up to 20 media attachments'
+    );
+  });
+});
+
 describe('Instagram account analytics', () => {
   afterEach(() => {
     jest.restoreAllMocks();
