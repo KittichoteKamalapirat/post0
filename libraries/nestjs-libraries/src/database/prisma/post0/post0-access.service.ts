@@ -122,14 +122,13 @@ export class Post0AccessService {
     organizationId: string,
     subscription: { subscriptionTier?: SubscriptionTier } | null
   ) {
-    return (
-      subscription?.subscriptionTier ||
-      (!process.env.STRIPE_PUBLISHABLE_KEY ||
-      (this.enabled() &&
-        (await this.revenueCatPlan(organizationId)) !== 'free')
-        ? 'PRO'
-        : 'FREE')
-    );
+    if (subscription?.subscriptionTier) return subscription.subscriptionTier;
+    // Post0 sells its plans through RevenueCat, so a server without a Stripe
+    // key still has Free workspaces.
+    if (this.enabled()) {
+      return (await this.revenueCatPlan(organizationId)) !== 'free' ? 'PRO' : 'FREE';
+    }
+    return process.env.STRIPE_PUBLISHABLE_KEY ? 'FREE' : 'PRO';
   }
 
   async hasActivePro(organizationId: string): Promise<boolean> {

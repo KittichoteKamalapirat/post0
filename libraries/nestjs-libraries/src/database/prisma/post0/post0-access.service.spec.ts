@@ -99,6 +99,50 @@ describe('Post0AccessService', () => {
     await expect(service.hasActivePro('org-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
+  describe('planTier', () => {
+    const store = (name?: string) => {
+      global.fetch = jest.fn().mockResolvedValue(name ? {
+        ok: true,
+        json: async () => ({ items: [{
+          store: name, gives_access: true, current_period_ends_at: Date.now() + 86400000,
+          entitlements: { items: [{ id: 'entl_pro' }] },
+        }] }),
+      } : { status: 404, ok: false });
+    };
+
+    it.each([
+      [undefined, undefined, 'FREE'],
+      [undefined, 'app_store', 'PRO'],
+      [undefined, 'rc_billing', 'PRO'],
+      ['pk_test', undefined, 'FREE'],
+      ['pk_test', 'app_store', 'PRO'],
+    ])('asks the store with Stripe key %s and purchase %s: %s', async (key, purchase, expected) => {
+      delete process.env.STRIPE_PUBLISHABLE_KEY;
+      if (key) process.env.STRIPE_PUBLISHABLE_KEY = key;
+      store(purchase);
+      expect(await service.planTier('org-1', null)).toBe(expected);
+    });
+
+    it('uses the subscription row without asking the store', async () => {
+      store();
+      expect(await service.planTier('org-1', { subscriptionTier: 'TEAM' })).toBe('TEAM');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([[undefined, 'PRO'], ['pk_test', 'FREE']])('without Post0 plans, Stripe key %s means %s', async (key, expected) => {
+      process.env.POST0_ENABLED = 'false';
+      delete process.env.STRIPE_PUBLISHABLE_KEY;
+      if (key) process.env.STRIPE_PUBLISHABLE_KEY = key;
+      expect(await service.planTier('org-1', null)).toBe(expected);
+    });
+
+    it('does not guess a plan when the store cannot be reached', async () => {
+      delete process.env.STRIPE_PUBLISHABLE_KEY;
+      global.fetch = jest.fn().mockRejectedValue(new Error('network down'));
+      await expect(service.planTier('org-1', null)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+  });
+
   describe('withinFreeQuota', () => {
     // videos already used per UTC month
     const quota = (used: Record<string, number>) => {

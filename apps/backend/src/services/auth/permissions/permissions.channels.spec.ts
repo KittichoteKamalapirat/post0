@@ -61,3 +61,25 @@ describe('admin permission without billing', () => {
     expect(ability.can(AuthorizationActions.Create, Sections.WEBHOOKS)).toBe(true);
   });
 });
+
+describe('posting without billing', () => {
+  const original = process.env;
+  afterEach(() => { process.env = original; });
+
+  it.each([true, false])('a workspace may post, guest: %s', async (guest) => {
+    process.env = { ...original, POST0_ENABLED: 'true' };
+    delete process.env.STRIPE_PUBLISHABLE_KEY;
+    const service = new PermissionsService(
+      { enabled: () => true, revenueCatPlan: async () => 'free', planTier: Post0AccessService.prototype.planTier } as never,
+      { getSubscriptionByOrganizationId: async () => null, getSubscription: async () => null } as never,
+      { countPostsFromDay: async () => 3 } as never,
+      {} as never,
+      {} as never,
+      { getOrgById: async () => ({ post0Guest: guest }) } as never
+    );
+    const ability = await service.check('org', new Date(), 'USER', [
+      [AuthorizationActions.Create, Sections.POSTS_PER_MONTH],
+    ]);
+    expect(ability.can(AuthorizationActions.Create, Sections.POSTS_PER_MONTH)).toBe(true);
+  });
+});
