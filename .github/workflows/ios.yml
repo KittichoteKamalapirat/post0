@@ -52,6 +52,10 @@ jobs:
             -only-testing:Post0UITests/Post0UITests/testAuthenticatedFixtureShowsNativeComposerAndAccounts \
             -only-testing:Post0UITests/Post0UITests/testSettingsCanReplayOnboardingFromWelcome \
             -only-testing:Post0UITests/Post0UITests/testInspirationTabFiltersSavedVideos \
+            -only-testing:Post0UITests/Post0UITests/testInspirationEmptyLoadingAndFailureStates \
+            -only-testing:Post0UITests/Post0UITests/testWorkspacePickerShowsOtherMemberships \
+            -only-testing:Post0UITests/Post0UITests/testGuestCanReachDeleteWithoutRegistering \
+            -only-testing:Post0UITests/Post0UITests/testCancelAccountDeletionKeepsSettingsOpen \
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" $SIGNING | tail -n 80
 
       - name: Export screenshots
