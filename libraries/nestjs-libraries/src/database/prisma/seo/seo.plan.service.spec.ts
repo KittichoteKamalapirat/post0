@@ -715,6 +715,162 @@ describe('the three answers of a workspace', () => {
   });
 });
 
+describe('an answer there is none of, or an old one', () => {
+  const at = (value: string) => day(value).toISOString();
+  const TURNED_AWAY =
+    'This website turned our checker away (error 403). It may be blocking tools like ours.';
+  const NOT_READ =
+    'We could not read the numbers. Nothing was charged. Please try again later.';
+  const failedAudit = (data: Data, createdAt: Date) =>
+    data.seoSiteAudit.push({
+      id: 'refused',
+      organizationId: 'org',
+      domain: 'acme.com',
+      status: 'failed',
+      score: null,
+      error: TURNED_AWAY,
+      report: null,
+      createdAt,
+    });
+  const failedCheck = (data: Data, createdAt: Date) =>
+    data.seoCheck.push({
+      id: 'unheard',
+      organizationId: 'org',
+      trackerId: null,
+      brand: 'Acme',
+      domain: 'acme.com',
+      competitors: '[]',
+      status: 'failed',
+      createdAt,
+    });
+  const failedLoad = (data: Data, createdAt: Date, history = false) =>
+    data.seoLookup.push({
+      id: 'unread',
+      organizationId: 'org',
+      kind: 'website',
+      status: 'failed',
+      input: JSON.stringify({ domain: 'acme.com', market: 'gb', history }),
+      error: NOT_READ,
+      credits: 0,
+      createdAt,
+    });
+
+  it('says how old what it has is, and offers to bring each up to date', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    jest.setSystemTime(new Date('2027-02-01T12:00:00Z'));
+
+    const { verdicts, steps } = await service.get('org');
+
+    expect(verdicts).toMatchObject({
+      ai: { kind: 'stale', date: at('2026-12-14') },
+      google: { kind: 'stale', date: at('2026-12-01'), market: 'gb' },
+      site: { kind: 'stale', date: at('2026-12-12') },
+    });
+    expect(steps.ai).toMatchObject({ kind: 'start_ai', checkId: null });
+    expect(steps.google).toMatchObject({
+      kind: 'update_website',
+      domain: 'acme.com',
+      measuredAt: at('2026-12-01'),
+    });
+    expect(steps.site).toMatchObject({ kind: 'start_audit' });
+  });
+
+  it('says that what it tried failed, and why', async () => {
+    const { db, service } = setup();
+    db.data.seoWebsite.push({
+      organizationId: 'org',
+      domain: 'acme.com',
+      market: 'gb',
+    });
+    failedCheck(db.data, day('2026-12-14'));
+    failedLoad(db.data, day('2026-12-14'));
+    failedAudit(db.data, day('2026-12-14'));
+
+    const { verdicts, steps } = await service.get('org');
+
+    expect(verdicts).toMatchObject({
+      ai: { kind: 'failed', date: at('2026-12-14') },
+      google: { kind: 'failed', date: at('2026-12-14'), reason: NOT_READ },
+      site: { kind: 'failed', date: at('2026-12-14'), reason: TURNED_AWAY },
+    });
+    expect(steps.ai).toMatchObject({ kind: 'start_ai', checkId: null });
+    expect(steps.site).toMatchObject({ kind: 'start_audit' });
+  });
+
+  it('says when no assistant gave an answer', async () => {
+    const { db, service } = setup();
+    check(db.data, 'org', 'silent');
+    db.data.seoAnswer.forEach((p) => (p.status = 'no_answer'));
+
+    const { verdicts, steps } = await service.get('org');
+
+    expect(verdicts.ai).toEqual({
+      kind: 'unanswered',
+      date: at('2026-12-14'),
+    });
+    expect(steps.ai).toMatchObject({ kind: 'start_ai', checkId: null });
+  });
+
+  it('keeps the older answer and says that a newer try did not work', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    failedCheck(db.data, day('2026-12-15'));
+    failedLoad(db.data, day('2026-12-15'));
+    failedAudit(db.data, day('2026-12-15'));
+
+    const { verdicts } = await service.get('org');
+
+    const missed = { kind: 'failed', date: at('2026-12-15') };
+    expect(verdicts).toMatchObject({
+      ai: { kind: 'not_yet', missed: { ...missed, reason: null } },
+      google: { kind: 'page', missed: { ...missed, reason: NOT_READ } },
+      site: { kind: 'mostly', missed: { ...missed, reason: TURNED_AWAY } },
+    });
+  });
+
+  it('says that a newer check was cut short', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    db.data.seoSiteAudit.push({
+      id: 'cut',
+      organizationId: 'org',
+      domain: 'acme.com',
+      status: 'done',
+      score: 40,
+      createdAt: day('2026-12-15'),
+      report: {
+        limit: 'time',
+        pages: { total: 2, problem: 1, warning: 0, fine: 1 },
+        issues: [],
+      },
+    });
+
+    const { verdicts } = await service.get('org');
+
+    expect(verdicts.site).toMatchObject({
+      score: 80,
+      missed: { kind: 'partial', date: at('2026-12-15'), reason: null },
+    });
+  });
+
+  it('says nothing of a try older than the answer, or of the past 12 months', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    failedCheck(db.data, day('2026-12-01'));
+    failedLoad(db.data, day('2026-12-15'), true);
+    failedAudit(db.data, day('2026-12-01'));
+
+    const { verdicts } = await service.get('org');
+
+    expect([
+      'missed' in verdicts.ai,
+      'missed' in verdicts.google,
+      'missed' in verdicts.site,
+    ]).toEqual([false, false, false]);
+  });
+});
+
 describe('a website check that was cut short', () => {
   const fix = { key: 'fix_site:acme.com:title_missing' };
   const checkedSite = (

@@ -1034,6 +1034,124 @@ describe('the three answers', () => {
     expect(google.queryByText(/From \d/)).toBeNull();
   });
 
+  const NOT_READ =
+    'We could not read the numbers. Nothing was charged. Please try again later.';
+
+  it('says that an answer is out of date, and from when', async () => {
+    const date = '2026-10-05T09:00:00.000Z';
+    servePlan({
+      verdicts: answers({
+        ai: { kind: 'stale', date },
+        google: { kind: 'stale', date, market: 'gb' },
+        site: { kind: 'stale', date },
+      }),
+      steps: {
+        google: {
+          kind: 'update_website',
+          domain: 'acme.com',
+          measuredAt: date,
+          key: 'update_website',
+          source: 'google',
+        },
+      },
+    });
+    show();
+
+    for (const [question, sentence] of [
+      [AI, `We last asked AI on ${day(date)}.`],
+      [GOOGLE, `Your Google numbers are from ${day(date)}.`],
+      [SITE, `We last checked your website on ${day(date)}.`],
+    ]) {
+      const block = await answer(question);
+      expect(
+        block.getByRole('button', { name: `${question} Out of date` })
+      ).toBeTruthy();
+      expect(block.getByText(sentence, { exact: false })).toBeTruthy();
+      expect(block.queryByText(/have not/)).toBeNull();
+    }
+    const google = await answer(GOOGLE);
+    expect(
+      google.getByRole('heading', { name: 'Update your Google numbers' })
+    ).toBeTruthy();
+    expect(
+      google.getByRole('button', { name: 'Update my numbers' })
+    ).toBeTruthy();
+  });
+
+  it('says that what it tried failed, and why', async () => {
+    const date = '2026-12-27T09:00:00.000Z';
+    const reason = 'This website turned our checker away (error 403).';
+    servePlan({
+      verdicts: answers({
+        ai: { kind: 'failed', date, reason: null },
+        google: { kind: 'failed', date, reason: NOT_READ },
+        site: { kind: 'failed', date, reason },
+      }),
+    });
+    show();
+
+    for (const [question, sentence] of [
+      [AI, 'but no assistant could answer. You were not charged.'],
+      [GOOGLE, NOT_READ],
+      [SITE, reason],
+    ]) {
+      const block = await answer(question);
+      expect(
+        block.getByRole('button', { name: `${question} The last try failed` })
+      ).toBeTruthy();
+      expect(block.getByText(sentence, { exact: false })).toBeTruthy();
+      expect(block.queryByText(/have not/)).toBeNull();
+    }
+  });
+
+  it('says when no assistant gave an answer', async () => {
+    servePlan({
+      verdicts: answers({
+        ai: { kind: 'unanswered', date: '2026-12-27T09:00:00.000Z' },
+      }),
+    });
+    show();
+
+    const block = await answer(AI);
+
+    expect(
+      block.getByRole('button', { name: `${AI} No answer came back` })
+    ).toBeTruthy();
+    expect(
+      block.getByText(/but no assistant gave an answer/)
+    ).toBeTruthy();
+  });
+
+  it('keeps an older answer and says a newer try did not work', async () => {
+    const date = '2026-12-27T09:00:00.000Z';
+    servePlan({
+      verdicts: answers({
+        google: {
+          ...(ANSWERS.google as Extract<SeoVerdicts['google'], { kind: 'page' }>),
+          missed: { kind: 'failed', date, reason: NOT_READ },
+        },
+        site: {
+          ...(ANSWERS.site as Extract<SeoVerdicts['site'], { kind: 'yes' }>),
+          missed: { kind: 'partial', date, reason: null },
+        },
+      }),
+    });
+    show();
+
+    expect(
+      (await answer(GOOGLE)).getByText(
+        `A newer try on ${day(date)} did not work. ${NOT_READ}`,
+        { exact: false }
+      )
+    ).toBeTruthy();
+    expect(
+      (await answer(SITE)).getByText(
+        `A newer check on ${day(date)} was cut short.`,
+        { exact: false }
+      )
+    ).toBeTruthy();
+  });
+
   const ai = ANSWERS.ai as Extract<SeoVerdicts['ai'], { brand: string }>;
   const facts = {
     market: 'gb' as const,
