@@ -683,7 +683,7 @@ describe('the first visit', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Does AI recommend you? Does Google show you? Is your website healthy? We answer all three.'
+        'Does AI recommend you? Does Google show you? Is your website healthy?'
       )
     ).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Your website').value).toBe(
@@ -756,6 +756,112 @@ describe('the first visit', () => {
         'Not enough credits to ask AI: it needs 3, so we skip it.'
       )
     ).toBeTruthy();
+  });
+
+  const TOOLS = [
+    ['AI search', '/seo?tab=ai'],
+    ['Keyword ideas', '/seo?tab=keywords'],
+    ['Google rank', '/seo?tab=ranks'],
+    ['Site check', '/seo?tab=site'],
+  ];
+  const links = () =>
+    within(screen.getByRole('navigation', { name: 'SEO tools' }))
+      .getAllByRole('link')
+      .map((p) => [p.textContent, p.getAttribute('href')]);
+
+  it('leads to the tools and what was run in them before', async () => {
+    show();
+    await screen.findByRole('heading', { level: 1, name: HEADING });
+
+    expect(links()).toEqual(TOOLS);
+  });
+
+  it('leads to the tools when the overview cannot be read', async () => {
+    state.trends = () => reply({}, 500);
+    show();
+
+    expect(
+      await screen.findByText('Could not load the overview.')
+    ).toBeTruthy();
+    expect(links()).toEqual(TOOLS);
+  });
+
+  it('offers more credits where they do not cover everything', async () => {
+    serve(
+      nothing({
+        credits: { left: 5, limit: 30, monthly: false, canBuy: true },
+        website: { ...nothing().website, suggested: SHOP },
+      })
+    );
+    show();
+
+    expect(
+      await screen.findByRole('button', { name: 'Upgrade to Post0 Pro' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Get more credits' })
+    ).toBeTruthy();
+  });
+
+  it('neither prices nor asks AI where the checks cannot run', async () => {
+    serve(
+      nothing({
+        website: { ...nothing().website, suggested: SHOP, enabled: false },
+      })
+    );
+    show();
+
+    expect(
+      await screen.findByText('Takes a few minutes. The website check is free.')
+    ).toBeTruthy();
+    expect(
+      screen.getByText('AI checks are not available right now, so we skip them.')
+    ).toBeTruthy();
+
+    await begin();
+
+    expect(started().map(([path]) => path)).toEqual(['/seo/audits']);
+  });
+
+  it('keeps the website and country typed when nothing could start', async () => {
+    const refused = () => reply({ message: 'Not now.' }, 422);
+    state.audit = refused;
+    state.setup = refused;
+    state.load = refused;
+    show();
+    await screen.findByText(/Uses up to 10/);
+    type('Your website', 'typed.example');
+    fireEvent.change(screen.getByLabelText(COUNTRY), {
+      target: { value: 'de' },
+    });
+
+    await begin();
+
+    expect(screen.getByLabelText<HTMLInputElement>('Your website').value).toBe(
+      'typed.example'
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>(COUNTRY).value).toBe('de');
+  });
+
+  it('says why AI was not asked when a limit was hit', async () => {
+    const limit = 'You filled in from a website a lot today. Try again tomorrow.';
+    state.setup = () => reply({ message: limit }, 429);
+    show();
+
+    await begin();
+
+    expect(screen.getByText(`We did not ask AI. ${limit}`)).toBeTruthy();
+  });
+
+  it('moves the keyboard to the answers once the check starts', async () => {
+    state.setup = () => new Promise(() => undefined);
+    show();
+
+    await begin();
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('group', { name: 'Your answers' })
+    );
   });
 
   it('asks for a website it can read', async () => {
