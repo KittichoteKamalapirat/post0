@@ -23,7 +23,6 @@ import {
 } from '@post0/frontend/components/design/primitives';
 import {
   LoadSeoWebsiteDto,
-  SEO_MARKETS,
   SeoChange,
   SeoMarket,
   SeoPaused,
@@ -66,6 +65,7 @@ import {
   LoadFailed,
   MarketSelect,
   marketLabel,
+  MARKETS,
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
@@ -80,11 +80,6 @@ import {
   BuyCredits,
   CreditsLeft,
 } from '@post0/frontend/components/seo/seo.credits';
-
-const MARKETS = Object.entries(SEO_MARKETS).map(([id, { label }]) => ({
-  id: id as SeoMarket,
-  label,
-}));
 
 // the server dates a month at its first moment in UTC
 const monthName = (value: string) =>
@@ -1004,12 +999,19 @@ const WebsiteCard: FC<{
   credits: SeoTrends['credits'];
   searches: SeoPlanDetail['searches'] | undefined;
   asked: number;
+  // counts the times a step asked to look in another country
+  country: number;
   onChanged: () => unknown;
-}> = ({ website, credits, searches: closest, asked, onChanged }) => {
+}> = ({ website, credits, searches: closest, asked, country, onChanged }) => {
   const t = useT();
   const searches = useSearchesText();
   const visits = useVisitsText();
   const [changing, setChanging] = useState(false);
+  useEffect(() => {
+    if (country) {
+      setChanging(true);
+    }
+  }, [country]);
   // held here: the form it can come from is gone once the numbers are in
   const [unread, setUnread] = useState<SeoWebsiteLoaded['unread']>();
   const { site, points, change, enabled } = website;
@@ -1302,7 +1304,7 @@ const Numbers: FC<{
 };
 
 // counts the times each card was asked for, which moves focus to it
-const NOT_ASKED = { ai: 0, ranks: 0, website: 0 };
+const NOT_ASKED = { ai: 0, ranks: 0, website: 0, country: 0 };
 
 // Three questions and their answers, the numbers and tools one press away. A
 // workspace with nothing checked is asked for its website and nothing else
@@ -1389,9 +1391,13 @@ export const SeoTrendCards: FC<{
     setAsked(NOT_ASKED);
     setOpen(!open);
   };
-  const show = (card: keyof typeof NOT_ASKED) => {
+  const show = (card: keyof typeof NOT_ASKED, otherCountry?: boolean) => {
     setOpen(true);
-    setAsked({ ...asked, [card]: asked[card] + 1 });
+    setAsked({
+      ...asked,
+      [card]: asked[card] + 1,
+      ...(otherCountry && { country: asked.country + 1 }),
+    });
   };
   // the advice that is not the step of an answer
   const steps = plan && Object.values(answerSteps(plan, run?.waiting));
@@ -1412,7 +1418,7 @@ export const SeoTrendCards: FC<{
           plan={plan}
           run={run}
           onChanged={() => mutatePlan()}
-          onShowWebsite={() => show('website')}
+          onShowWebsite={(otherCountry) => show('website', otherCountry)}
         />
       ) : (
         <LoadFailed
@@ -1448,7 +1454,7 @@ export const SeoTrendCards: FC<{
               <SeoMoreIdeas
                 items={ideas}
                 onChanged={() => mutatePlan()}
-                onShowWebsite={() => show('website')}
+                onShowWebsite={(otherCountry) => show('website', otherCountry)}
               />
               <SeoPlanResults
                 results={plan.done}
@@ -1475,6 +1481,7 @@ export const SeoTrendCards: FC<{
               credits={data.credits}
               searches={plan?.detail.searches}
               asked={asked.website}
+              country={asked.country}
               onChanged={() => Promise.all([mutate(), mutatePlan()])}
             />
             <AuditCard audit={data.audit} problems={plan?.detail.audit} />

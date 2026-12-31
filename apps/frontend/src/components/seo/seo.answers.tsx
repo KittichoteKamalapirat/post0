@@ -11,7 +11,11 @@ import {
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { plain } from '@post0/frontend/components/seo/seo.weekly';
-import { figure, SeoPlanStep } from '@post0/frontend/components/seo/seo.plan';
+import {
+  figure,
+  SeoPlanStep,
+  ShowWebsite,
+} from '@post0/frontend/components/seo/seo.plan';
 import {
   SeoFirstRun,
   SeoQuestion,
@@ -585,8 +589,10 @@ export const useSentences = () => {
 const Answer: FC<{
   question: string;
   said: Said;
+  // what the answer holds for, read without opening it
+  note?: string;
   children: ReactNode;
-}> = ({ question, said: [answer, tone], children }) => {
+}> = ({ question, said: [answer, tone], note, children }) => {
   const [open, setOpen] = useState(false);
   const id = useId();
 
@@ -600,7 +606,9 @@ const Answer: FC<{
           type="button"
           aria-expanded={open}
           aria-controls={open ? id : undefined}
-          aria-label={`${question} ${answer}`}
+          aria-label={
+            note ? `${question} ${answer}. ${note}` : `${question} ${answer}`
+          }
           onClick={() => setOpen(!open)}
           className="w-full flex items-center gap-[12px] p-[18px] rounded-[16px] text-start outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
         >
@@ -614,6 +622,9 @@ const Answer: FC<{
             >
               {answer}
             </span>
+            {!!note && (
+              <span className="text-[13px] text-post0-muted">{note}</span>
+            )}
           </span>
           <Chevron className={clsx(open && 'rotate-180')} />
         </button>
@@ -635,7 +646,7 @@ export const SeoAnswers: FC<{
   plan: SeoPlan;
   run: SeoFirstRun | null;
   onChanged: () => unknown;
-  onShowWebsite: () => void;
+  onShowWebsite: ShowWebsite;
 }> = ({ plan, run, onChanged, onShowWebsite }) => {
   const t = useT();
   const short = useShortAnswers();
@@ -689,6 +700,11 @@ export const SeoAnswers: FC<{
     site: [short.site(site), sentences.site(site), site.kind],
   } as const;
 
+  // Google is looked at in one country, which its answer holds for
+  const notes: Partial<Record<SeoQuestion, string>> = {
+    google: 'market' in google ? marketLabel(google.market) : undefined,
+  };
+
   const checked = () => {
     const values = { domain: verdicts.domain!, interpolation: plain };
     if (!newest) {
@@ -732,7 +748,12 @@ export const SeoAnswers: FC<{
         const [said, text, kind] = answers[question];
         const [href, open] = tools[question];
         return (
-          <Answer key={question} question={questions[question]} said={said}>
+          <Answer
+            key={question}
+            question={questions[question]}
+            said={said}
+            note={notes[question]}
+          >
             <p className="text-[14px] leading-[1.5]">
               {text.filter(Boolean).join(' ')}
             </p>

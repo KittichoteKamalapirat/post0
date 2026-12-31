@@ -43,6 +43,11 @@ export const seoDate = (value: string) =>
 export const marketLabel = (market: SeoMarket) =>
   SEO_MARKETS[market]?.label ?? market;
 
+export const MARKETS = Object.entries(SEO_MARKETS).map(([id, { label }]) => ({
+  id: id as SeoMarket,
+  label,
+}));
+
 export const LoadFailed: FC<{ text: string; onRetry?: () => void }> = ({
   text,
   onRetry,
@@ -67,7 +72,14 @@ export const MarketSelect: FC<{
   markets: SeoLookups['markets'];
   value: SeoMarket;
   onChange: (market: SeoMarket) => void;
-}> = ({ markets, value, onChange }) => {
+  // what the choice is for, where the place does not say it
+  title?: { key: string; text: string };
+}> = ({
+  markets,
+  value,
+  onChange,
+  title = { key: 'seo_market', text: 'Country and language' },
+}) => {
   const t = useT();
 
   return (
@@ -75,9 +87,9 @@ export const MarketSelect: FC<{
       disableForm
       hideErrors
       name="market"
-      label="Country and language"
-      translationKey="seo_market"
-      aria-label={t('seo_market', 'Country and language')}
+      label={title.text}
+      translationKey={title.key}
+      aria-label={t(title.key, title.text)}
       value={value}
       onChange={(e) => onChange(e.target.value as SeoMarket)}
     >

@@ -329,7 +329,9 @@ export type SeoPlanAction =
   | { kind: 'start_ai'; checkId: string | null }
   | { kind: 'load_website' | 'start_ranks' | 'start_audit' }
   // the numbers of the website followed are too old to speak of it
-  | { kind: 'update_website'; domain: string; measuredAt: string };
+  | { kind: 'update_website'; domain: string; measuredAt: string }
+  // a load of this country counted no search at all, which another may
+  | { kind: 'other_country'; domain: string; market: SeoMarket };
 
 // `key` names what is advised and about what
 export type SeoPlanItem = SeoPlanAction & {

@@ -551,6 +551,11 @@ const answer = async (question: string) => {
 const AI = 'Does AI recommend you?';
 const GOOGLE = 'Does Google show you?';
 const SITE = 'Is your website healthy?';
+// what a closed card is called: an answer Google gave names its country
+const named = (question: string, said: string) =>
+  question === GOOGLE
+    ? `${question} ${said}. United Kingdom (English)`
+    : `${question} ${said}`;
 const tabs = () => screen.queryByRole('group', { name: 'SEO tools' });
 // what one of the numbers says, with everything behind the fold still closed
 const tile = async (name: string) => {
@@ -978,7 +983,9 @@ describe('the three answers', () => {
       expect(block.getByText(said).className).toContain(color);
       expect(
         block
-          .getByRole('button', { name: `${question} ${said}` })
+          .getByRole('button', {
+            name: named(question, said),
+          })
           .getAttribute('aria-expanded')
       ).toBe('false');
     }
@@ -1174,7 +1181,7 @@ describe('the three answers', () => {
     ]) {
       const block = await answer(question);
       expect(
-        block.getByRole('button', { name: `${question} Out of date` })
+        block.getByRole('button', { name: named(question, 'Out of date') })
       ).toBeTruthy();
       expect(block.getByText(sentence, { exact: false })).toBeTruthy();
       expect(block.queryByText(/have not/)).toBeNull();
@@ -1298,7 +1305,7 @@ describe('the three answers', () => {
       const block = await answer(GOOGLE);
 
       expect(
-        block.getByRole('button', { name: `${GOOGLE} ${short}` })
+        block.getByRole('button', { name: named(GOOGLE, short) })
       ).toBeTruthy();
       expect(
         block.getByText(

@@ -20,6 +20,10 @@ import {
 } from '@post0/frontend/components/seo/seo.form';
 import { SeoOverview } from '@post0/frontend/components/seo/seo.types';
 import { useSentences } from '@post0/frontend/components/seo/seo.answers';
+import {
+  MarketSelect,
+  MARKETS,
+} from '@post0/frontend/components/seo/seo.lookups';
 
 // the questions of the first AI check, fewer when the credits are short
 const FIRST_QUESTIONS = 2;
@@ -184,7 +188,7 @@ export const useSeoFirstRun = (
   };
 };
 
-// Only the website, and what checking it costs
+// Only the website and its country, and what checking it costs
 export const SeoFirstVisit: FC<{
   data: SeoTrends;
   // what is stored, which may say that all that was tried failed
@@ -204,9 +208,11 @@ export const SeoFirstVisit: FC<{
     verdicts.site.kind === 'failed' && sentences.site(verdicts.site),
   ].flatMap((said) => (said ? [said.join(' ')] : []));
   const [typed, setTyped] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<SeoMarket | null>(null);
   const [tried, setTried] = useState(false);
   const { suggested } = data.website;
   const domain = typed ?? verdicts.domain ?? suggested?.domain ?? '';
+  const market = chosen ?? suggested?.market ?? 'us';
   const invalid = tried && !!invalidFields(SeoWebsiteDto, { domain }).size;
   const price = checks && firstPrice(data, checks);
   const { left, monthly, extra } = data.credits;
@@ -267,7 +273,7 @@ export const SeoFirstVisit: FC<{
     if (price && !invalidFields(SeoWebsiteDto, { domain }).size) {
       onStart({
         domain,
-        market: suggested?.market ?? 'us',
+        market,
         engines: checks!.engines.map((p) => p.id),
         price,
         skipped,
@@ -308,6 +314,15 @@ export const SeoFirstVisit: FC<{
             t('seo_website_problem', 'Write a website like example.com.')
           }
         />
+        {/* only the Google numbers are of one country */}
+        {data.website.enabled && (!price || price.numbers) && (
+          <MarketSelect
+            markets={MARKETS}
+            value={market}
+            onChange={setChosen}
+            title={{ key: 'seo_first_country', text: 'Check Google in' }}
+          />
+        )}
         <button
           type="submit"
           disabled={!price}

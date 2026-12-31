@@ -72,6 +72,7 @@ const SCORES: Record<SeoPlanAction['kind'], number> = {
   fix_site: 75,
   rank_low: 70,
   answer: 65,
+  other_country: 60,
   easier: 50,
   start_ai: 40,
   update_website: 35,
@@ -91,6 +92,7 @@ const SOURCES: Record<SeoPlanAction['kind'], SeoPlanSource> = {
   page_two: 'google',
   easier: 'google',
   update_website: 'google',
+  other_country: 'google',
   load_website: 'google',
   start_ranks: 'google',
   fix_site: 'site',
@@ -200,6 +202,8 @@ const keyOf = (p: SeoPlanAction) => {
       return `${p.kind}:${p.domain}:${p.market}:${p.keyword.toLowerCase()}`;
     case 'fix_site':
       return `fix_site:${bare(p.domain)}:${p.issue}`;
+    case 'other_country':
+      return `other_country:${bare(p.domain)}:${p.market}`;
     default:
       return p.kind;
   }
@@ -382,6 +386,19 @@ const googleActions = (
       kind: 'update_website',
       domain: website.domain,
       measuredAt: website.measuredAt.toISOString(),
+    });
+  } else if (
+    website.numbers?.keywords === 0 &&
+    !(
+      domain &&
+      bare(domain) === bare(website.domain) &&
+      ranks.rows.some((p) => p.current?.status === 'ranked')
+    )
+  ) {
+    actions.push({
+      kind: 'other_country',
+      domain: website.domain,
+      market: website.market,
     });
   }
   if (!ranks.tracking) {

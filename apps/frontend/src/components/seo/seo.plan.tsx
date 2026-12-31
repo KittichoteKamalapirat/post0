@@ -255,6 +255,15 @@ const usePlanText = () => {
             }
           ),
         };
+      case 'other_country':
+        return {
+          title: t('seo_plan_country_title', 'Try another country'),
+          why: t(
+            'seo_plan_country_why',
+            'We only looked in {{country}}. If your buyers are somewhere else, check there.',
+            { country: marketLabel(item.market), interpolation: plain }
+          ),
+        };
       case 'load_website':
         return {
           title: t(
@@ -286,11 +295,14 @@ const usePlanText = () => {
   };
 };
 
+// opens the website numbers, on the choice of country where that is the step
+export type ShowWebsite = (otherCountry?: boolean) => void;
+
 // the one button that starts the work
 const Start: FC<{
   item: SeoPlanItem;
   title: string;
-  onShowWebsite: () => void;
+  onShowWebsite: ShowWebsite;
 }> = ({ item, title, onShowWebsite }) => {
   const t = useT();
   const { createEnabled } = useVariables();
@@ -385,9 +397,17 @@ const Start: FC<{
           )
         : link(t('seo_plan_check_ai', 'Check AI search'), '/seo?tab=ai');
     case 'update_website':
-      return button(t('seo_plan_update', 'Update my numbers'), onShowWebsite);
+      return button(t('seo_plan_update', 'Update my numbers'), () =>
+        onShowWebsite()
+      );
+    case 'other_country':
+      return button(t('seo_plan_country', 'Choose a country'), () =>
+        onShowWebsite(true)
+      );
     case 'load_website':
-      return button(t('seo_plan_load', 'Load my numbers'), onShowWebsite);
+      return button(t('seo_plan_load', 'Load my numbers'), () =>
+        onShowWebsite()
+      );
     case 'start_ranks':
       return link(
         t('seo_plan_set_up_ranks', 'Set up rank tracking'),
@@ -488,7 +508,7 @@ const Actions: FC<{
   single?: boolean;
   saving: boolean;
   onDone: (key: string, name: string) => void;
-  onShowWebsite: () => void;
+  onShowWebsite: ShowWebsite;
 }> = ({ items, single, saving, onDone, onShowWebsite }) => {
   const t = useT();
   const text = usePlanText();
@@ -552,7 +572,7 @@ export const SeoPlanStep: FC<{
   // where to go when there is no step
   more: ReactNode;
   onChanged: () => unknown;
-  onShowWebsite: () => void;
+  onShowWebsite: ShowWebsite;
 }> = ({ item, results, more, onChanged, onShowWebsite }) => {
   const t = useT();
   const text = usePlanText();
@@ -616,7 +636,7 @@ export const SeoPlanStep: FC<{
 export const SeoMoreIdeas: FC<{
   items: SeoPlanItem[];
   onChanged: () => unknown;
-  onShowWebsite: () => void;
+  onShowWebsite: ShowWebsite;
 }> = ({ items, onChanged, onShowWebsite }) => {
   const t = useT();
   const { done, saving, error, heading, said } = useDone(onChanged);
