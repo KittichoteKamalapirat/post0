@@ -285,6 +285,17 @@ describe('The launch site on its own address', () => {
         `https://launch.test${page}`
       );
     }
+    for (const [path, icon] of [
+      ['/favicon.png', 'favicon.png'],
+      ['/apple-touch-icon.png', 'icon.png'],
+    ]) {
+      expect(rewrite(await at(`https://launch.test${path}`))).toBe(
+        `https://launch.test/post0/launchpad/${icon}`
+      );
+      const ours = await at(`https://post0.test${path}`);
+      expect(rewrite(ours) || '').not.toContain('launchpad');
+      expect(location(ours)).toBeNull();
+    }
     const file = await at('https://launch.test/icons/platforms/x.png');
     expect(rewrite(file)).toBeNull();
     expect(location(file)).toBeNull();

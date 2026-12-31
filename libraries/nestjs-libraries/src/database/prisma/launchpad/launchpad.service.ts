@@ -74,6 +74,10 @@ const badgeOffer = (slug: string) =>
     )}, only if you like it.`
   );
 
+// Coco under the title, on its dark tile so that it shows on white
+const emailCoco = () =>
+  `<img src="${launchpadUrl()}/post0/launchpad/icon.png" width="64" height="64" alt="${LAUNCHPAD_NAME}" style="display:block;margin:0 auto 18px;border-radius:15px;border:0" />`;
+
 type LaunchpadEmail = { subject: string; html: string[] };
 
 type Product = NonNullable<
@@ -592,7 +596,7 @@ export class LaunchpadService {
           await this._notificationService.sendEmail(
             email,
             subject,
-            html.join('')
+            [emailCoco(), ...html].join('')
           );
         }
       } catch (err) {
@@ -614,6 +618,7 @@ export class LaunchpadService {
         email,
         `${name} launches on ${monday.format(LONG_DAY)}`,
         [
+          emailCoco(),
           emailParagraph(
             `It goes live on ${LAUNCHPAD_NAME} at 00:00 UTC that day, and people can vote for it until the end of ${monday
               .add(6, 'day')
