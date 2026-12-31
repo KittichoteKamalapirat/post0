@@ -17,6 +17,7 @@ import {
   SeoQuestion,
 } from '@post0/frontend/components/seo/seo.first';
 import {
+  SEO_RANK_DEPTH,
   SeoMissedTry,
   SeoPlan,
   SeoVerdicts,
@@ -54,6 +55,9 @@ export const answerSteps = (
 
   return { ai: stepOf('ai'), google: stepOf('google'), site: stepOf('site') };
 };
+
+// ten results to a page of Google
+const pageOf = (position: number) => Math.ceil(position / 10);
 
 // the short coloured answer to each question
 const useShortAnswers = () => {
@@ -118,6 +122,25 @@ const useShortAnswers = () => {
           return failed;
         case 'checking':
           return checking;
+        case 'tracked':
+          if (verdict.top10) {
+            return [
+              t(
+                'seo_three_google_yes_tracked',
+                'Yes, on page 1 for {{number}} of {{count}} searches',
+                { count: verdict.checked, number: figure(verdict.top10) }
+              ),
+              'good',
+            ];
+          }
+          return verdict.best
+            ? [
+                t('seo_three_google_page', 'Only on page {{page}}', {
+                  page: pageOf(verdict.best.position),
+                }),
+                'middle',
+              ]
+            : notYet;
         case 'not_yet':
           return notYet;
         case 'page_one':
@@ -340,6 +363,50 @@ export const useSentences = () => {
             ),
             verdict.reason
           ),
+        ];
+      }
+      if (verdict.kind === 'tracked') {
+        const { weekly, checked, top10, best } = verdict;
+        const about = {
+          country: marketLabel(verdict.market),
+          count: checked,
+          interpolation: plain,
+        };
+        const found = () => {
+          if (top10) {
+            return t(
+              'seo_three_google_tracked_first',
+              'You are on page 1 for {{count}} of them.',
+              { count: top10 }
+            );
+          }
+          return best
+            ? t(
+                'seo_three_google_closest_unsized',
+                'The closest is "{{keyword}}" at position {{position}}.',
+                { ...best, interpolation: plain }
+              )
+            : t(
+                'seo_three_google_tracked_none',
+                'We did not find your website for any of them. We looked at the first {{count}} results.',
+                { count: SEO_RANK_DEPTH }
+              );
+        };
+        return [
+          weekly
+            ? t(
+                'seo_three_google_tracked',
+                'Google, {{country}}: we looked at the {{count}} searches you track.',
+                about
+              )
+            : t(
+                'seo_three_google_by_hand',
+                'Google, {{country}}: we looked at the {{count}} searches you checked.',
+                about
+              ),
+          found(),
+          from(verdict.date),
+          missed(verdict),
         ];
       }
       const values = {

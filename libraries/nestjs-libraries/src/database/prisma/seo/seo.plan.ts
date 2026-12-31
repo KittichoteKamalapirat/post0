@@ -737,6 +737,8 @@ export type VerdictEvidence = {
   loading: boolean;
   auditing: boolean;
   run: PlanEvidence['ai']['run'];
+  // the rank check of the website, weekly or by hand
+  ranks: PlanEvidence['ranks'] | null;
   website: {
     market: SeoMarket;
     numbers: (Omit<SeoWebsiteNumbers, 'visits'> & { measuredAt: Date }) | null;
@@ -870,15 +872,61 @@ const pageVerdict = (
   return { kind: from21To100 ? 'beyond' : 'shown', ...facts };
 };
 
+// where the searches of a rank check show the website, null when none says
+const trackedVerdict = (
+  ranks: VerdictEvidence['ranks'],
+  since: Date
+): Extract<SeoGoogleVerdict, { kind: 'tracked' }> | null => {
+  if (!ranks?.checkedAt || ranks.checkedAt < since) {
+    return null;
+  }
+  const rows = ranks.rows.flatMap(({ keyword, current }) =>
+    current && current.status !== 'failed' && told(current)
+      ? [{ keyword, position: current.position }]
+      : []
+  );
+  if (!rows.length) {
+    return null;
+  }
+  const ranked = orderBy(
+    rows.flatMap(({ keyword, position }) =>
+      position ? [{ keyword, position }] : []
+    ),
+    'position'
+  );
+  return {
+    kind: 'tracked',
+    weekly: ranks.tracking,
+    market: ranks.market!,
+    checked: rows.length,
+    top10: ranked.filter((p) => p.position <= PAGE_ONE).length,
+    best: ranked[0] ?? null,
+    date: ranks.checkedAt.toISOString(),
+  };
+};
+
 const googleVerdict = (
-  { website, loading, failed }: VerdictEvidence,
+  { website, ranks, loading, failed }: VerdictEvidence,
   since: Date
 ): SeoGoogleVerdict => {
   const numbers = website?.numbers;
-  const after = failedSince(failed.google, numbers?.measuredAt);
-  if (website && numbers && numbers.measuredAt >= since) {
-    return { ...pageVerdict(website, numbers, since), ...missed(after) };
+  const tracked = trackedVerdict(ranks, since);
+  const fresh = !!numbers && numbers.measuredAt >= since;
+  // numbers that found no search say less than a search seen to show it
+  if (fresh && (numbers!.keywords || !tracked?.best)) {
+    const after = failedSince(failed.google, numbers!.measuredAt);
+    return {
+      ...pageVerdict(website!, numbers!, since),
+      ...missed(after),
+    };
   }
+  if (tracked) {
+    return {
+      ...tracked,
+      ...missed(failedSince(failed.google, ranks!.checkedAt!)),
+    };
+  }
+  const after = failedSince(failed.google, numbers?.measuredAt);
   if (loading) {
     return { kind: 'checking' };
   }

@@ -441,6 +441,19 @@ export type SeoGoogleVerdict =
   | Exclude<SeoNoAnswer, { kind: 'stale' }>
   | { kind: 'stale'; date: string; market: SeoMarket }
   | { kind: 'checking' }
+  // no numbers of the website are stored, so the answer is from the searches
+  // tracked every week, or checked by hand
+  | {
+      kind: 'tracked';
+      weekly: boolean;
+      market: SeoMarket;
+      // the searches the check could tell about, and those on page 1
+      checked: number;
+      top10: number;
+      best: { keyword: string; position: number } | null;
+      date: string;
+      missed?: SeoMissedTry;
+    }
   // not_yet: shown for nothing. beyond: nothing on pages 1 and 2. shown: how
   // far down is not known
   | ({ kind: 'not_yet' | 'beyond' | 'shown' } & SeoGoogleFacts)

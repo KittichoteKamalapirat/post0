@@ -372,6 +372,10 @@ export class SeoPlanService {
     const failedAudit = audits.find(
       (p) => p.status === 'failed' && isOf(p.domain)
     );
+    // a rank check of another website, or of one not known to be theirs, says
+    // nothing about this one
+    const own =
+      ranks.domain && isOf(ranks.domain) ? ranks : { ...ranks, rows: [] };
 
     const verdict: VerdictEvidence = {
       domain,
@@ -383,6 +387,7 @@ export class SeoPlanService {
       loading,
       auditing,
       run: ai?.run ?? null,
+      ranks: own,
       website: shown,
       audit: audit?.audit ?? null,
       cut: audit?.cut ?? null,
@@ -399,7 +404,7 @@ export class SeoPlanService {
       },
     };
     if (!ai || !audit) {
-      return { verdict, evidence: all };
+      return { verdict, evidence: { ...all, ranks: own } };
     }
 
     return {
@@ -407,10 +412,7 @@ export class SeoPlanService {
       evidence: {
         ...all,
         ai: { ...ai, elsewhere: !!tracker && bare(tracker.domain) !== domain },
-        ranks:
-          ranks.domain && bare(ranks.domain) === domain
-            ? ranks
-            : { ...ranks, rows: [] },
+        ranks: own,
         // a load that found nothing has been done, and is not to suggest again
         website: shown,
         ...audit,
