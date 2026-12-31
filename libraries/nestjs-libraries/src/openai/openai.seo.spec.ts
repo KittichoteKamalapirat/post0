@@ -157,6 +157,7 @@ describe('OpenaiService.listRecommendedBrands', () => {
     const described = {
       tagline: 'Plans your posts for the week',
       categories: ['Marketing'],
+      price: 'freemium',
     };
 
     it('passes the page as one string of data, and takes only our categories', async () => {

@@ -270,8 +270,14 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
     const answer = await read(form.url);
     setBusy(undefined);
     if ('data' in answer) {
-      const { logo, picture, ...draft } = answer.data;
-      put({ ...draft, logo: logo ?? '', picture: picture ?? '' });
+      const { logo, picture, price, ...draft } = answer.data;
+      put({
+        ...draft,
+        logo: logo ?? '',
+        picture: picture ?? '',
+        // most pages do not say, and the maker may have picked one already
+        ...(price ? { price } : {}),
+      });
       setFilled(new URL(draft.url).hostname.replace(/^www\./, ''));
     } else {
       setProblem(answer.error);

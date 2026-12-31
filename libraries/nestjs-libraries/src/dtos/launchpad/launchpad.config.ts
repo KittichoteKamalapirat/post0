@@ -53,6 +53,24 @@ export const launchpadPost = (
     /[.!?]$/.test(tagline) ? tagline : `${tagline}.`
   }\n\nIt is on ${LAUNCHPAD_NAME} this week: ${link}`;
 
+// The badge for a maker's own site. Makers show it when they want to, nothing
+// on the site depends on it. The three best of a week get their place on it
+export const LAUNCHPAD_BADGE_SIZE = { width: 198, height: 56 };
+
+export const launchpadBadge = (place: number | null) => {
+  const label =
+    place && place <= 3 ? `#${place} of the week on` : 'Launched on';
+  const { width, height } = LAUNCHPAD_BADGE_SIZE;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label} ${LAUNCHPAD_NAME}"><rect x="1" y="1" width="${
+    width - 2
+  }" height="${
+    height - 2
+  }" rx="16" fill="#D9F1FA" stroke="#1F343D" stroke-width="2"/><svg x="12" y="8" width="36" height="40" viewBox="96 84 320 356"><path d="M256 96c-66 0-106 50-106 116v130h212V212c0-66-40-116-106-116Z" fill="#fff"/><g fill="#23282D"><circle cx="212" cy="206" r="15"/><circle cx="300" cy="206" r="15"/></g><path d="M232 228h48l-24 32Z" fill="#FFB02E" stroke="#FFB02E" stroke-width="16" stroke-linejoin="round"/><path d="M112 308 160 288 208 314 256 290 304 314 352 288 400 308C396 388 336 430 256 430S116 388 112 308Z" fill="#6E4129" stroke="#6E4129" stroke-width="14" stroke-linejoin="round"/></svg><g fill="#1F343D" font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"><text x="60" y="22" font-size="12">${label}</text><text x="60" y="42" font-size="20" font-weight="800" textLength="120" lengthAdjust="spacingAndGlyphs">${LAUNCHPAD_NAME}</text></g></svg>`;
+};
+
+export const launchpadBadgeCode = (page: string) =>
+  `<a href="${page}"><img src="${page}/badge.svg" alt="Launched on ${LAUNCHPAD_NAME}" width="${LAUNCHPAD_BADGE_SIZE.width}" height="${LAUNCHPAD_BADGE_SIZE.height}"></a>`;
+
 export type LaunchpadCategory = (typeof LAUNCHPAD_CATEGORIES)[number];
 export type LaunchpadPrice = keyof typeof LAUNCHPAD_PRICES;
 
@@ -65,6 +83,8 @@ export type LaunchpadDraft = {
   logo: string | null;
   picture: string | null;
   categories: LaunchpadCategory[];
+  // empty when the page does not make it clear
+  price: LaunchpadPrice | '';
 };
 
 export type LaunchpadProductView = {

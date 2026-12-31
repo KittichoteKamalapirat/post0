@@ -66,6 +66,14 @@ const CATEGORY_WORDS: [LaunchpadCategory, RegExp][] = [
   ['Productivity', /\b(productivity|tasks?|notes?|calendar|to-?dos?)\b/i],
 ];
 
+const badgeOffer = (slug: string) =>
+  emailParagraph(
+    `There is also ${emailLink(
+      'a badge for your site',
+      `${launchpadUrl()}/mine?new=${slug}#badge`
+    )}, only if you like it.`
+  );
+
 type LaunchpadEmail = { subject: string; html: string[] };
 
 type Product = NonNullable<
@@ -81,6 +89,13 @@ const view = ({
   hiddenAt,
   ...product
 }: Product): LaunchpadProductView => ({ ...product, votes: _count.votes });
+
+// The place in a week that is over, in the order of the site. One product alone,
+// or without a vote, has none
+const placeIn = (products: LaunchpadProductView[], id: string) => {
+  const at = products.findIndex((product) => product.id === id);
+  return products.length > 1 && products[at]?.votes ? at + 1 : null;
+};
 
 // Cut at a word, so that nothing ends in half of one
 const cut = (text: string, max: number) =>
@@ -138,7 +153,17 @@ export class LaunchpadService {
     if (!product) {
       throw new HttpException('Not found', 404);
     }
-    return { ...view(product), open: product.week === thisWeek };
+    const open = product.week === thisWeek;
+    return {
+      ...view(product),
+      open,
+      place: open
+        ? null
+        : placeIn(
+            (await this._launchpadRepository.getWeek(product.week)).map(view),
+            product.id
+          ),
+    };
   }
 
   // Reads the product's own page, so that the form is filled in already
@@ -149,7 +174,7 @@ export class LaunchpadService {
     return { ...draft, ...(await this.describe(draft.name, page)) };
   }
 
-  // The tagline and the categories from a model. Whatever it does not give, or
+  // The tagline, the categories and the price from a model. Whatever it does not give, or
   // gives wrong, stays as the draft has it
   private async describe(
     name: string,
@@ -184,6 +209,7 @@ export class LaunchpadService {
           ? { tagline }
           : {}),
         ...(categories.length ? { categories } : {}),
+        price: answer.price ?? '',
       };
     } catch (err) {
       console.error('A launch page could not be described:', err);
@@ -227,6 +253,7 @@ export class LaunchpadService {
       categories: CATEGORY_WORDS.filter(([, words]) => words.test(about))
         .map(([category]) => category)
         .slice(0, LAUNCHPAD_LENGTHS.categories),
+      price: '',
     };
   }
 
@@ -480,6 +507,7 @@ export class LaunchpadService {
           emailParagraph(
             `Post0 is the social media scheduler that made ${LAUNCHPAD_NAME}. Connect your channels once, pick a time, and it posts for you.`
           ),
+          badgeOffer(product.slug),
         ],
       };
     });
@@ -490,27 +518,24 @@ export class LaunchpadService {
     const monday = mondayOf(dayjs.utc()).subtract(7, 'day');
     const week = monday.format(DAY);
     // the same order as on the site
-    let ranked: { id: string; votes: number }[] | undefined;
+    let ranked: LaunchpadProductView[] | undefined;
     await this.tellMakers(
       monday,
       'resultEmailAt',
       async ({ id, name, slug }) => {
         ranked ??= (await this._launchpadRepository.getWeek(week)).map(view);
-        const place = ranked.findIndex((product) => product.id === id) + 1;
-        const votes = ranked[place - 1]?.votes ?? 0;
+        const place = placeIn(ranked, id);
+        const votes = ranked.find((product) => product.id === id)?.votes ?? 0;
         return {
-          subject:
-            votes && ranked.length > 1
-              ? `${name} finished number ${place} on ${LAUNCHPAD_NAME}`
-              : `The launch week of ${name} is over`,
+          subject: place
+            ? `${name} finished number ${place} on ${LAUNCHPAD_NAME}`
+            : `The launch week of ${name} is over`,
           html: [
             emailParagraph(
               `${
                 votes
                   ? `It got ${votes} ${votes === 1 ? 'vote' : 'votes'}${
-                      ranked.length > 1
-                        ? `, among ${ranked.length} products that week`
-                        : ''
+                      place ? `, among ${ranked.length} products that week` : ''
                     }.`
                   : 'Voting is closed now.'
               } ${emailLink(
@@ -533,6 +558,7 @@ export class LaunchpadService {
               'Plan your next post',
               `${siteUrl()}/launches?newPost=true`
             ),
+            badgeOffer(slug),
           ],
         };
       }

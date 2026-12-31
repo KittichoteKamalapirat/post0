@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -23,6 +23,8 @@ import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.compon
 import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   LAUNCHPAD_NAME,
+  LAUNCHPAD_BADGE_SIZE,
+  launchpadBadgeCode,
   LaunchpadMine,
   launchpadPost,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
@@ -135,6 +137,52 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
   );
 };
 
+const LaunchBadge: FC<{ product: Launched }> = ({ product }) => {
+  const page = `${window.location.origin}/${product.slug}`;
+  const code = launchpadBadgeCode(page);
+  const section = useRef<HTMLElement>(null);
+
+  // the emails link here, and the list was not loaded yet when the page was
+  useEffect(() => {
+    if (window.location.hash === '#badge') {
+      section.current?.scrollIntoView?.();
+    }
+  }, []);
+
+  return (
+    <section
+      ref={section}
+      id="badge"
+      className={`p-[18px] sm:p-[28px] ${launchpadCardClassName}`}
+    >
+      <h2 className={`text-[24px] leading-[1.15] ${launchpadHeadingClassName}`}>
+        A badge for your site
+      </h2>
+      <p className="mb-[20px] mt-[8px] text-[16px] leading-[1.45]">
+        Only if you like it. It links to the page of {product.name}, and shows
+        your place when you end the week in the top three.
+      </p>
+      <img
+        src={`${page}/badge.svg`}
+        alt={`Launched on ${LAUNCHPAD_NAME}`}
+        {...LAUNCHPAD_BADGE_SIZE}
+      />
+      <textarea
+        aria-label="Code of the badge"
+        rows={4}
+        readOnly
+        value={code}
+        className="mt-[16px] w-full rounded-[16px] border border-post0-chevron bg-white px-[16px] py-[12px] font-mono font-normal text-[14px] leading-[1.5] outline-none [overflow-wrap:anywhere] focus-visible:border-post0-ink"
+      />
+      <Post0CopyButton
+        text={code}
+        label="Copy code"
+        className="mt-[12px] border-post0-chevron bg-white hover:bg-post0-hover"
+      />
+    </section>
+  );
+};
+
 export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
   const added = useSearchParams().get('new');
   const mine = useLaunchpadMine();
@@ -146,9 +194,15 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
 
   const products = mine.data?.products ?? [];
   const fresh = products.find(({ slug }) => slug === added);
-  const latest =
-    fresh ??
-    products.find(({ state }) => state === 'waiting' || state === 'live');
+  // the one the link is about comes first
+  const sorted = fresh ? [fresh, ...products] : products;
+  const latest = sorted.find(
+    ({ state }) => state === 'waiting' || state === 'live'
+  );
+  // its page is not there before it is live
+  const badged = sorted.find(
+    ({ state }) => state === 'live' || state === 'over'
+  );
 
   const act = async (work: Promise<object>) => {
     const answer = (await work) as { error?: string };
@@ -218,6 +272,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
       )}
 
       {!!latest && <LaunchPosts key={latest.id} product={latest} />}
+      {!!badged && <LaunchBadge product={badged} />}
 
       {!!products.length && (
         <ul

@@ -279,6 +279,7 @@ describe('The launch site on its own address', () => {
       ['/auth/login', '/launchpad/auth/login'],
       ['/launches', '/launchpad/launches'],
       ['/auth/forgot/a.b', '/launchpad/auth/forgot/a.b'],
+      ['/post0/badge.svg', '/launchpad/post0/badge.svg'],
     ]) {
       expect(rewrite(await at(`https://launch.test${path}`))).toBe(
         `https://launch.test${page}`
