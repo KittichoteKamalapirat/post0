@@ -453,7 +453,10 @@ export const SeoAnswers: FC<{
     return 'date' in verdict ? [verdict.date] : [];
   }).sort();
   const newest = dates[dates.length - 1];
-  const skipped = Object.entries(run?.skipped ?? {}) as [SeoQuestion, string][];
+  // only why a question has no answer: a load that found nothing is one
+  const skipped = (
+    Object.entries(run?.skipped ?? {}) as [SeoQuestion, string][]
+  ).filter(([question]) => verdicts[question].kind === 'unchecked');
   // a question whose check is about to start says so, when it has nothing older
   const starting = (question: SeoQuestion) =>
     !!run?.waiting.includes(question) &&
