@@ -11,7 +11,7 @@ import {
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { plain } from '@post0/frontend/components/seo/seo.weekly';
-import { SeoPlanStep } from '@post0/frontend/components/seo/seo.plan';
+import { figure, SeoPlanStep } from '@post0/frontend/components/seo/seo.plan';
 import {
   SeoFirstRun,
   SeoQuestion,
@@ -112,9 +112,14 @@ const useShortAnswers = () => {
           return notYet;
         case 'page_one':
           return [
-            t('seo_three_google_yes', 'Yes, on page 1 for {{count}} searches', {
-              count: verdict.top10,
-            }),
+            t(
+              'seo_three_google_yes',
+              'Yes, on page 1 for {{number}} searches',
+              {
+                count: verdict.top10,
+                number: figure(verdict.top10),
+              }
+            ),
             'good',
           ];
         case 'page':
@@ -131,8 +136,9 @@ const useShortAnswers = () => {
           ];
         case 'shown':
           return [
-            t('seo_three_google_shown', 'Shown for {{count}} searches', {
+            t('seo_three_google_shown', 'Shown for {{number}} searches', {
               count: verdict.searches,
+              number: figure(verdict.searches),
             }),
             'neutral',
           ];
@@ -249,6 +255,7 @@ const useSentences = () => {
       const values = {
         country: marketLabel(verdict.market),
         count: verdict.searches,
+        number: figure(verdict.searches),
         interpolation: plain,
       };
       const shownFor = () => {
@@ -262,25 +269,25 @@ const useSentences = () => {
           case 'page_one':
             return t(
               'seo_three_google_first',
-              'Google, {{country}}: you show up for {{count}} searches, {{top10}} of them on page 1.',
-              { ...values, top10: verdict.top10 }
+              'Google, {{country}}: you show up for {{number}} searches, {{top10}} of them on page 1.',
+              { ...values, top10: figure(verdict.top10) }
             );
           case 'page':
             return t(
               'seo_three_google_lower',
-              'Google, {{country}}: you show up for {{count}} searches, none on page 1.',
+              'Google, {{country}}: you show up for {{number}} searches, none on page 1.',
               values
             );
           case 'beyond':
             return t(
               'seo_three_google_far',
-              'Google, {{country}}: you show up for {{count}} searches, none on the first 2 pages.',
+              'Google, {{country}}: you show up for {{number}} searches, none on the first 2 pages.',
               values
             );
           case 'shown':
             return t(
               'seo_three_google_unplaced',
-              'Google, {{country}}: you show up for {{count}} searches. How far down is not known.',
+              'Google, {{country}}: you show up for {{number}} searches. How far down is not known.',
               values
             );
         }
@@ -292,11 +299,12 @@ const useSentences = () => {
           ? closest.volume
             ? t(
                 'seo_three_google_closest',
-                'The closest is "{{keyword}}" at position {{position}}, with {{count}} searches a month.',
+                'The closest is "{{keyword}}" at position {{position}}, with {{number}} searches a month.',
                 {
                   keyword: closest.keyword,
                   position: closest.position,
                   count: closest.volume,
+                  number: figure(closest.volume),
                   interpolation: plain,
                 }
               )
