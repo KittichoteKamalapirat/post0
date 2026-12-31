@@ -434,7 +434,9 @@ ${'<h1>Beach</h1>'.repeat(12)}`;
         getMaker: jest.fn().mockResolvedValue(product('p1', 'a@a.test')),
       });
       await service.launch('o1', body);
-      const [[to, subject, html]] = notifications.sendEmail.mock.calls;
+      const [[to, subject, html, replyTo]] = notifications.sendEmail.mock.calls;
+      expect(replyTo).toBe('hello@post0.ai');
+      expect(html).toContain('https://x.com/shipsbyshane');
       expect(to).toBe('a@a.test');
       expect(subject).toBe('Tidemark launches on Monday 13 January');
       expect(html).toContain('the end of Sunday 19 January');
@@ -467,7 +469,9 @@ ${'<h1>Beach</h1>'.repeat(12)}`;
       expect(
         notifications.sendEmail.mock.calls.map(([email]: string[]) => email)
       ).toEqual(['a@a.test', 'd@d.test']);
-      const html = notifications.sendEmail.mock.calls[1][2];
+      const [, , html, replyTo] = notifications.sendEmail.mock.calls[1];
+      expect(replyTo).toBe('hello@post0.ai');
+      expect(html).toContain('https://x.com/shipsbyshane');
       expect(html).toContain('&lt;b&gt;Tidemark is live today.');
       expect(html).not.toContain('<b>Tidemark');
       const link = new URL(

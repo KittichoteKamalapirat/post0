@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import slugify from 'slugify';
+import { CUSTOMER_CONTACT_EMAIL } from '@post0/helpers/configuration/brand.config';
 import { LaunchpadRepository } from '@post0/nestjs-libraries/database/prisma/launchpad/launchpad.repository';
 import { MediaService } from '@post0/nestjs-libraries/database/prisma/media/media.service';
 import { NotificationService } from '@post0/nestjs-libraries/database/prisma/notifications/notification.service';
@@ -77,6 +78,15 @@ const badgeOffer = (slug: string) =>
 // Coco under the title, on its dark tile so that it shows on white
 const emailCoco = () =>
   `<img src="${launchpadUrl()}/post0/launchpad/icon.png" width="64" height="64" alt="${LAUNCHPAD_NAME}" style="display:block;margin:0 auto 18px;border-radius:15px;border:0" />`;
+
+// Every launch email ends with a person. Answers go to CUSTOMER_CONTACT_EMAIL
+const emailSignature = () =>
+  emailParagraph(
+    `Have questions or feedback? Just reply to this email or message me on X ${emailLink(
+      '@shipsbyshane',
+      'https://x.com/shipsbyshane'
+    )}.<br />Shane, maker of Post0 and ${LAUNCHPAD_NAME}`
+  );
 
 type LaunchpadEmail = { subject: string; html: string[] };
 
@@ -596,7 +606,8 @@ export class LaunchpadService {
           await this._notificationService.sendEmail(
             email,
             subject,
-            [emailCoco(), ...html].join('')
+            [emailCoco(), ...html, emailSignature()].join(''),
+            CUSTOMER_CONTACT_EMAIL
           );
         }
       } catch (err) {
@@ -631,7 +642,9 @@ export class LaunchpadService {
           emailParagraph(
             'Something wrong in it? Take it off on the same page before it is live, and launch it again.'
           ),
-        ].join('')
+          emailSignature(),
+        ].join(''),
+        CUSTOMER_CONTACT_EMAIL
       );
     } catch (err) {
       console.error(`Launch email of ${id} could not start:`, err);
