@@ -730,6 +730,36 @@ export class OrganizationRepository {
     });
   }
 
+  // iPhone guests have a placeholder address until they sign in
+  getMilestoneEmailRecipients(orgId: string) {
+    return this._userOrg.model.userOrganization.findMany({
+      where: {
+        organizationId: orgId,
+        disabled: false,
+        organization: { deletedAt: null },
+        user: {
+          activated: true,
+          deletedAt: null,
+          sendMilestoneEmails: true,
+          email: { not: { endsWith: '.invalid' } },
+        },
+      },
+      select: { user: { select: { id: true, email: true } } },
+    });
+  }
+
+  // False when the person already had one after `before`, in any workspace
+  async claimMilestoneEmail(userId: string, before: Date) {
+    const { count } = await this._user.model.user.updateMany({
+      where: {
+        id: userId,
+        OR: [{ milestoneEmailAt: null }, { milestoneEmailAt: { lt: before } }],
+      },
+      data: { milestoneEmailAt: new Date() },
+    });
+    return count > 0;
+  }
+
   deleteOrganization(orgId: string) {
     return this._organization.model.organization.update({
       where: {

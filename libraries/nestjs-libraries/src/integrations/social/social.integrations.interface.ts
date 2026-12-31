@@ -208,6 +208,10 @@ export interface SocialProvider
   // Its analytics() numbers may be turned into a grade that Post0 works out.
   // Not every platform allows a score of our own made from its numbers.
   gradeAccount?: boolean;
+  // Post0 may look at the views of its posts every day, remember the marks they
+  // passed (1,000, 10,000...) and email about them. Never set it on YouTube,
+  // whose video statistics must not be stored.
+  viewMilestones?: boolean;
   convertToJPEG?: boolean;
   stripLinks?: () => boolean;
   refreshCron?: boolean;

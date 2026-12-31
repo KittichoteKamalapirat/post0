@@ -29,6 +29,7 @@ const SAVED = {
   sendFailureEmails: true,
   sendStreakEmails: true,
   sendWeeklyScoreEmails: true,
+  sendMilestoneEmails: true,
 };
 
 afterEach(() => {
@@ -36,10 +37,10 @@ afterEach(() => {
   request.mockReset();
 });
 
-const show = async (seoInAnyWorkspace = true) => {
+const show = async (seoInAnyWorkspace = true, milestonesEnabled = false) => {
   request.mockResolvedValue({
     ok: true,
-    json: async () => ({ ...SAVED, seoInAnyWorkspace }),
+    json: async () => ({ ...SAVED, seoInAnyWorkspace, milestonesEnabled }),
   });
   render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -85,4 +86,22 @@ it('offers no such switch to a person with SEO in none of them', async () => {
   expect(
     screen.queryByRole('switch', { name: 'Weekly SEO emails' })
   ).toBeNull();
+});
+
+it('offers the milestone emails switch only while they are on', async () => {
+  await show(false);
+  expect(
+    screen.queryByRole('switch', { name: 'Milestone emails' })
+  ).toBeNull();
+  cleanup();
+
+  await show(false, true);
+  fireEvent.click(screen.getByRole('switch', { name: 'Milestone emails' }));
+
+  await waitFor(() =>
+    expect(JSON.parse(request.mock.lastCall![1].body)).toEqual({
+      ...SAVED,
+      sendMilestoneEmails: false,
+    })
+  );
 });

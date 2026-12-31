@@ -101,6 +101,7 @@ export class InstagramStandaloneProvider
 
   editor = 'normal' as const;
   gradeAccount = true;
+  viewMilestones = true;
   maxLength() {
     return 2200;
   }

@@ -119,6 +119,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
   dto = TikTokDto;
   editor = 'normal' as const;
   gradeAccount = true;
+  viewMilestones = true;
   maxLength() {
     return 2000;
   }

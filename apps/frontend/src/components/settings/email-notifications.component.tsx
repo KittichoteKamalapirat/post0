@@ -16,6 +16,7 @@ interface EmailNotifications {
   sendFailureEmails: boolean;
   sendStreakEmails: boolean;
   sendWeeklyScoreEmails: boolean;
+  sendMilestoneEmails: boolean;
 }
 
 export const useEmailNotifications = () => {
@@ -25,8 +26,14 @@ export const useEmailNotifications = () => {
     return (await fetch('/user/email-notifications')).json();
   }, []);
 
-  // seoInAnyWorkspace is not a setting: it says whether to offer the last one
-  return useSWR<EmailNotifications & { seoInAnyWorkspace: boolean }>(
+  // seoInAnyWorkspace and milestonesEnabled are not settings: they say whether
+  // to offer the last two
+  return useSWR<
+    EmailNotifications & {
+      seoInAnyWorkspace: boolean;
+      milestonesEnabled: boolean;
+    }
+  >(
     'email-notifications',
     load,
     {
@@ -51,6 +58,7 @@ const EmailNotificationsComponent = () => {
     sendFailureEmails: true,
     sendStreakEmails: true,
     sendWeeklyScoreEmails: true,
+    sendMilestoneEmails: true,
   });
 
   // Keep a ref to always have the latest state
@@ -60,7 +68,11 @@ const EmailNotificationsComponent = () => {
   // Sync local state with fetched data
   useEffect(() => {
     if (data) {
-      const { seoInAnyWorkspace: _, ...settings } = data;
+      const {
+        seoInAnyWorkspace: _,
+        milestonesEnabled: __,
+        ...settings
+      } = data;
       setLocalSettings(settings);
     }
   }, [data]);
@@ -132,6 +144,16 @@ const EmailNotificationsComponent = () => {
       description: t(
         'weekly_score_emails_description',
         "Receive your workspace's weekly AI score and Google rank by email"
+      ),
+    });
+  }
+  if (data?.milestonesEnabled) {
+    rows.push({
+      key: 'sendMilestoneEmails',
+      label: t('milestone_emails', 'Milestone emails'),
+      description: t(
+        'milestone_emails_description',
+        'Receive an email when a post passes 1,000 views or more and is your best yet'
       ),
     });
   }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import dayjs from 'dayjs';
 import { NotificationsRepository } from '@post0/nestjs-libraries/database/prisma/notifications/notifications.repository';
 import { EmailService } from '@post0/nestjs-libraries/services/email.service';
 import { OrganizationRepository } from '@post0/nestjs-libraries/database/prisma/organizations/organization.repository';
@@ -118,6 +119,32 @@ export class NotificationService {
         await this._emailService.sendEmail(user.email, subject, html, 'bottom');
       } catch (err) {
         console.error(`Weekly score email of ${orgId} could not start:`, err);
+      }
+    }
+  }
+
+  // Each member gets one a week at most, over all their workspaces
+  async sendMilestoneEmails(orgId: string, subject: string, html: string) {
+    const weekAgo = dayjs().subtract(7, 'day').toDate();
+    const members =
+      await this._organizationRepository.getMilestoneEmailRecipients(orgId);
+    for (const { user } of members) {
+      try {
+        if (
+          await this._organizationRepository.claimMilestoneEmail(
+            user.id,
+            weekAgo
+          )
+        ) {
+          await this._emailService.sendEmail(
+            user.email,
+            subject,
+            html,
+            'bottom'
+          );
+        }
+      } catch (err) {
+        console.error(`Milestone email of ${orgId} could not start:`, err);
       }
     }
   }

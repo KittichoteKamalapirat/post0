@@ -45,6 +45,8 @@ import { VideoProjectRepository } from '@post0/nestjs-libraries/database/prisma/
 import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
 import { ToolsService } from '@post0/nestjs-libraries/database/prisma/tools/tools.service';
 import { HookScoreRepository } from '@post0/nestjs-libraries/database/prisma/tools/hook.score.repository';
+import { MilestonesService } from '@post0/nestjs-libraries/database/prisma/milestones/milestones.service';
+import { MilestonesRepository } from '@post0/nestjs-libraries/database/prisma/milestones/milestones.repository';
 import { AppRecordingRenderer } from '@post0/nestjs-libraries/videos/app-recording/app.recording.renderer';
 import { InspirationRepository } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.repository';
 import { InspirationService } from '@post0/nestjs-libraries/database/prisma/inspirations/inspiration.service';
@@ -150,6 +152,8 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     VideoProjectRepository,
     ToolsService,
     HookScoreRepository,
+    MilestonesService,
+    MilestonesRepository,
     AppRecordingRenderer,
     FalService,
     EmailService,

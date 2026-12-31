@@ -76,8 +76,10 @@ import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation'
 import striptags from 'striptags';
 import {
   EmailStatus,
+  emailMilestone,
   emailParagraph,
   emailPostCard,
+  siteUrl,
 } from '@post0/nestjs-libraries/emails/email.templates';
 import {
   postContentPlainText,
@@ -335,6 +337,71 @@ export class PostsService {
     };
   }
 
+  // What an email shows of a post: its picture and the start of its text
+  private emailPreview(post: { image: string | null; content: string }) {
+    const media: Array<{ path?: string; thumbnail?: string }> = (() => {
+      try {
+        return JSON.parse(post.image || '[]');
+      } catch (e) {
+        return [];
+      }
+    })();
+    const first = media[0];
+    const thumbnail =
+      first?.thumbnail ||
+      (first?.path && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(first.path)
+        ? first.path
+        : undefined);
+
+    const caption = striptags(
+      (post.content || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, ' ')
+    )
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    return { media, thumbnail, caption };
+  }
+
+  // The email for a post that passed a mark of views and is the best of its
+  // channel, next to the usual views of that channel
+  async milestoneEmail(
+    orgId: string,
+    postId: string,
+    numbers: { mark: number; views: number; usual: number; bestOf?: number }
+  ) {
+    const post = await this._postRepository.getPostForNotification(
+      postId,
+      orgId
+    );
+    if (!post?.integration) {
+      return null;
+    }
+
+    const { name, providerIdentifier } = post.integration;
+    const { media, thumbnail, caption } = this.emailPreview(post);
+    return emailMilestone({
+      ...numbers,
+      video: hasExtension(media[0]?.path, 'mp4'),
+      // some names have a second line, "(Facebook Business)"
+      platformName: (
+        this._integrationManager.getSocialIntegration(providerIdentifier)
+          ?.name || providerIdentifier
+      ).split('\n')[0],
+      platformIcon: `${siteUrl()}/icons/platforms/${providerIdentifier}.png`,
+      channelName: name,
+      caption,
+      thumbnail,
+      // multi-target posts join their links with commas
+      postUrl: (post.releaseURL || '').split(',')[0],
+    });
+  }
+
   // The email for a publish or failure notification: the post as a card, with
   // a button to the live post when the platform has given its link
   async notificationEmail(
@@ -393,31 +460,7 @@ export class PostsService {
       postUrl = (postUrl || '').split(',')[0];
     }
 
-    const media: Array<{ path?: string; thumbnail?: string }> = (() => {
-      try {
-        return JSON.parse(post.image || '[]');
-      } catch (e) {
-        return [];
-      }
-    })();
-    const first = media[0];
-    const thumbnail =
-      first?.thumbnail ||
-      (first?.path && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(first.path)
-        ? first.path
-        : undefined);
-
-    const caption = striptags(
-      (post.content || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, ' ')
-    )
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&amp;/g, '&')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const { thumbnail, caption } = this.emailPreview(post);
 
     const timeZone =
       post.organization?.users?.[0]?.user?.timezoneName || 'UTC';
