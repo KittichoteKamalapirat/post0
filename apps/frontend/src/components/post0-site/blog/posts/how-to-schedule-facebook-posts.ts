@@ -21,11 +21,11 @@ export const howToScheduleFacebookPosts: Post0BlogPost = {
 
 Scheduled posts appear in the **Planner** and under Posts & reels, where you can reschedule, edit or delete them.
 
-How far ahead you can schedule has changed over time, and guides quote different limits. Check the date picker on your Page.
+Meta’s help page says you can schedule a Page post from **20 minutes to 29 days** ahead.
 
 ## Personal profiles
 
-Facebook does not let **any** outside app publish to a personal profile, so no scheduler can do it. If your posts are personal, write them in the Facebook app at the time. If they are for a business, a creator brand or a community, a **Page** gives you scheduling, Insights and app access.
+Facebook does not let **any** outside app publish to a personal profile, so no scheduler can do it. If your profile is in **professional mode**, you can schedule in the Facebook app itself: create the post, tap **Next**, then choose **Schedule for later** in Post settings. If your posts are for a business, a creator brand or a community, a **Page** gives you scheduling, Insights and app access.
 
 ## Option 2: a scheduling app
 
@@ -42,7 +42,7 @@ Meta Business Suite covers Facebook and Instagram. Use a scheduler when you also
 | You want | Use |
 |---|---|
 | Facebook Page and Instagram only | Meta Business Suite |
-| A personal profile | Post by hand; apps cannot publish there |
+| A personal profile | The Facebook app, with professional mode on; other apps cannot publish there |
 | The same video on Facebook, TikTok and Shorts | A cross-posting scheduler |
 | Ads together with posts | Meta Business Suite and Ads Manager |
 
@@ -54,7 +54,7 @@ Facebook now shows new videos in the Reels format, so a vertical 9:16 edit made 
     {
       question: 'Can I schedule posts on my personal Facebook profile?',
       answer:
-        'Facebook does not let third-party apps publish to personal profiles. Schedule from a Page instead, or post by hand.',
+        'Facebook does not let third-party apps publish to personal profiles. If your profile is in professional mode, you can schedule in the Facebook app itself. Otherwise, use a Page or post by hand.',
     },
     {
       question: 'Is Meta Business Suite free?',
@@ -67,6 +67,14 @@ Facebook now shows new videos in the Reels format, so a vertical 9:16 edit made 
     },
   ],
   sources: [
+    {
+      label: 'Facebook Help: schedule and manage posts for your Page',
+      url: 'https://www.facebook.com/help/389849807718635',
+    },
+    {
+      label: 'Meta: create and schedule Facebook posts from a Page or profile',
+      url: 'https://www.meta.com/help/subscriptions/1978812524283985/',
+    },
     { label: 'Meta for Developers: Pages API posts', url: 'https://developers.facebook.com/docs/pages-api/posts' },
     {
       label: 'Hootsuite: How to schedule Facebook posts',
