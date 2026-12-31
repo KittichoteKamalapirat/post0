@@ -379,6 +379,93 @@ describe('one request for the plan', () => {
   });
 });
 
+describe('the step under each answer', () => {
+  // the rival's website, checked after the customer's own
+  const rivalChecked = (data: Data) =>
+    data.seoSiteAudit.push({
+      id: 'rival',
+      organizationId: 'org',
+      domain: 'rival.example',
+      status: 'done',
+      score: 95,
+      createdAt: day('2026-12-15'),
+      report: { limit: null, issues: [] },
+    });
+  // the weekly AI check is about another brand than the website followed
+  const otherBrandAsked = (data: Data) => {
+    Object.assign(data.seoTracker[0], {
+      brand: 'Other',
+      domain: 'other.example',
+    });
+    Object.assign(data.seoCheck[0], {
+      brand: 'Other',
+      domain: 'other.example',
+    });
+  };
+  const handChecked = (data: Data, id: string, createdAt: Date) =>
+    check(data, 'org', id, { createdAt });
+
+  it('is about the website checked for the answers, not the one checked last', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    rivalChecked(db.data);
+
+    const { verdicts, steps } = await service.get('org');
+
+    expect(verdicts.domain).toBe('acme.com');
+    expect(steps.site).toMatchObject({
+      kind: 'fix_site',
+      domain: 'acme.com',
+      issue: 'title_missing',
+    });
+  });
+
+  it('can be marked done, with the number it had', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    rivalChecked(db.data);
+    const { steps } = await service.get('org');
+
+    await service.markDone('org', { key: steps.site!.key });
+
+    expect(db.data.seoPlanDone[0]).toMatchObject({
+      key: 'fix_site:acme.com:title_missing',
+      value: 1,
+      valueAt: day('2026-12-12'),
+    });
+    expect((await service.get('org')).steps.site).toBeUndefined();
+  });
+
+  it('never speaks of another brand than the website’s', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    otherBrandAsked(db.data);
+
+    const { verdicts, steps } = await service.get('org');
+
+    expect(verdicts.ai).toEqual({ kind: 'unchecked' });
+    // the one weekly check is taken, so the step is a check by hand
+    expect(steps.ai).toMatchObject({ kind: 'start_ai', checkId: null });
+  });
+
+  it('sets AI advice done against a later check of the same brand', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+    otherBrandAsked(db.data);
+    handChecked(db.data, 'hand', day('2026-12-10'));
+    const { steps } = await service.get('org');
+    expect(steps.ai).toMatchObject({ kind: 'compare', brand: 'Acme' });
+
+    await service.markDone('org', { key: steps.ai!.key });
+    handChecked(db.data, 'later', day('2026-12-21'));
+    jest.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+
+    const [done] = (await service.get('org')).done;
+    expect(done.unmeasured).toBeNull();
+    expect([done.before?.value, done.now?.value]).toEqual([0, 0]);
+  });
+});
+
 describe('the three answers of a workspace', () => {
   const audit = (
     data: Data,

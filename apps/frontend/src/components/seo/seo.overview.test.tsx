@@ -1117,15 +1117,9 @@ describe('the three answers', () => {
     expect(reads()).toBeGreaterThan(2);
   });
 
-  it('advises nothing about another website or brand', async () => {
-    servePlan({
-      next: [
-        { ...ITEMS.compare, brand: 'Other' } as SeoPlanItem,
-        { ...ITEMS.pageTwo, domain: 'other.example' } as SeoPlanItem,
-        ITEMS.fixSite,
-      ],
-      more: [],
-    });
+  it('shows under each answer the step the plan chose for it', async () => {
+    // the plan reads these from the website the answers are about
+    servePlan({ steps: { site: ITEMS.fixSite } });
     show();
 
     const block = await answer(GOOGLE);
