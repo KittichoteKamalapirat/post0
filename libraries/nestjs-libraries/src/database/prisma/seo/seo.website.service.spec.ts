@@ -394,6 +394,7 @@ describe('loading a website’s numbers', () => {
   it('keeps a real zero for a website that had numbers', async () => {
     const { service, provider, db, spent } = setup();
     await service.load('org', acme);
+    jest.setSystemTime(new Date('2026-12-15T12:11:00Z'));
     provider.websiteNumbers.mockResolvedValue({
       months: [month('2026-12', nothing)],
       cost: 0.012,
@@ -412,6 +413,7 @@ describe('loading a website’s numbers', () => {
   it('charges nothing when nothing comes back for a website it has', async () => {
     const { service, provider, spent } = setup();
     await service.load('org', acme);
+    jest.setSystemTime(new Date('2026-12-15T12:11:00Z'));
     provider.websiteNumbers.mockResolvedValue({ months: [], cost: 0.012 });
 
     await expect(service.load('org', acme)).rejects.toMatchObject(status(422));
@@ -755,6 +757,8 @@ describe('the weekly update', () => {
   // loaded, switched on, and due
   const due = async (env: Env, org = 'org') => {
     await env.service.load(org, acme);
+    // which was a week ago
+    env.db.data.seoLookup.at(-1)!.createdAt = new Date('2026-12-08T11:00:00Z');
     await env.service.setWeekly(org, { weekly: true });
     env.db.data.seoWebsite.find((p) => p.organizationId === org)!.nextRunAt =
       new Date(DUE);

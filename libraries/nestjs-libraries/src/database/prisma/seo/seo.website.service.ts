@@ -40,6 +40,10 @@ const HAVE_HISTORY =
 const PER_CYCLE = 5;
 // how long one that could not run gives up its place in the line
 const RETRY_HOURS = 1;
+// long enough for a second tab or a page opened again to have asked
+const RELOAD_MINUTES = 10;
+const JUST_LOADED =
+  'These numbers were loaded a few minutes ago. You were not charged again.';
 
 // a stored website can name a market that is no longer offered
 const marketName = (market: SeoMarket) => SEO_MARKETS[market]?.label ?? market;
@@ -209,9 +213,30 @@ export class SeoWebsiteService {
     return lookup;
   }
 
+  // Another tab, or a page left and opened again, asks for what was just paid
+  // for. Numbers whose list of searches did not come cost less and can be tried
+  // again
+  private async justLoaded(
+    org: string,
+    { domain, market }: LoadSeoWebsiteDto
+  ) {
+    const last = await this._seoRepository.getLastWebsiteLoad(org);
+    return (
+      !!last &&
+      last.credits === SEO_WEBSITE_PRICES.load &&
+      last.input === JSON.stringify({ domain, market, history: false }) &&
+      dayjs().diff(last.createdAt, 'minute') < RELOAD_MINUTES
+    );
+  }
+
   // this month's numbers
   load(org: string, website: LoadSeoWebsiteDto) {
-    return this.pressed(org, website, false);
+    return this.pressed(org, website, false, async () => {
+      if (await this.justLoaded(org, website)) {
+        throw new HttpException(JUST_LOADED, 429);
+      }
+      return true;
+    });
   }
 
   // the past 12 months, refused when there is nothing left to bring

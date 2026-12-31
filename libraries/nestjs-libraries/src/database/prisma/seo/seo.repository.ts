@@ -644,6 +644,15 @@ export class SeoRepository {
     });
   }
 
+  // the newest load of the website's numbers that brought them
+  getLastWebsiteLoad(org: string) {
+    return this._seoLookup.model.seoLookup.findFirst({
+      where: { organizationId: org, kind: 'website', status: 'done' },
+      orderBy: { createdAt: 'desc' },
+      select: { input: true, credits: true, createdAt: true },
+    });
+  }
+
   // what the latest keyword searches brought
   getKeywordResults(org: string) {
     return this._seoLookup.model.seoLookup.findMany({
