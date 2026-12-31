@@ -644,6 +644,15 @@ export class SeoRepository {
     });
   }
 
+  // the newest load of the website's numbers that brought them
+  getLastWebsiteLoad(org: string) {
+    return this._seoLookup.model.seoLookup.findFirst({
+      where: { organizationId: org, kind: 'website', status: 'done' },
+      orderBy: { createdAt: 'desc' },
+      select: { input: true, credits: true, createdAt: true },
+    });
+  }
+
   // what the latest keyword searches brought
   getKeywordResults(org: string) {
     return this._seoLookup.model.seoLookup.findMany({
@@ -651,6 +660,17 @@ export class SeoRepository {
       orderBy: { createdAt: 'desc' },
       select: { input: true, result: true },
       take: 10,
+    });
+  }
+
+  // the latest lookups of a kind that ended for this reason
+  // the last loads of a website's numbers, to say how the newest one went
+  getWebsiteLoads(org: string) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: { organizationId: org, kind: 'website' },
+      orderBy: { createdAt: 'desc' },
+      select: { input: true, status: true, error: true, createdAt: true },
+      take: 20,
     });
   }
 

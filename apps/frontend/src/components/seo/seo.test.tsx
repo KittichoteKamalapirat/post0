@@ -299,7 +299,7 @@ const posted = (path: string) =>
     .map(([, options]) => JSON.parse(options.body));
 
 beforeEach(() => {
-  nav.push('/seo');
+  nav.push('/seo?tab=ai');
   state = {
     overview: overview(),
     checks: { c1: done },

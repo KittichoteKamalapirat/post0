@@ -1,22 +1,29 @@
 'use client';
 
 import 'reflect-metadata';
-import { FC, FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  Dispatch,
+  RefObject,
+  FC,
+  FormEvent,
+  ReactNode,
+  SetStateAction,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import clsx from 'clsx';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Button } from '@post0/react/form/button';
 import { Input } from '@post0/react/form/input';
 import {
-  pillOutlineClassName,
   RowButton,
-  SettingsHeader,
   Skeleton,
   Switch,
 } from '@post0/frontend/components/design/primitives';
 import {
   LoadSeoWebsiteDto,
-  SEO_MARKETS,
   SeoChange,
   SeoMarket,
   SeoPaused,
@@ -25,13 +32,27 @@ import {
   SeoWebsiteLoaded,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
+  useSeoAudits,
+  useSeoCheck,
+  useSeoOverview,
   useSeoPlan,
   useSeoTrends,
 } from '@post0/frontend/components/seo/use.seo';
 import {
+  adviceOf,
+  answerSteps,
+  SeoAnswers,
+} from '@post0/frontend/components/seo/seo.answers';
+import {
+  SeoFirstRun,
+  SeoFirstVisit,
+  ToolLinks,
+  useSeoFirstRun,
+} from '@post0/frontend/components/seo/seo.first';
+import {
   figure,
   SeoClosest,
-  SeoPlanCard,
+  SeoMoreIdeas,
   SeoPlanResults,
   SeoPositions,
   SeoProblems,
@@ -46,6 +67,7 @@ import {
   LoadFailed,
   MarketSelect,
   marketLabel,
+  MARKETS,
   seoDate,
 } from '@post0/frontend/components/seo/seo.lookups';
 import { useActionLabel } from '@post0/frontend/components/listening/use.listeners';
@@ -60,11 +82,6 @@ import {
   BuyCredits,
   CreditsLeft,
 } from '@post0/frontend/components/seo/seo.credits';
-
-const MARKETS = Object.entries(SEO_MARKETS).map(([id, { label }]) => ({
-  id: id as SeoMarket,
-  label,
-}));
 
 // the server dates a month at its first moment in UTC
 const monthName = (value: string) =>
@@ -694,11 +711,20 @@ const Short: FC<{ cost: number; credits: SeoTrends['credits'] }> = ({
 const LoadForm: FC<{
   website: SeoTrends['website'];
   credits: SeoTrends['credits'];
+  busy: boolean;
   onChanged: () => unknown;
   onUnread: (unread: SeoWebsiteLoaded['unread']) => void;
   onLoaded: () => void;
   onCancel?: () => void;
-}> = ({ website, credits, onChanged, onUnread, onLoaded, onCancel }) => {
+}> = ({
+  website,
+  credits,
+  busy,
+  onChanged,
+  onUnread,
+  onLoaded,
+  onCancel,
+}) => {
   const t = useT();
   const { load, loading, error } = useLoadWebsite(onChanged, onUnread);
   const [typed, setTyped] = useState<string | null>(null);
@@ -714,7 +740,11 @@ const LoadForm: FC<{
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (loading || invalidFields(LoadSeoWebsiteDto, { ...request }).size) {
+    if (
+      loading ||
+      busy ||
+      invalidFields(LoadSeoWebsiteDto, { ...request }).size
+    ) {
       return;
     }
     if (await load(domain, market)) {
@@ -751,7 +781,7 @@ const LoadForm: FC<{
           type="submit"
           className="font-[600]"
           loading={loading}
-          disabled={credits.left < prices.load}
+          disabled={busy || credits.left < prices.load}
         >
           {t('seo_overview_load', 'Load my numbers for {{count}} credits', {
             count: prices.load,
@@ -764,7 +794,15 @@ const LoadForm: FC<{
         )}
       </div>
       <p className="text-[13px] text-post0-muted">
-        {t('seo_overview_free_none', 'You pay nothing if we find no numbers.')}
+        {busy
+          ? t(
+              'seo_overview_load_waiting',
+              'The first check is loading these numbers. Wait for it.'
+            )
+          : t(
+              'seo_overview_free_none',
+              'You pay nothing if we find no numbers.'
+            )}
       </p>
       <Loading loading={loading} />
       <Short cost={prices.load} credits={credits} />
@@ -984,12 +1022,29 @@ const WebsiteCard: FC<{
   credits: SeoTrends['credits'];
   searches: SeoPlanDetail['searches'] | undefined;
   asked: number;
+  // counts the times a step asked to look in another country
+  country: number;
+  // the first run is to load these, so no press here pays for them too
+  busy: boolean;
   onChanged: () => unknown;
-}> = ({ website, credits, searches: closest, asked, onChanged }) => {
+}> = ({
+  website,
+  credits,
+  searches: closest,
+  asked,
+  country,
+  busy,
+  onChanged,
+}) => {
   const t = useT();
   const searches = useSearchesText();
   const visits = useVisitsText();
   const [changing, setChanging] = useState(false);
+  useEffect(() => {
+    if (country) {
+      setChanging(true);
+    }
+  }, [country]);
   // held here: the form it can come from is gone once the numbers are in
   const [unread, setUnread] = useState<SeoWebsiteLoaded['unread']>();
   const { site, points, change, enabled } = website;
@@ -1094,6 +1149,7 @@ const WebsiteCard: FC<{
         <LoadForm
           website={website}
           credits={credits}
+          busy={busy}
           onChanged={onChanged}
           onUnread={setUnread}
           onLoaded={() => setChanging(false)}
@@ -1282,28 +1338,101 @@ const Numbers: FC<{
 };
 
 // counts the times each card was asked for, which moves focus to it
-const NOT_ASKED = { ai: 0, ranks: 0, website: 0 };
+const NOT_ASKED = { ai: 0, ranks: 0, website: 0, country: 0 };
 
-// the plan first, then the numbers, and what is behind them one press away
-export const SeoTrendCards: FC = () => {
+// Three questions and their answers, the numbers and tools one press away. A
+// workspace with nothing checked is asked for its website and nothing else
+export const SeoTrendCards: FC<{
+  run: SeoFirstRun | null;
+  setRun: Dispatch<SetStateAction<SeoFirstRun | null>>;
+  // false once the whole page is left, not just this tab of it
+  mounted: RefObject<boolean>;
+}> = ({ run, setRun, mounted }) => {
   const t = useT();
   const { data, error, mutate } = useSeoTrends();
-  const { data: plan, error: planError, mutate: mutatePlan } = useSeoPlan();
+  const {
+    data: plan,
+    error: planError,
+    mutate: mutatePlan,
+    stopped,
+    again,
+  } = useSeoPlan();
+  const {
+    data: checks,
+    error: checksError,
+    mutate: mutateChecks,
+  } = useSeoOverview();
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(NOT_ASKED);
+  const verdicts = plan?.verdicts;
+  // The answers of a running check are fetched when it is read, and a website
+  // check that was cut off is closed when the list is. Each is polled only
+  // while its data is read here, and one that is over is in the plan at once
+  const { data: check } = useSeoCheck(
+    verdicts?.ai.kind === 'checking' && !stopped ? verdicts.ai.checkId : null
+  );
+  const { data: audits } = useSeoAudits(
+    verdicts?.site.kind === 'checking' && !stopped
+  );
+  const collected = !!check && check.status !== 'running';
+  const listed = !!audits && !audits.audits.some((p) => p.status === 'running');
+  useEffect(() => {
+    if (collected || listed) {
+      void mutatePlan();
+    }
+  }, [collected, listed, mutatePlan]);
+  const begin = useSeoFirstRun(
+    setRun,
+    () => Promise.all([mutatePlan(), mutate(), mutateChecks()]),
+    mounted
+  );
+  // what finished shows in the numbers too
+  const state =
+    verdicts &&
+    `${verdicts.ai.kind} ${verdicts.google.kind} ${verdicts.site.kind}`;
+  const before = useRef(state);
+  useEffect(() => {
+    if (before.current && before.current !== state) {
+      void mutate();
+    }
+    before.current = state;
+  }, [state, mutate]);
 
-  if (!data) {
-    return error ? (
+  // the tools and the past results in them do not wait for this page
+  const failed = (retry: () => unknown) => (
+    <>
       <LoadFailed
         text={t('seo_overview_load_failed', 'Could not load the overview.')}
-        onRetry={() => mutate()}
+        onRetry={retry}
       />
+      <ToolLinks />
+    </>
+  );
+
+  if (!data || (!plan && !planError)) {
+    return error ? (
+      failed(() => mutate())
     ) : (
       <div className="flex flex-col gap-[16px]" aria-busy="true">
         <Skeleton className="h-[40px]" />
         <Skeleton className="h-[240px] rounded-[12px]" />
-        <Skeleton className="h-[240px] rounded-[12px]" />
       </div>
+    );
+  }
+
+  if (verdicts && !verdicts.started && !run?.step) {
+    // the button cannot say its price without it
+    if (checksError && !checks) {
+      return failed(() => mutateChecks());
+    }
+    return (
+      <SeoFirstVisit
+        data={data}
+        verdicts={verdicts}
+        checks={checks}
+        run={run}
+        onStart={begin}
+      />
     );
   }
 
@@ -1311,73 +1440,89 @@ export const SeoTrendCards: FC = () => {
     setAsked(NOT_ASKED);
     setOpen(!open);
   };
-  const show = (card: keyof typeof NOT_ASKED) => {
+  const show = (card: keyof typeof NOT_ASKED, otherCountry?: boolean) => {
     setOpen(true);
-    setAsked({ ...asked, [card]: asked[card] + 1 });
+    setAsked({
+      ...asked,
+      [card]: asked[card] + 1,
+      ...(otherCountry && { country: asked.country + 1 }),
+    });
   };
+  // the advice that is not the step of an answer
+  const steps = plan && Object.values(answerSteps(plan, run?.waiting));
+  const ideas = plan
+    ? adviceOf(plan).filter((p) => !steps!.some((step) => step?.key === p.key))
+    : [];
 
   return (
     <>
-      <SettingsHeader
-        description={t(
-          'seo_overview_description',
-          'How your website is doing in AI search and on Google, over time.'
-        )}
-        action={<CreditsLeft credits={data.credits} />}
-      />
       {plan ? (
-        <>
-          <SeoPlanCard
-            plan={plan}
-            onChanged={() => mutatePlan()}
-            onShowWebsite={() => show('website')}
-          />
-          <SeoPlanResults results={plan.done} onChanged={() => mutatePlan()} />
-        </>
-      ) : planError ? (
+        <SeoAnswers
+          plan={plan}
+          run={run}
+          onChanged={() => mutatePlan()}
+          onShowWebsite={(otherCountry) => show('website', otherCountry)}
+          onCheckAgain={stopped ? again : undefined}
+        />
+      ) : (
         <LoadFailed
           text={t('seo_plan_load_failed', 'Could not load your plan.')}
           onRetry={() => mutatePlan()}
         />
-      ) : (
-        <div aria-busy="true">
-          <Skeleton className="h-[240px] rounded-[12px]" />
-        </div>
       )}
-      <Numbers data={data} questions={plan?.detail.ai} onShow={show} />
       <button
         type="button"
         aria-expanded={open}
         onClick={toggle}
-        className={`${pillOutlineClassName} inline-flex self-start min-h-[44px] px-[16px] text-[14px]`}
+        className="self-start min-h-[44px] text-[14px] font-[600] text-post0-muted underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
       >
         {open
-          ? t('seo_plan_hide', 'Hide the keywords and update settings')
-          : t('seo_plan_see', 'See the keywords and update settings')}
+          ? t('seo_three_hide_all', 'Hide all tools and numbers')
+          : t('seo_three_see_all', 'See all tools and numbers')}
       </button>
       {open && (
-        <div className="grid grid-cols-2 items-start gap-[16px] mobile:grid-cols-1">
-          <AiCard
-            ai={data.ai}
-            credits={data.credits}
-            questions={plan?.detail.ai}
-            asked={asked.ai}
-          />
-          <RankCard
-            ranks={data.ranks}
-            credits={data.credits}
-            positions={plan?.detail.ranks}
-            asked={asked.ranks}
-          />
-          <WebsiteCard
-            website={data.website}
-            credits={data.credits}
-            searches={plan?.detail.searches}
-            asked={asked.website}
-            onChanged={() => Promise.all([mutate(), mutatePlan()])}
-          />
-          <AuditCard audit={data.audit} problems={plan?.detail.audit} />
-        </div>
+        <>
+          <CreditsLeft credits={data.credits} />
+          <ToolLinks />
+          {!!plan && (
+            <>
+              <SeoMoreIdeas
+                items={ideas}
+                onChanged={() => mutatePlan()}
+                onShowWebsite={(otherCountry) => show('website', otherCountry)}
+              />
+              <SeoPlanResults
+                results={plan.done}
+                onChanged={() => mutatePlan()}
+              />
+            </>
+          )}
+          <Numbers data={data} questions={plan?.detail.ai} onShow={show} />
+          <div className="grid grid-cols-2 items-start gap-[16px] mobile:grid-cols-1">
+            <AiCard
+              ai={data.ai}
+              credits={data.credits}
+              questions={plan?.detail.ai}
+              asked={asked.ai}
+            />
+            <RankCard
+              ranks={data.ranks}
+              credits={data.credits}
+              positions={plan?.detail.ranks}
+              asked={asked.ranks}
+            />
+            <WebsiteCard
+              website={data.website}
+              credits={data.credits}
+              searches={plan?.detail.searches}
+              asked={asked.website}
+              country={asked.country}
+              busy={!!run?.waiting.includes('google')}
+              onChanged={() => Promise.all([mutate(), mutatePlan()])}
+            />
+            <AuditCard audit={data.audit} problems={plan?.detail.audit} />
+          </div>
+        </>
       )}
     </>
   );

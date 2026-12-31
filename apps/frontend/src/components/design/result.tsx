@@ -1,5 +1,6 @@
 import { FC, Fragment, ReactNode } from 'react';
 import clsx from 'clsx';
+import { SCORE_BANDS } from '@post0/helpers/utils/score.bands';
 
 // The pieces of a result screen: one sentence, one or two big numbers, one card
 // with what to do, and the rest folded away. No hooks, so server components can
@@ -7,11 +8,11 @@ import clsx from 'clsx';
 
 // The color never stands alone, the number says the same
 export const scoreBand = (score: number) =>
-  score >= 90
+  score >= SCORE_BANDS.good
     ? { name: 'Good', className: 'text-post0-score-good' }
-    : score >= 70
+    : score >= SCORE_BANDS.fair
     ? { name: 'Fair', className: 'text-post0-score-fair' }
-    : score >= 50
+    : score >= SCORE_BANDS.weak
     ? { name: 'Weak', className: 'text-post0-score-weak' }
     : { name: 'Poor', className: 'text-post0-score-poor' };
 

@@ -91,6 +91,7 @@ module.exports = {
           green: 'var(--post0-green)',
           'green-ink': 'var(--post0-green-ink)',
           amber: 'var(--post0-amber)',
+          'amber-ink': 'var(--post0-amber-ink)',
           'score-good': 'var(--post0-score-good)',
           'score-fair': 'var(--post0-score-fair)',
           'score-weak': 'var(--post0-score-weak)',

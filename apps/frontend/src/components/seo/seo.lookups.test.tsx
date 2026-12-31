@@ -277,6 +277,7 @@ const openRanks = async () => {
 };
 
 it('keeps the tab in the address and what was typed on the way', async () => {
+  nav.open('/seo?tab=ai');
   show();
   const tab = (name: string) =>
     screen.getByRole('button', { name }).getAttribute('aria-pressed');

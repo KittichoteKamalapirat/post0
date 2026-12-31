@@ -224,8 +224,6 @@ export type SeoWebsiteLoaded = {
 };
 
 export type SeoTrends = {
-  // whether any block has something to show
-  hasData: boolean;
   credits: {
     left: number;
     limit: number;
@@ -304,6 +302,8 @@ export type SeoPlanAction =
       position: number;
       volume: number;
       listedAt: string;
+      // no other search close to page 1 is searched as much
+      mostSearched: boolean;
     }
   // a tracked keyword too big to rank for yet
   | {
@@ -325,7 +325,11 @@ export type SeoPlanAction =
     }
   // `checkId` is the check whose page can start the weekly one
   | { kind: 'start_ai'; checkId: string | null }
-  | { kind: 'load_website' | 'start_ranks' | 'start_audit' };
+  | { kind: 'load_website' | 'start_ranks' | 'start_audit' }
+  // the numbers of the website followed are too old to speak of it
+  | { kind: 'update_website'; domain: string; measuredAt: string }
+  // a load of this country counted no search at all, which another may
+  | { kind: 'other_country'; domain: string; market: SeoMarket };
 
 // `key` names what is advised and about what
 export type SeoPlanItem = SeoPlanAction & {
@@ -391,12 +395,116 @@ export type SeoPlanDetail = {
   } | null;
 };
 
+// The three questions at the top of the Overview, answered from what is stored
+// about one website. `date` is when what stands behind an answer was measured
+// a try newer than the answer that did not work, or a website check that was
+// cut short. `reason` is what the try said, when it said anything
+export type SeoMissedTry = {
+  kind: 'failed' | 'partial';
+  date: string;
+  reason: string | null;
+};
+
+// why a question has no answer
+export type SeoNoAnswer =
+  // nothing was tried
+  | { kind: 'unchecked' }
+  // what there is was measured too long ago to answer from
+  | { kind: 'stale'; date: string }
+  // the last try did not work
+  | { kind: 'failed'; date: string; reason: string | null };
+
+export type SeoAiVerdict =
+  | SeoNoAnswer
+  | { kind: 'checking'; checkId: string }
+  // asked, and no assistant gave an answer
+  | { kind: 'unanswered'; date: string }
+  | {
+      kind: 'not_yet' | 'sometimes' | 'yes';
+      brand: string;
+      // answers that named the brand, out of `answered`
+      named: number;
+      answered: number;
+      questions: number;
+      // the other brand named most, null when no other was named
+      rival: { name: string; count: number } | null;
+      date: string;
+      missed?: SeoMissedTry;
+    };
+
+type SeoGoogleFacts = {
+  market: SeoMarket;
+  searches: number;
+  date: string;
+  missed?: SeoMissedTry;
+};
+
+export type SeoGoogleVerdict =
+  | Exclude<SeoNoAnswer, { kind: 'stale' }>
+  | { kind: 'stale'; date: string; market: SeoMarket }
+  | { kind: 'checking' }
+  // no numbers of the website are stored, so the answer is from the searches
+  // tracked every week, or checked by hand
+  | {
+      kind: 'tracked';
+      weekly: boolean;
+      market: SeoMarket;
+      // the searches the check could tell about, and those on page 1
+      checked: number;
+      top10: number;
+      best: { keyword: string; position: number } | null;
+      date: string;
+      missed?: SeoMissedTry;
+    }
+  // not_yet: shown for nothing. beyond: nothing on pages 1 and 2. shown: how
+  // far down is not known
+  | ({ kind: 'not_yet' | 'beyond' | 'shown' } & SeoGoogleFacts)
+  | ({ kind: 'page_one'; top10: number } & SeoGoogleFacts)
+  | ({
+      kind: 'page';
+      page: number;
+      // the search nearest page 1, null when the list does not have it
+      closest: SeoWebsiteSearch | null;
+    } & SeoGoogleFacts);
+
+export type SeoSiteVerdict =
+  | SeoNoAnswer
+  | { kind: 'checking' }
+  // the check was cut short, so it cannot say the website is fine
+  | { kind: 'partial'; pages: number; date: string; missed?: SeoMissedTry }
+  // `hidden`: every page read asks search engines to leave it out
+  | {
+      kind: 'yes' | 'mostly' | 'weak' | 'no' | 'hidden';
+      score: number;
+      // without the pages the check was only refused
+      pages: SeoAuditReport['pages'];
+      // the check stopped at the most pages one reads
+      limited: boolean;
+      // something is to fix on the website as a whole, not on a page
+      wholeSite: boolean;
+      date: string;
+      missed?: SeoMissedTry;
+    };
+
+export type SeoVerdicts = {
+  // null before a website was checked
+  domain: string | null;
+  // anything was checked, or is being checked
+  started: boolean;
+  ai: SeoAiVerdict;
+  google: SeoGoogleVerdict;
+  site: SeoSiteVerdict;
+};
+
 export type SeoPlan = {
+  // the step under each answer, about the website the answers are about
+  steps: Partial<Record<SeoPlanSource, SeoPlanItem>>;
   // up to 3, the biggest effect first
   next: SeoPlanItem[];
   more: SeoPlanItem[];
   done: SeoPlanResult[];
   detail: SeoPlanDetail;
+  verdicts: SeoVerdicts;
 };
 
 export class MarkSeoPlanDoneDto {

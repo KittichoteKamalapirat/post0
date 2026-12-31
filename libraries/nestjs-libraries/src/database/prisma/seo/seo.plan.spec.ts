@@ -6,6 +6,8 @@ import {
   planDetail,
   planResults,
   pickPlan,
+  planVerdicts,
+  VerdictEvidence,
 } from './seo.plan';
 import { rankRows } from './seo.summary';
 import type { SeoRank } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
@@ -202,6 +204,7 @@ describe('what the plan advises', () => {
         position: 24,
         volume: 480,
         listedAt: day('2026-12-13').toISOString(),
+        mostSearched: true,
       },
       expect.objectContaining({ keyword: 'reels planner', volume: 90 }),
       {
@@ -439,6 +442,60 @@ describe('what the plan reads it from', () => {
     expect(first).toMatchObject({ kind: 'start_ai', checkId: 'check-1' });
   });
 
+  it('puts a website hidden from Google on every page first', () => {
+    const audit = {
+      ...siteCheck(),
+      total: 2,
+      issues: [
+        { kind: 'title_missing' as const, pages: pages(1) },
+        { kind: 'noindex' as const, pages: pages(2) },
+      ],
+    };
+
+    expect(
+      planCandidates({ ...nothing, audit }, NOW).filter(
+        (p) => p.kind === 'fix_site'
+      )[0]
+    ).toMatchObject({ issue: 'noindex', severity: 'problem' });
+  });
+
+  // the card names the search nearest page 1, the step the most searched one
+  it('says which search is the most searched one close to page 1', () => {
+    const picked = planCandidates(full, NOW).filter(
+      (p) => p.kind === 'page_two'
+    );
+
+    // a tracked keyword has no advice from the list
+    expect(picked.map((p) => [p.keyword, p.mostSearched])).toEqual([
+      ['schedule tiktok', true],
+      ['reels planner', false],
+    ]);
+  });
+
+  it('advises no search in a place the newer counts say is empty', () => {
+    const website = {
+      ...full.website!,
+      listedAt: day('2026-12-10'),
+      measuredAt: day('2026-12-13'),
+      numbers: {
+        keywords: 3,
+        top3: 0,
+        from4To10: 0,
+        from11To20: 0,
+        from21To100: 3,
+        measuredAt: day('2026-12-13'),
+      },
+    };
+    const found = planCandidates({ ...full, website }, NOW);
+
+    expect(
+      found.filter((p) => p.kind === 'page_two').map((p) => p.keyword)
+    ).toEqual(['schedule tiktok']);
+    expect(
+      planDetail({ ...full, website }).searches!.rows.map((p) => p.keyword)
+    ).toEqual(['schedule tiktok', 'old news']);
+  });
+
   const byHand = (domain: string) => ({
     ranks: { ...full.ranks, tracking: false, domain },
   });
@@ -453,6 +510,48 @@ describe('what the plan reads it from', () => {
 
   it('reads one run by hand for the website followed, www or not', () => {
     expect(advised(byHand('www.acme.com'))).toContain('rank_fell');
+  });
+
+  // a load of the website followed that counted no search at all
+  const nothingFound = (measuredAt = day('2026-12-13')): PlanEvidence => ({
+    ...full,
+    ranks: { ...full.ranks, rows: [] },
+    website: {
+      ...full.website!,
+      searches: [],
+      measuredAt,
+      numbers: {
+        keywords: 0,
+        top3: 0,
+        from4To10: 0,
+        from11To20: 0,
+        from21To100: 0,
+        measuredAt,
+      },
+    },
+  });
+
+  it('suggests another country where a load found no search', () => {
+    expect(planCandidates(nothingFound(), NOW)).toContainEqual({
+      key: 'other_country:acme.com:gb',
+      source: 'google',
+      kind: 'other_country',
+      domain: 'acme.com',
+      market: 'gb',
+    });
+  });
+
+  it('suggests no other country where a tracked search shows the website', () => {
+    const evidence = { ...nothingFound(), ranks: full.ranks };
+
+    expect(advised(evidence)).not.toContain('other_country');
+  });
+
+  it('suggests no other country from an old load', () => {
+    const found = advised(nothingFound(day('2026-10-01')));
+
+    expect(found).toContain('update_website');
+    expect(found).not.toContain('other_country');
   });
 });
 
@@ -957,6 +1056,387 @@ describe('what stands behind the plan', () => {
       ranks: null,
       searches: null,
       audit: null,
+    });
+  });
+});
+
+describe('the three answers', () => {
+  const seen: VerdictEvidence = {
+    domain: 'acme.com',
+    started: true,
+    asking: null,
+    loading: false,
+    auditing: false,
+    run: null,
+    website: null,
+    audit: null,
+    cut: null,
+    failed: {},
+  };
+  const verdicts = (patch: Partial<VerdictEvidence>) =>
+    planVerdicts({ ...seen, ...patch }, NOW);
+  // more than 5 weeks before now
+  const old = day('2026-11-01');
+
+  it('has nothing to say before anything was checked', () => {
+    expect(verdicts({ domain: null, started: false })).toEqual({
+      domain: null,
+      started: false,
+      ai: { kind: 'unchecked' },
+      google: { kind: 'unchecked' },
+      site: { kind: 'unchecked' },
+    });
+  });
+
+  describe('does AI recommend you', () => {
+    // one answer for each, naming the website's brand or only a rival
+    const heard = (...own: boolean[]) =>
+      run(
+        own.map((named, index) =>
+          answer(`Question ${index}?`, ['Buffer'], { own: named })
+        )
+      );
+
+    it('is still checking while a check runs, whatever came before', () => {
+      expect(
+        verdicts({ asking: 'check-2', run: heard(true, true) }).ai
+      ).toEqual({ kind: 'checking', checkId: 'check-2' });
+    });
+
+    it('says who was named most and how many questions were asked', () => {
+      const asked = run([
+        answer('Which tool?', ['Buffer']),
+        answer('Which tool?', ['Buffer', 'Later'], { engine: 'gemini' }),
+        answer('Which app?', ['Later', 'Buffer']),
+        answer('Which app?', [], { status: 'failed', engine: 'gemini' }),
+      ]);
+
+      expect(verdicts({ run: asked }).ai).toEqual({
+        kind: 'not_yet',
+        brand: 'Acme',
+        named: 0,
+        answered: 3,
+        questions: 2,
+        rival: { name: 'Buffer', count: 3 },
+        date: day('2026-12-14').toISOString(),
+      });
+    });
+
+    it.each([
+      ['sometimes', [true, false, false]],
+      ['yes', [true, false]],
+      ['yes', [true, true, false]],
+      ['not_yet', [false]],
+    ] as const)('reads %s from %j', (kind, own) => {
+      expect(verdicts({ run: heard(...own) }).ai).toMatchObject({
+        kind,
+        named: own.filter(Boolean).length,
+        answered: own.length,
+      });
+    });
+
+    it('names no rival when none was named', () => {
+      const quiet = run([answer('Which tool?', [])]);
+
+      expect(verdicts({ run: quiet }).ai).toMatchObject({ rival: null });
+    });
+
+    it.each([
+      ['unchecked', 'no check', null],
+      [
+        'unanswered',
+        'a check with no answer',
+        run([answer('Which tool?', [], { status: 'no_answer' })]),
+      ],
+      [
+        'stale',
+        'a check older than 5 weeks',
+        { ...heard(true), date: old },
+      ],
+    ])('is %s after %s', (kind, _, stored) => {
+      expect(verdicts({ run: stored }).ai).toMatchObject({ kind });
+    });
+  });
+
+  describe('does Google show you', () => {
+    const website = (
+      numbers: Partial<
+        NonNullable<NonNullable<VerdictEvidence['website']>['numbers']>
+      >,
+      searches = [] as ReturnType<typeof search>[],
+      listedAt = day('2026-12-13')
+    ): VerdictEvidence['website'] => ({
+      market: 'gb',
+      numbers: {
+        keywords: 66,
+        top3: 0,
+        from4To10: 0,
+        from11To20: 0,
+        from21To100: 66,
+        measuredAt: day('2026-12-13'),
+        ...numbers,
+      },
+      listedAt,
+      searches,
+    });
+    const google = (patch: Partial<VerdictEvidence>) => verdicts(patch).google;
+    const stated = {
+      market: 'gb',
+      searches: 66,
+      date: day('2026-12-13').toISOString(),
+    };
+
+    it('is not checked before the numbers, and checking while they load', () => {
+      expect(google({})).toEqual({ kind: 'unchecked' });
+      expect(google({ loading: true })).toEqual({ kind: 'checking' });
+    });
+
+    it('keeps showing the numbers it has while newer ones load', () => {
+      expect(
+        google({ loading: true, website: website({ top3: 2 }) })
+      ).toMatchObject({ kind: 'page_one' });
+    });
+
+    it('does not answer from numbers older than 5 weeks', () => {
+      expect(
+        google({ website: website({ measuredAt: old }, [], old) })
+      ).toEqual({ kind: 'stale', date: old.toISOString(), market: 'gb' });
+    });
+
+    it('says not yet when Google shows the website for nothing', () => {
+      expect(
+        google({
+          website: website({ keywords: 0, from21To100: 0 }),
+        })
+      ).toEqual({ kind: 'not_yet', ...stated, searches: 0 });
+    });
+
+    it('counts the searches on page 1', () => {
+      expect(google({ website: website({ top3: 1, from4To10: 4 }) })).toEqual({
+        kind: 'page_one',
+        ...stated,
+        top10: 5,
+      });
+    });
+
+    it('gives the page of the closest search', () => {
+      const list = [
+        search('longer shorts', 29, 170),
+        search('reels planner', 44, 900),
+      ];
+
+      expect(google({ website: website({}, list) })).toEqual({
+        kind: 'page',
+        ...stated,
+        page: 3,
+        closest: { keyword: 'longer shorts', position: 29, volume: 170 },
+      });
+    });
+
+    it('dates the answer by the older of the numbers and the list', () => {
+      const listed = website(
+        {},
+        [search('longer shorts', 29, 170)],
+        day('2026-12-01')
+      );
+
+      expect(google({ website: listed })).toMatchObject({
+        date: day('2026-12-01').toISOString(),
+      });
+    });
+
+    it('says page 2 from the counts, and names no search past it', () => {
+      const list = [search('longer shorts', 29, 170)];
+
+      expect(google({ website: website({ from11To20: 3 }, list) })).toEqual({
+        kind: 'page',
+        ...stated,
+        page: 2,
+        closest: null,
+      });
+    });
+
+    // a load whose list failed keeps the older one
+    it('does not let a list from before the counts put a search on page 1', () => {
+      const list = [
+        search('reels planner', 8, 900),
+        search('longer shorts', 29, 170),
+      ];
+
+      expect(google({ website: website({ from11To20: 3 }, list) })).toEqual({
+        kind: 'page',
+        ...stated,
+        page: 2,
+        closest: null,
+      });
+    });
+
+    // a load whose list failed keeps the older one
+    it('names no search in a place the newer counts say is empty', () => {
+      const list = [
+        search('reels planner', 15, 900),
+        search('longer shorts', 29, 170),
+      ];
+      const older = website({ from11To20: 0 }, list, day('2026-12-10'));
+
+      expect(google({ website: older })).toEqual({
+        kind: 'page',
+        ...stated,
+        date: day('2026-12-10').toISOString(),
+        page: 3,
+        closest: list[1],
+      });
+    });
+
+    it('reads page 1 from the list when the counts are not known', () => {
+      const unknown = website({ top3: null, from4To10: null }, [
+        search('reels planner', 8, 900),
+      ]);
+
+      expect(google({ website: unknown })).toEqual({
+        kind: 'page_one',
+        ...stated,
+        top10: 1,
+      });
+    });
+
+    it('invents no page when only the counts past page 2 are known', () => {
+      expect(google({ website: website({}) })).toEqual({
+        kind: 'beyond',
+        ...stated,
+      });
+    });
+
+    it('leaves a list older than 5 weeks out', () => {
+      const listed = website({}, [search('longer shorts', 29, 170)], old);
+
+      expect(google({ website: listed })).toEqual({
+        kind: 'beyond',
+        ...stated,
+      });
+    });
+
+    it('says only that it is shown when the places are not known', () => {
+      const unknown = website({
+        top3: null,
+        from4To10: null,
+        from11To20: null,
+        from21To100: null,
+      });
+
+      expect(google({ website: unknown })).toEqual({
+        kind: 'shown',
+        ...stated,
+      });
+    });
+  });
+
+  describe('is your website healthy', () => {
+    const counts = { total: 50, problem: 3, warning: 4, fine: 43 };
+    const checked = (
+      score: number | null,
+      patch: Partial<NonNullable<VerdictEvidence['audit']>> = {}
+    ): VerdictEvidence['audit'] => ({
+      ...siteCheck(),
+      score,
+      pages: counts,
+      whole: true,
+      ...patch,
+    });
+    const site = (patch: Partial<VerdictEvidence>) => verdicts(patch).site;
+    const date = day('2026-12-12').toISOString();
+
+    // the bands of Site check
+    it.each([
+      ['yes', 92],
+      ['yes', 90],
+      ['mostly', 89],
+      ['mostly', 70],
+      ['weak', 69],
+      ['weak', 50],
+      ['no', 49],
+      ['no', 0],
+    ])('says %s for %i of 100', (kind, score) => {
+      expect(site({ audit: checked(score) })).toEqual({
+        kind,
+        score,
+        pages: counts,
+        limited: false,
+        // the check found no sitemap, which is no page's fault
+        wholeSite: true,
+        date,
+      });
+    });
+
+    const at = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({ url: `https://acme.com/${n}` }));
+    const read = (total: number, warning = total) => ({
+      pages: { total, problem: 0, warning, fine: total - warning },
+    });
+
+    it('never says yes for a website hidden from Google on every page read', () => {
+      const audit = checked(90, {
+        ...read(4),
+        issues: [{ kind: 'noindex', pages: at(4) }],
+      });
+
+      expect(site({ audit })).toMatchObject({ kind: 'hidden', score: 90 });
+    });
+
+    it('still says yes when only some pages are hidden', () => {
+      const audit = checked(95, {
+        ...read(4, 1),
+        issues: [{ kind: 'noindex', pages: at(1) }],
+      });
+
+      expect(site({ audit })).toMatchObject({ kind: 'yes' });
+    });
+
+    it('counts no page it was only refused as one to fix', () => {
+      const audit = checked(95, {
+        ...read(6, 2),
+        issues: [{ kind: 'closed', pages: at(2) }],
+      });
+
+      expect(site({ audit })).toMatchObject({
+        pages: { total: 4, problem: 0, warning: 0, fine: 4 },
+      });
+    });
+
+    it('says what is to fix on the website as a whole', () => {
+      const audit = checked(95, {
+        ...read(4, 0),
+        issues: [{ kind: 'sitemap_none', pages: [] }],
+      });
+
+      expect(site({ audit })).toMatchObject({ wholeSite: true });
+    });
+
+    it('says when the check stopped at the most pages it reads', () => {
+      expect(site({ audit: checked(95, { limited: true }) })).toMatchObject({
+        limited: true,
+      });
+    });
+
+    it('does not call a check that was cut short healthy', () => {
+      expect(site({ audit: checked(100, { whole: false }) })).toEqual({
+        kind: 'partial',
+        pages: 50,
+        date,
+      });
+    });
+
+    it('is checking while a check runs, whatever came before', () => {
+      expect(site({ auditing: true, audit: checked(92) })).toEqual({
+        kind: 'checking',
+      });
+    });
+
+    it('does not answer from a check older than 5 weeks', () => {
+      expect(site({ audit: checked(92, { date: old }) })).toEqual({
+        kind: 'stale',
+        date: old.toISOString(),
+      });
     });
   });
 });
