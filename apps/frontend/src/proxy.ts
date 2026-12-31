@@ -39,6 +39,13 @@ const devLogos: Record<string, string> = {
   '/favicon.ico': '/dev/favicon.ico',
 };
 
+// The launch site has its own icons, at the addresses every page links to
+const launchpadIcons: Record<string, string> = {
+  '/favicon.png': '/post0/launchpad/favicon.png',
+  '/favicon.ico': '/post0/launchpad/favicon.png',
+  '/apple-touch-icon.png': '/post0/launchpad/icon.png',
+};
+
 // Held to a list of workspaces (POST0_SEO_ORGS), the backend says whether the
 // current one has SEO, and anything but a yes in a few seconds is answered as
 // when SEO is off. /user/self would tell too, but looks the plan up with it
@@ -72,6 +79,14 @@ export async function proxy(request: NextRequest) {
       `https://${host.slice(4)}${nextUrl.pathname}${nextUrl.search}`,
       308
     );
+  }
+  if (launchpadIcons[nextUrl.pathname] && isLaunchpadHost(host)) {
+    return NextResponse.rewrite(
+      new URL(launchpadIcons[nextUrl.pathname], nextUrl.href)
+    );
+  }
+  if (nextUrl.pathname === '/apple-touch-icon.png') {
+    return NextResponse.next();
   }
   if (devLogos[nextUrl.pathname]) {
     return process.env.FRONTEND_URL && !isIndexableHost()
@@ -380,5 +395,6 @@ export const config = {
     '/logo-white.svg',
     '/favicon.png',
     '/favicon.ico',
+    '/apple-touch-icon.png',
   ],
 };
