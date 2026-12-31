@@ -349,3 +349,53 @@ export const POST0_MCP_TOOLS: { name: string; description: string }[] = [
       'Changes the note or channels of a saved link, or marks it as used.',
   },
 ];
+
+// The SEO tools of the public URL, which /mcp lists only while every workspace
+// has them. Held to the server's by post0-mcp-tools.seo.spec.ts
+export const POST0_MCP_SEO_TOOLS: { name: string; description: string }[] = [
+  {
+    name: 'checkPost0AiSearch',
+    description:
+      'Asks ChatGPT, Gemini and Google AI Overviews the questions a buyer would ask, to see whether they recommend your brand and who they name instead. Uses SEO credits.',
+  },
+  {
+    name: 'getPost0AiSearchCheck',
+    description:
+      'Reads the result of an AI search check, with how often the answers name your brand, who else they recommend, their sources and a to-do list. Free.',
+  },
+  {
+    name: 'getPost0SeoScore',
+    description:
+      'Shows how your brand is doing in AI search and on Google, your latest AI search checks and the SEO credits you have left. Free.',
+  },
+  {
+    name: 'findPost0Keywords',
+    description:
+      'Finds what people search for on Google about a topic, with searches a month, difficulty and intent. Uses SEO credits.',
+  },
+  {
+    name: 'checkPost0GoogleRank',
+    description:
+      'Shows where your website ranks on Google for the search terms you give, and which sites are in the top 3. Uses SEO credits.',
+  },
+  {
+    name: 'getPost0SeoLookups',
+    description:
+      'Reads your past keyword searches and Google rank checks. Free.',
+  },
+  {
+    name: 'checkPost0Site',
+    description:
+      'Checks whether AI assistants can read a website’s home page, and what to fix. Free, with a daily limit.',
+  },
+  {
+    name: 'auditPost0Site',
+    description:
+      'Starts a check of a website’s pages for broken links, missing titles and other problems that keep people from finding it. Free, a few times a day.',
+  },
+  {
+    name: 'getPost0SiteAudit',
+    description:
+      'Reads a check started with auditPost0Site, with a score out of 100 and the biggest problems. Free.',
+  },
+];

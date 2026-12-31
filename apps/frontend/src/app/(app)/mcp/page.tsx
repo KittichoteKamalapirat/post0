@@ -8,6 +8,7 @@ import {
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
   POST0_ASSISTANTS,
+  POST0_MCP_SEO_TOOLS,
   POST0_MCP_TOOLS,
   type Post0Assistant,
 } from '@post0/frontend/components/post0-site/post0-assistants';
@@ -22,6 +23,7 @@ import {
   post0OrganizationSchema,
   post0PageMetadata,
 } from '@post0/frontend/components/post0-site/post0-site.schema';
+import { seoOpenToAll } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 
 export const metadata: Metadata = post0PageMetadata({
   title: 'Post0 MCP: Post from Claude, ChatGPT, Codex and Cursor',
@@ -46,15 +48,23 @@ const SETUP: (Pick<
   },
 ];
 
-const LIMITS = [
+const limits = (seo: boolean) => [
   'Media is a public https link, or a local file the assistant uploads with `createPost0UploadUrl`. Images are JPEG, PNG or WebP up to 10 MB, and videos are MP4 up to 1 GB.',
   'A post has one video or up to 35 images.',
-  'The photo, upload, insights and Inspiration tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
+  seo
+    ? 'The photo, upload, insights, Inspiration and SEO tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now, which has no SEO tools.'
+    : 'The photo, upload, insights and Inspiration tools are on the public URL above. The ChatGPT app keeps its reviewed tool set for now.',
   'Channels are connected in the Post0 app, not through MCP.',
   'The assistant can only reach the workspace you signed in to. You can see and revoke connected apps in Settings, Apps.',
 ];
 
 export default function Post0McpPage() {
+  // the page knows no workspace, so it speaks of SEO only when every one has it
+  const seo = seoOpenToAll() && process.env.POST0_SEO_MCP_ENABLED === 'true';
+  const tools = seo
+    ? [...POST0_MCP_TOOLS, ...POST0_MCP_SEO_TOOLS]
+    : POST0_MCP_TOOLS;
+
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0JsonLd data={post0Graph(post0OrganizationSchema)} />
@@ -99,7 +109,7 @@ export default function Post0McpPage() {
 
           <h2 className="mt-12 text-3xl font-bold">Tools</h2>
           <div className="mt-6 divide-y divide-[#e5dfd5] border-y border-[#e5dfd5]">
-            {POST0_MCP_TOOLS.map((tool) => (
+            {tools.map((tool) => (
               <section key={tool.name} className="py-5">
                 <h3 className="font-mono text-lg font-semibold">{tool.name}</h3>
                 <p className="mt-2 leading-7 text-[#625f58]">
@@ -111,7 +121,7 @@ export default function Post0McpPage() {
 
           <h2 className="mt-12 text-3xl font-bold">Good to know</h2>
           <ul className="mt-6 list-disc space-y-3 ps-6 leading-7 text-[#625f58]">
-            {LIMITS.map((limit) => (
+            {limits(seo).map((limit) => (
               <li key={limit}>{withInlineCode(limit)}</li>
             ))}
           </ul>
