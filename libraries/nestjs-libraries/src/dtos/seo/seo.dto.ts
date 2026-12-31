@@ -411,7 +411,8 @@ export type SeoAiVerdict =
 type SeoGoogleFacts = { market: SeoMarket; searches: number; date: string };
 
 export type SeoGoogleVerdict =
-  | { kind: 'unchecked' | 'checking' }
+  | { kind: 'unchecked' }
+  | { kind: 'checking' }
   // not_yet: shown for nothing. beyond: nothing on pages 1 and 2. shown: how
   // far down is not known
   | ({ kind: 'not_yet' | 'beyond' | 'shown' } & SeoGoogleFacts)
@@ -424,7 +425,8 @@ export type SeoGoogleVerdict =
     } & SeoGoogleFacts);
 
 export type SeoSiteVerdict =
-  | { kind: 'unchecked' | 'checking' }
+  | { kind: 'unchecked' }
+  | { kind: 'checking' }
   // the check was cut short, so it cannot say the website is fine
   | { kind: 'partial'; pages: number; date: string }
   | {

@@ -1108,9 +1108,11 @@ describe('the three answers', () => {
     });
 
     it('counts the searches on page 1', () => {
-      expect(
-        google({ website: website({ top3: 1, from4To10: 4 }) })
-      ).toEqual({ kind: 'page_one', ...stated, top10: 5 });
+      expect(google({ website: website({ top3: 1, from4To10: 4 }) })).toEqual({
+        kind: 'page_one',
+        ...stated,
+        top10: 5,
+      });
     });
 
     it('gives the page of the closest search', () => {
@@ -1142,9 +1144,12 @@ describe('the three answers', () => {
     it('says page 2 from the counts, and names no search past it', () => {
       const list = [search('longer shorts', 29, 170)];
 
-      expect(
-        google({ website: website({ from11To20: 3 }, list) })
-      ).toEqual({ kind: 'page', ...stated, page: 2, closest: null });
+      expect(google({ website: website({ from11To20: 3 }, list) })).toEqual({
+        kind: 'page',
+        ...stated,
+        page: 2,
+        closest: null,
+      });
     });
 
     it('invents no page when only the counts past page 2 are known', () => {

@@ -677,9 +677,7 @@ export type VerdictEvidence = {
   run: PlanEvidence['ai']['run'];
   website: {
     market: SeoMarket;
-    numbers:
-      | (Omit<SeoWebsiteNumbers, 'visits'> & { measuredAt: Date })
-      | null;
+    numbers: (Omit<SeoWebsiteNumbers, 'visits'> & { measuredAt: Date }) | null;
     listedAt: Date | null;
     searches: SeoWebsiteSearch[];
   } | null;

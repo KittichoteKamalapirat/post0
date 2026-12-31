@@ -192,9 +192,7 @@ export class SeoPlanService {
         score,
         pages: report.pages,
         whole:
-          score !== null &&
-          report.limit !== 'busy' &&
-          report.limit !== 'time',
+          score !== null && report.limit !== 'busy' && report.limit !== 'time',
       };
       if (check.whole) {
         whole.set(site, check);
