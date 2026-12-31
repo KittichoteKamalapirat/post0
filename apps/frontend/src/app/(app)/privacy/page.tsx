@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'December 27, 2026';
+  const lastUpdated = 'December 31, 2026';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -136,6 +136,17 @@ export default function PrivacyPage() {
           ChatGPT&apos;s answer to OpenAI to list the brands in it. We keep the
           website, the question and the answer for one day to show the result.
           What you type can also appear in our error logs.
+        </p>
+        <p className="mb-6">
+          <strong>SEO and AI search.</strong> If you use the SEO section, we
+          send the brand name, website, questions and keywords you enter to
+          DataForSEO, which looks them up on Google, ChatGPT and Gemini for us.
+          We send the answers to OpenAI to list the brands and sources in them
+          and to suggest what to do next. Our site check reads the public pages
+          of the website you enter. We keep the results in your workspace so
+          you can see how they change over time. If you ask for SEO results
+          from an AI app you connected to Post0, such as Claude or ChatGPT, the
+          results are sent to that app and handled under its own terms.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">
@@ -454,8 +465,9 @@ export default function PrivacyPage() {
             produce the result you asked for, as described in Section 1.
           </li>
           <li>
-            <strong>With DataForSEO</strong>, when you use the free ChatGPT
-            check, to ask ChatGPT your question, as described in Section 1.
+            <strong>With DataForSEO</strong>, when you use the SEO section or
+            the free ChatGPT check, to look up what you entered, as described
+            in Section 1.
           </li>
           <li>
             <strong>When required by law</strong>, such as in response to a

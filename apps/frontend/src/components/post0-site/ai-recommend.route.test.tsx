@@ -172,6 +172,20 @@ it('says where a question goes and where it may stay', async () => {
   }
 });
 
+it('says what the signed-in SEO section sends to DataForSEO and to a connected AI app', () => {
+  const copy = renderToStaticMarkup(<PrivacyPage />);
+
+  for (const said of [
+    'SEO and AI search.',
+    'the brand name, website, questions and keywords you enter',
+    'Google, ChatGPT and Gemini',
+    'an AI app you connected to Post0',
+    'when you use the SEO section or the free ChatGPT check',
+  ]) {
+    expect(copy).toContain(said);
+  }
+});
+
 const metadata = (searchParams: { id?: string; brand?: string }) =>
   generateMetadata({ searchParams: Promise.resolve(searchParams) });
 
