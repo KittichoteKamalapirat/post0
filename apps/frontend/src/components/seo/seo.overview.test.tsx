@@ -13,6 +13,7 @@ import type {
   SeoPlan,
   SeoPlanItem,
   SeoTrends,
+  SeoVerdicts,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { Seo } from './seo';
 
@@ -273,13 +274,68 @@ const RESULTS = 'Did the work help?';
 const UNREAD =
   'We could not read your searches this time. We charged 2 credits, not 4.';
 
+const ANSWERS: SeoVerdicts = {
+  domain: 'acme.com',
+  started: true,
+  ai: {
+    kind: 'not_yet',
+    brand: 'Acme',
+    named: 0,
+    answered: 6,
+    questions: 2,
+    rival: { name: 'Buffer', count: 5 },
+    date: '2026-12-28T06:00:00.000Z',
+  },
+  google: {
+    kind: 'page',
+    market: 'gb',
+    searches: 66,
+    page: 3,
+    closest: { keyword: 'longer shorts', position: 29, volume: 170 },
+    date: '2026-12-22T09:00:00.000Z',
+  },
+  site: {
+    kind: 'yes',
+    score: 87,
+    pages: { total: 50, problem: 0, warning: 8, fine: 42 },
+    date: '2026-12-20T06:00:00.000Z',
+  },
+};
+
+const UNCHECKED: SeoVerdicts = {
+  domain: null,
+  started: false,
+  ai: { kind: 'unchecked' },
+  google: { kind: 'unchecked' },
+  site: { kind: 'unchecked' },
+};
+
+const answers = (patch: Partial<SeoVerdicts> = {}): SeoVerdicts => ({
+  ...ANSWERS,
+  ...patch,
+});
+
 const plan = (patch: Partial<SeoPlan> = {}): SeoPlan => ({
   next: [ITEMS.compare, ITEMS.pageTwo, ITEMS.fixSite],
   more: [ITEMS.answer, ITEMS.rankFell],
   done: [],
   detail: { ai: null, ranks: null, searches: null, audit: null },
+  verdicts: ANSWERS,
   ...patch,
 });
+
+const ENGINES = [
+  { id: 'chatgpt', label: 'ChatGPT' },
+  { id: 'gemini', label: 'Gemini' },
+  { id: 'google_ai_overview', label: 'Google AI Overview' },
+];
+
+const SETUP = {
+  brand: 'Shop',
+  description: 'Sells things',
+  questions: ['Which shop?', 'Where to buy?', 'What is cheapest?'],
+  competitors: ['Rival'],
+};
 
 const detail: SeoPlan['detail'] = {
   ai: {
@@ -348,6 +404,11 @@ let state: {
   weekly: () => Promise<unknown>;
   plan: () => Promise<unknown>;
   done: () => Promise<unknown>;
+  // the four requests of a first run
+  audit: () => Promise<unknown>;
+  setup: () => Promise<unknown>;
+  check: () => Promise<unknown>;
+  cost: number;
 };
 
 const sent = (method: string, to = '/seo/overview/site') =>
@@ -359,6 +420,11 @@ const reads = () =>
   api.request.mock.calls.filter(([path]) => path === '/seo/overview').length;
 const planReads = () =>
   api.request.mock.calls.filter(([path]) => path === '/seo/plan').length;
+// every request that starts something, in the order made
+const started = () =>
+  api.request.mock.calls
+    .filter(([, options]) => options?.method === 'POST')
+    .map(([path, options]) => [path, JSON.parse(options.body)]);
 const undone = () =>
   api.request.mock.calls
     .filter(([, options]) => options?.method === 'DELETE')
@@ -380,6 +446,10 @@ beforeEach(() => {
     weekly: () => reply({ weekly: true }),
     plan: () => reply(plan()),
     done: () => reply({ key: 'k' }, 201),
+    audit: () => reply({ id: 'a1' }, 201),
+    setup: () => reply(SETUP, 201),
+    check: () => reply({ id: 'c1' }, 201),
+    cost: 1,
   };
   api.createEnabled = true;
   api.compose.mockReset();
@@ -401,13 +471,27 @@ beforeEach(() => {
       return state.done();
     }
     if (path === '/seo/checks') {
+      if (options.method === 'POST') {
+        return state.check();
+      }
       return reply({
         credits: { left: 300, limit: 300, monthly: true },
-        cost: { answer: 1 },
-        engines: [],
+        cost: { answer: state.cost },
+        engines: ENGINES,
         checks: [],
         tracker: null,
       });
+    }
+    if (path === '/seo/setup') {
+      return state.setup();
+    }
+    if (path === '/seo/audits') {
+      return options.method === 'POST'
+        ? state.audit()
+        : reply({ maxPages: 50, perDay: 3, audits: [] });
+    }
+    if (path.startsWith('/seo/checks/')) {
+      return reply({ id: 'c1', status: 'running', answers: [] });
     }
     return reply({}, 404);
   });
@@ -425,15 +509,34 @@ const show = () =>
   );
 
 const region = (name: string) => screen.findByRole('region', { name });
-// the cards with their charts and lists are one press away
+// the numbers, the cards with their charts and lists and the other ideas are
+// one press away
 const openDetail = async () => {
-  const toggle = await screen.findByRole('button', { name: /the keywords/ });
+  const toggle = await screen.findByRole('button', {
+    name: /all tools and numbers/,
+  });
   if (toggle.getAttribute('aria-expanded') === 'false') {
     fireEvent.click(toggle);
   }
 };
+// one of the three answers, opened
+const answer = async (question: string) => {
+  const block = await region(question);
+  const toggle = within(block).getByRole('button', {
+    name: new RegExp(`^${question.replace('?', '\\?')}`),
+  });
+  if (toggle.getAttribute('aria-expanded') === 'false') {
+    fireEvent.click(toggle);
+  }
+  return within(block);
+};
+const AI = 'Does AI recommend you?';
+const GOOGLE = 'Does Google show you?';
+const SITE = 'Is your website healthy?';
+const tabs = () => screen.queryByRole('group', { name: 'SEO tools' });
 // what one of the numbers says, with everything behind the fold still closed
 const tile = async (name: string) => {
+  await openDetail();
   const numbers = within(await region('Your numbers'));
   return within(numbers.getByText(name).closest('li') as HTMLElement);
 };
@@ -454,37 +557,14 @@ const press = async (name: string) => {
 };
 
 describe('where /seo lands', () => {
-  it('opens the overview once there is something to show', async () => {
+  it('opens the overview, with no tabs on top', async () => {
     show();
 
-    expect(await card('AI search score')).toBeTruthy();
-    expect(await open()).toEqual(['Overview']);
+    expect(await region(AI)).toBeTruthy();
+    expect(tabs()).toBeNull();
   });
 
-  it('keeps a new workspace on AI search', async () => {
-    serve(nothing());
-    show();
-
-    expect(
-      await screen.findByText('300 of 300 credits left this month')
-    ).toBeTruthy();
-    expect(await open()).toEqual(['AI search']);
-    expect(
-      screen.queryByRole('region', { name: 'AI search score' })
-    ).toBeNull();
-  });
-
-  it('falls back to AI search when the overview cannot be read', async () => {
-    state.trends = () => reply({}, 500);
-    show();
-
-    expect(
-      await screen.findByText('300 of 300 credits left this month')
-    ).toBeTruthy();
-    expect(await open()).toEqual(['AI search']);
-  });
-
-  it('opens the tab an address names, AI search too', async () => {
+  it('shows the tabs on every other one, which lead back', async () => {
     nav.push('/seo?tab=ai');
     show();
 
@@ -494,28 +574,529 @@ describe('where /seo lands', () => {
     expect(await open()).toEqual(['AI search']);
 
     await press('Overview');
-    expect(await card('Google rank')).toBeTruthy();
 
-    await press('AI search');
-    expect(await open()).toEqual(['AI search']);
+    expect(await region(AI)).toBeTruthy();
+    expect(tabs()).toBeNull();
   });
 
-  it('does not move a customer whose first numbers come in', async () => {
-    serve(nothing());
+  it('keeps every tool reachable from the overview', async () => {
     show();
-    await screen.findByText('300 of 300 credits left this month');
+    await openDetail();
 
-    serve(full());
+    const links = within(
+      screen.getByRole('navigation', { name: 'SEO tools' })
+    ).getAllByRole('link');
+
+    expect(links.map((p) => [p.textContent, p.getAttribute('href')])).toEqual([
+      ['AI search', '/seo?tab=ai'],
+      ['Keyword ideas', '/seo?tab=keywords'],
+      ['Google rank', '/seo?tab=ranks'],
+      ['Site check', '/seo?tab=site'],
+    ]);
+  });
+});
+
+const fresh = () => {
+  serve(nothing({ website: { ...nothing().website, suggested: SHOP } }));
+  servePlan({ verdicts: UNCHECKED });
+};
+const SHOP = { domain: 'shop.example', market: 'gb' as const };
+const withCredits = (left: number, monthly = true) =>
+  serve(
+    nothing({
+      credits: { left, limit: monthly ? 300 : 30, monthly },
+      website: { ...nothing().website, suggested: SHOP },
+    })
+  );
+const HEADING = 'Three questions about your website';
+const begin = async () => {
+  await screen.findByRole('heading', { level: 1, name: HEADING });
+  const button = screen.getByRole('button', { name: 'Check my website' });
+  await vi.waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  await act(async () => {
+    fireEvent.click(button);
+  });
+};
+
+describe('the first visit', () => {
+  beforeEach(fresh);
+
+  it('asks for the website and nothing else', async () => {
+    show();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: HEADING })
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Does AI recommend you? Does Google show you? Is your website healthy? We answer all three.'
+      )
+    ).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('Your website').value).toBe(
+      'shop.example'
+    );
+    expect(
+      await screen.findByText(
+        'Takes a few minutes. Uses up to 10 of your 300 credits this month.'
+      )
+    ).toBeTruthy();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(tabs()).toBeNull();
+    expect(screen.queryByText(/credits left/)).toBeNull();
+    expect(screen.queryByRole('region', { name: AI })).toBeNull();
+  });
+
+  it('says the cost the prices give', async () => {
+    serve(
+      nothing({
+        website: {
+          ...nothing().website,
+          prices: { load: 5, history: 17 },
+          suggested: SHOP,
+        },
+      })
+    );
+    state.cost = 2;
+    show();
+
+    expect(
+      await screen.findByText(
+        'Takes a few minutes. Uses up to 17 of your 300 credits this month.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('says what the credits do not cover', async () => {
+    withCredits(5, false);
+    show();
+
+    expect(
+      await screen.findByText(
+        'Takes a few minutes. Uses up to 3 of your 5 free credits.'
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Your credits cover 1 AI question instead of 2.')
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Not enough credits for your Google numbers: they need 4, so we skip them.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('checks the website for free without credits', async () => {
+    withCredits(0);
+    show();
+
+    expect(
+      await screen.findByText('Takes a few minutes. The website check is free.')
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Not enough credits to ask AI: it needs 3, so we skip it.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('asks for a website it can read', async () => {
+    show();
+    await screen.findByText(/Uses up to 10/);
+    type('Your website', 'not a website');
+
+    await press('Check my website');
+
+    expect(screen.getByText('Write a website like example.com.')).toBeTruthy();
+    expect(started()).toEqual([]);
+  });
+});
+
+describe('the first run', () => {
+  beforeEach(fresh);
+
+  it('starts all three with the requests the tools make', async () => {
+    show();
+
+    await begin();
+
+    expect(started()).toEqual([
+      ['/seo/audits', { domain: 'shop.example' }],
+      ['/seo/setup', { domain: 'shop.example' }],
+      [
+        '/seo/checks',
+        {
+          brand: 'Shop',
+          domain: 'shop.example',
+          competitors: ['Rival'],
+          questions: ['Which shop?', 'Where to buy?'],
+          engines: ['chatgpt', 'gemini', 'google_ai_overview'],
+        },
+      ],
+      ['/seo/overview/site', { domain: 'shop.example', market: 'gb' }],
+    ]);
+  });
+
+  it('asks what the credits cover, and no more', async () => {
+    withCredits(3);
+    show();
+
+    await begin();
+
+    expect(started().map(([path]) => path)).toEqual([
+      '/seo/audits',
+      '/seo/setup',
+      '/seo/checks',
+    ]);
+    expect(started()[2][1].questions).toEqual(['Which shop?']);
+    expect(
+      screen.getByText(
+        'Not enough credits for your Google numbers: they need 4, so we skip them.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('runs the free check alone without credits', async () => {
+    withCredits(0);
+    show();
+
+    await begin();
+
+    expect(started().map(([path]) => path)).toEqual(['/seo/audits']);
+  });
+
+  it('names the step it is on and what is still to come', async () => {
+    let finish: (value: unknown) => void;
+    state.setup = () => new Promise((resolve) => (finish = resolve));
+    show();
+
+    await begin();
+
+    expect(screen.getByText('Reading your website')).toBeTruthy();
+    for (const question of [AI, GOOGLE]) {
+      expect(
+        within(await region(question)).getByText('Still checking')
+      ).toBeTruthy();
+    }
+    expect(tabs()).toBeNull();
+
     await act(async () => {
-      nav.push('/seo');
-    });
-    await press('Overview');
-    await card('AI search score');
-    await act(async () => {
-      nav.push('/seo');
+      finish(await reply(SETUP));
     });
 
-    expect(await open()).toEqual(['AI search']);
+    expect(screen.queryByText('Reading your website')).toBeNull();
+  });
+
+  it('says which part failed and why, and does the rest', async () => {
+    state.setup = () => reply({ message: 'We cannot read it.' }, 422);
+    state.load = () => reply({ message: 'No numbers yet.' }, 422);
+    servePlan({ verdicts: UNCHECKED });
+    state.audit = () => {
+      servePlan({
+        verdicts: answers({
+          domain: 'shop.example',
+          ai: { kind: 'unchecked' },
+          google: { kind: 'unchecked' },
+          site: { kind: 'checking' },
+        }),
+      });
+      return reply({ id: 'a1' }, 201);
+    };
+    show();
+
+    await begin();
+
+    expect(screen.getByText(/We cannot read it\./)).toBeTruthy();
+    expect(screen.getByText(/No numbers yet\./)).toBeTruthy();
+    expect(within(await region(SITE)).getByText('Still checking')).toBeTruthy();
+    expect(within(await region(AI)).getByText('Not checked yet')).toBeTruthy();
+    expect(started().map(([path]) => path)).toEqual([
+      '/seo/audits',
+      '/seo/setup',
+      '/seo/overview/site',
+    ]);
+  });
+
+  it('does not ask AI about a brand it could not tell', async () => {
+    state.setup = () => reply({ ...SETUP, brand: '' });
+    show();
+
+    await begin();
+
+    expect(
+      screen.getByText(
+        /We could not tell your brand and questions from your website/
+      )
+    ).toBeTruthy();
+    expect(started().map(([path]) => path)).not.toContain('/seo/checks');
+  });
+
+  it('keeps the first visit when nothing could be started', async () => {
+    const fail = () => reply({ message: 'Try later.' }, 503);
+    state.audit = fail;
+    state.setup = fail;
+    state.load = fail;
+    show();
+
+    await begin();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: HEADING })
+    ).toBeTruthy();
+    expect(screen.getAllByText(/Try later\./)).toHaveLength(3);
+  });
+
+  it('keeps going while another tab is open', async () => {
+    let finish: (value: unknown) => void;
+    state.setup = () => new Promise((resolve) => (finish = resolve));
+    show();
+    await begin();
+
+    await act(async () => {
+      nav.push('/seo?tab=keywords');
+    });
+    await act(async () => {
+      finish(await reply(SETUP));
+    });
+
+    expect(started().map(([path]) => path)).toContain('/seo/overview/site');
+  });
+});
+
+describe('the three answers', () => {
+  it('says the website, when it was checked and the three answers', async () => {
+    show();
+
+    expect(await screen.findByText('acme.com · Checked today')).toBeTruthy();
+    expect(screen.getByText('Tap an answer to see what to do.')).toBeTruthy();
+    for (const [question, said, color] of [
+      [AI, 'Not yet', 'text-post0-accent'],
+      [GOOGLE, 'Only on page 3', 'text-post0-amber-ink'],
+      [SITE, 'Yes, 87 of 100', 'text-post0-green-ink'],
+    ]) {
+      const block = within(await region(question));
+      expect(block.getByText(said).className).toContain(color);
+      expect(
+        block
+          .getByRole('button', { name: `${question} ${said}` })
+          .getAttribute('aria-expanded')
+      ).toBe('false');
+    }
+    expect(screen.queryByText(/credits left/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your numbers' })).toBeNull();
+  });
+
+  it('opens one with its numbers and the next step, and closes it', async () => {
+    show();
+
+    const ai = await answer(AI);
+
+    expect(
+      ai.getByText('We asked 2 questions your buyers ask.', { exact: false })
+    ).toBeTruthy();
+    expect(
+      ai.getByText('AI named Buffer in 5 answers and Acme in 0.', {
+        exact: false,
+      })
+    ).toBeTruthy();
+    expect(ai.getByRole('heading', { name: COMPARE })).toBeTruthy();
+    expect(
+      ai.getByRole('link', { name: `Make a video: ${COMPARE}` })
+    ).toBeTruthy();
+    expect(ai.getByRole('button', { name: `Done: ${COMPARE}` })).toBeTruthy();
+    expect(ai.queryByText('Answer "schedule posts from ChatGPT"')).toBeNull();
+
+    fireEvent.click(ai.getByRole('button', { name: /^Does AI/ }));
+
+    expect(ai.queryByRole('heading', { name: COMPARE })).toBeNull();
+  });
+
+  it('gives the closest search of Google and the fix of the website', async () => {
+    show();
+
+    const google = await answer(GOOGLE);
+    expect(
+      google.getByText(
+        'Google, United Kingdom (English): you show up for 66 searches, none on page 1.',
+        { exact: false }
+      )
+    ).toBeTruthy();
+    expect(
+      google.getByText(
+        'The closest is "longer shorts" at position 29, with 170 searches a month.',
+        { exact: false }
+      )
+    ).toBeTruthy();
+    expect(google.getByRole('heading', { name: PAGE_TWO })).toBeTruthy();
+
+    const site = await answer(SITE);
+    expect(
+      site.getByText(
+        'We read 50 pages. Pages with a problem: 0. Pages with something smaller to fix: 8.',
+        { exact: false }
+      )
+    ).toBeTruthy();
+    expect(
+      site.getByRole('heading', { name: 'Title is too long' })
+    ).toBeTruthy();
+  });
+
+  it('dates what is older than a week', async () => {
+    show();
+
+    const site = await answer(SITE);
+    const google = await answer(GOOGLE);
+
+    expect(
+      site.getByText(`From ${day('2026-12-20T06:00:00.000Z')}.`, {
+        exact: false,
+      })
+    ).toBeTruthy();
+    expect(google.queryByText(/From \d/)).toBeNull();
+  });
+
+  const ai = ANSWERS.ai as Extract<SeoVerdicts['ai'], { brand: string }>;
+  const facts = {
+    market: 'gb' as const,
+    searches: 66,
+    date: '2026-12-22T09:00:00.000Z',
+  };
+  const scored = {
+    pages: { total: 50, problem: 1, warning: 0, fine: 49 },
+    date: '2026-12-20T06:00:00.000Z',
+  };
+  it.each<[string, Partial<SeoVerdicts>, string]>([
+    [
+      AI,
+      { ai: { ...ai, kind: 'sometimes', named: 1 } },
+      'Sometimes, 1 of 6 answers',
+    ],
+    [AI, { ai: { ...ai, kind: 'yes', named: 4 } }, 'Yes, in 4 of 6 answers'],
+    [AI, { ai: { kind: 'checking', checkId: 'c1' } }, 'Still checking'],
+    [AI, { ai: { kind: 'unchecked' } }, 'Not checked yet'],
+    [
+      GOOGLE,
+      { google: { kind: 'page_one', ...facts, top10: 5 } },
+      'Yes, on page 1 for 5 searches',
+    ],
+    [
+      GOOGLE,
+      { google: { kind: 'beyond', ...facts } },
+      'Not on the first 2 pages',
+    ],
+    [GOOGLE, { google: { kind: 'not_yet', ...facts, searches: 0 } }, 'Not yet'],
+    [GOOGLE, { google: { kind: 'shown', ...facts } }, 'Shown for 66 searches'],
+    [GOOGLE, { google: { kind: 'checking' } }, 'Still checking'],
+    [GOOGLE, { google: { kind: 'unchecked' } }, 'Not checked yet'],
+    [
+      SITE,
+      { site: { kind: 'mostly', score: 60, ...scored } },
+      'Mostly, 60 of 100',
+    ],
+    [SITE, { site: { kind: 'no', score: 30, ...scored } }, 'No, 30 of 100'],
+    [
+      SITE,
+      { site: { kind: 'partial', pages: 12, date: scored.date } },
+      'Not fully checked',
+    ],
+    [SITE, { site: { kind: 'checking' } }, 'Still checking'],
+    [SITE, { site: { kind: 'unchecked' } }, 'Not checked yet'],
+  ])('answers "%s" %j with "%s"', async (question, patch, said) => {
+    servePlan({ verdicts: answers(patch) });
+    show();
+
+    expect(within(await region(question)).getByText(said)).toBeTruthy();
+  });
+
+  it('reads a running AI check, so that its answers come in', async () => {
+    servePlan({
+      verdicts: answers({ ai: { kind: 'checking', checkId: 'c1' } }),
+    });
+    show();
+
+    const block = await answer(AI);
+
+    await vi.waitFor(() =>
+      expect(
+        api.request.mock.calls.filter(([path]) => path === '/seo/checks/c1')
+      ).not.toHaveLength(0)
+    );
+    // no advice from before the check that is running
+    expect(block.queryByRole('heading', { name: COMPARE })).toBeNull();
+    expect(screen.getByText('acme.com · Checked today')).toBeTruthy();
+  });
+
+  it('advises nothing about another website or brand', async () => {
+    servePlan({
+      next: [
+        { ...ITEMS.compare, brand: 'Other' } as SeoPlanItem,
+        { ...ITEMS.pageTwo, domain: 'other.example' } as SeoPlanItem,
+        ITEMS.fixSite,
+      ],
+      more: [],
+    });
+    show();
+
+    const block = await answer(GOOGLE);
+    expect(block.queryByRole('heading', { level: 4 })).toBeNull();
+    expect(block.getByRole('link', { name: 'Open Google rank' })).toBeTruthy();
+    expect((await answer(AI)).queryByRole('heading', { level: 4 })).toBeNull();
+    expect(
+      (await answer(SITE)).getByRole('heading', { name: 'Title is too long' })
+    ).toBeTruthy();
+  });
+
+  it('marks the step done, and takes it back in place', async () => {
+    show();
+    const block = await answer(AI);
+    servePlan({
+      next: [ITEMS.pageTwo, ITEMS.fixSite],
+      more: [ITEMS.answer],
+      done: [
+        {
+          id: 'd1',
+          item: ITEMS.compare,
+          metric: null,
+          doneAt: '2026-12-28T12:00:00.000Z',
+          before: null,
+          now: null,
+          unmeasured: null,
+        },
+      ],
+    });
+    const before = planReads();
+
+    await press(`Done: ${COMPARE}`);
+
+    expect(sent('POST', '/seo/plan/done')).toEqual([{ key: 'compare:buffer' }]);
+    expect(planReads()).toBeGreaterThan(before);
+    expect(block.getByRole('status').textContent).toBe(
+      `Marked done: ${COMPARE}`
+    );
+    expect(document.activeElement).toBe(
+      block.getByRole('heading', { level: 3, name: 'Your next step' })
+    );
+    expect(
+      block.getByRole('heading', {
+        name: 'Answer "schedule posts from ChatGPT"',
+      })
+    ).toBeTruthy();
+
+    await press(`Undo: ${COMPARE}`);
+
+    expect(undone()).toEqual(['/seo/plan/done/d1']);
+  });
+
+  it('says why a step could not be marked done', async () => {
+    state.done = () =>
+      reply({ message: 'This is no longer in your plan.' }, 404);
+    show();
+    await answer(AI);
+
+    await press(`Done: ${COMPARE}`);
+
+    expect(screen.getByText('This is no longer in your plan.')).toBeTruthy();
+    expect(screen.queryByText(`Marked done: ${COMPARE}`)).toBeNull();
   });
 });
 
@@ -1278,47 +1859,41 @@ const ideaOf = (name: string) =>
   new URL(link(name), 'http://x').searchParams.get('idea');
 
 describe('the plan', () => {
-  it('puts three actions first, each with its evidence', async () => {
+  const openAll = async () => {
+    await answer(AI);
+    await answer(GOOGLE);
+    await answer(SITE);
+  };
+
+  it('puts one step in each answer, with its evidence', async () => {
     show();
-    const block = await region("This week's plan");
-    const inside = within(block);
 
     expect(
-      inside.getByText(
-        '3 things, biggest effect first. Each one starts in Post0.'
+      (await answer(AI)).getByText(
+        'AI named Buffer in 5 of 6 answers and Acme in 0.'
       )
     ).toBeTruthy();
     expect(
-      inside.getByText('AI named Buffer in 5 of 6 answers and Acme in 0.')
-    ).toBeTruthy();
-    expect(
-      inside.getByText(
+      (await answer(GOOGLE)).getByText(
         `Google, United Kingdom (English): 1,300 searches a month, and acme.com was at position 24 when listed ${day(
           '2026-12-22T09:00:00.000Z'
         )}.`
       )
     ).toBeTruthy();
-    expect(inside.getByText('Title is too long')).toBeTruthy();
     expect(
-      inside.getByText(
+      (await answer(SITE)).getByText(
         `Found on 8 pages of acme.com in your site check of ${day(
           '2026-12-20T06:00:00.000Z'
         )}. Keep it to about 60 characters so search results can show all of it.`
       )
     ).toBeTruthy();
-
-    const text = block.textContent!;
-    expect(text.indexOf(COMPARE)).toBeLessThan(text.indexOf(PAGE_TWO));
-    expect(text.indexOf(PAGE_TWO)).toBeLessThan(
-      text.indexOf('Title is too long')
-    );
     // no page writer exists, and no effect is invented
-    expect(text).not.toMatch(/draft|\+\d+ visits/i);
+    expect(document.body.textContent).not.toMatch(/draft|\+\d+ visits/i);
   });
 
   it('starts each action on something Post0 has', async () => {
     show();
-    await region("This week's plan");
+    await openAll();
 
     expect(link(`Make a video: ${COMPARE}`)).toMatch(
       /^\/create\?format=tips&idea=.+&write=1$/
@@ -1375,7 +1950,8 @@ describe('the plan', () => {
       ],
     });
     show();
-    await region("This week's plan");
+    await openAll();
+    await openDetail();
 
     expect(link('Start the weekly check: Start the weekly AI check')).toBe(
       '/seo?result=c1'
@@ -1401,44 +1977,47 @@ describe('the plan', () => {
         { kind: 'start_ai', checkId: null, key: 'start_ai', source: 'ai' },
       ],
       more: [],
+      verdicts: answers({ ai: { kind: 'unchecked' } }),
     });
     show();
-    await region("This week's plan");
+    await answer(AI);
+    await openDetail();
 
     expect(link('Check AI search: Check what AI says about your brand')).toBe(
       '/seo?tab=ai'
     );
-    expect(screen.getByText('1 thing. It starts in Post0.')).toBeTruthy();
-    expect(screen.queryByText(/more idea/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'More ideas' })).toBeNull();
   });
 
-  it('folds the other ideas away', async () => {
+  it('keeps the other ideas with the tools and numbers', async () => {
     show();
-    const block = within(await region("This week's plan"));
-    const fold = block.getByText('2 more ideas').closest('details')!;
+    await region(AI);
+    expect(screen.queryByRole('region', { name: 'More ideas' })).toBeNull();
 
-    expect(fold.open).toBe(false);
+    await openDetail();
+    const more = within(await region('More ideas'));
+
+    expect(more.getByText('Answer "schedule posts from ChatGPT"')).toBeTruthy();
     expect(
-      within(fold).getByText('Answer "schedule posts from ChatGPT"')
+      more.getByText('For this question, AI named Buffer, Later and not Acme.')
     ).toBeTruthy();
     expect(
-      within(fold).getByText(
-        'For this question, AI named Buffer, Later and not Acme.'
-      )
-    ).toBeTruthy();
-    expect(
-      within(fold).getByText(
+      more.getByText(
         `Google, United Kingdom (English): acme.com was at position 8 and was not in the top 30 when checked ${day(
           '2026-12-22T07:00:00.000Z'
         )}.`
       )
     ).toBeTruthy();
+    // the steps in the three answers are not listed twice
+    expect(more.queryByText(COMPARE)).toBeNull();
+    expect(more.queryByText(PAGE_TWO)).toBeNull();
   });
 
   it('writes a post where videos are off', async () => {
     api.createEnabled = false;
     show();
-    await region("This week's plan");
+    await answer(AI);
+    await answer(GOOGLE);
 
     await press('Write a post: Write a post that compares Acme and Buffer');
     expect(api.compose).toHaveBeenLastCalledWith([
@@ -1450,46 +2029,21 @@ describe('the plan', () => {
     ]);
   });
 
-  it('marks an action done and reads the plan again', async () => {
-    show();
-    await region("This week's plan");
-    const before = planReads();
-
-    await press(`Done: ${COMPARE}`);
-
-    expect(sent('POST', '/seo/plan/done')).toEqual([{ key: 'compare:buffer' }]);
-    expect(planReads()).toBeGreaterThan(before);
-  });
-
-  it('says why an action could not be marked done', async () => {
-    state.done = () =>
-      reply({ message: 'This is no longer in your plan.' }, 404);
-    show();
-    await region("This week's plan");
-
-    await press(`Done: ${COMPARE}`);
-
-    expect(screen.getByText('This is no longer in your plan.')).toBeTruthy();
-    expect(screen.queryByText(`Marked done: ${COMPARE}`)).toBeNull();
-  });
-
   // the button that was pressed leaves with its row
-  it('moves focus to the plan after Done and says what was marked', async () => {
+  it('moves focus to the other ideas after Done there', async () => {
+    const name = 'Answer "schedule posts from ChatGPT"';
     show();
-    const before = within(await region("This week's plan"));
-    servePlan({ next: [ITEMS.pageTwo, ITEMS.fixSite] });
+    await openDetail();
+    const more = within(await region('More ideas'));
+    servePlan({ more: [ITEMS.rankFell] });
 
-    await press(`Done: ${COMPARE}`);
+    await press(`Done: ${name}`);
 
-    expect(
-      before.queryByRole('button', { name: `Done: ${COMPARE}` })
-    ).toBeNull();
+    expect(more.queryByRole('button', { name: `Done: ${name}` })).toBeNull();
     expect(document.activeElement).toBe(
-      before.getByRole('heading', { level: 2, name: "This week's plan" })
+      more.getByRole('heading', { level: 2, name: 'More ideas' })
     );
-    expect(before.getByRole('status').textContent).toBe(
-      `Marked done: ${COMPARE}`
-    );
+    expect(more.getByRole('status').textContent).toBe(`Marked done: ${name}`);
   });
 
   it('keeps the results heading, with focus and a line, after the last Undo', async () => {
@@ -1508,6 +2062,7 @@ describe('the plan', () => {
       ],
     });
     show();
+    await openDetail();
     await region(RESULTS);
     servePlan({ done: [] });
 
@@ -1556,6 +2111,7 @@ describe('the plan', () => {
       ],
     });
     show();
+    await openDetail();
     const block = within(await region(RESULTS));
 
     expect(block.getByText('Was 30%, now 42%')).toBeTruthy();
@@ -1591,6 +2147,7 @@ describe('the plan', () => {
       ),
     });
     show();
+    await openDetail();
     const block = within(await region(RESULTS));
 
     expect(block.getByText('Not in the latest list of searches')).toBeTruthy();
@@ -1605,20 +2162,25 @@ describe('the plan', () => {
 
   it('says nothing about done work before there is any', async () => {
     show();
-    await region("This week's plan");
+    await openDetail();
+    await region('Your numbers');
 
     expect(screen.queryByRole('region', { name: RESULTS })).toBeNull();
   });
 
-  it('says when the list is done', async () => {
+  it('says when an answer has no step left', async () => {
     servePlan({ next: [], more: [] });
     show();
 
-    expect(
-      await screen.findByText(
-        'You are through this list. New ideas show here as your numbers change.'
-      )
-    ).toBeTruthy();
+    for (const [question, name, href] of [
+      [AI, 'Open AI search', '/seo?tab=ai'],
+      [GOOGLE, 'Open Google rank', '/seo?tab=ranks'],
+      [SITE, 'Open Site check', '/seo?tab=site'],
+    ]) {
+      const block = await answer(question);
+      expect(block.getByText('Nothing to do here right now.')).toBeTruthy();
+      expect(block.getByRole('link', { name }).getAttribute('href')).toBe(href);
+    }
   });
 
   it('keeps the numbers when the plan cannot be read', async () => {
@@ -1626,6 +2188,7 @@ describe('the plan', () => {
     show();
 
     expect(await screen.findByText('Could not load your plan.')).toBeTruthy();
+    await openDetail();
     expect(await region('Your numbers')).toBeTruthy();
   });
 });
@@ -1633,6 +2196,7 @@ describe('the plan', () => {
 describe('your numbers', () => {
   it('says each of the four in a line', async () => {
     show();
+    await openDetail();
     const block = within(await region('Your numbers'));
 
     [
@@ -1663,6 +2227,7 @@ describe('your numbers', () => {
     );
     nav.push('/seo?tab=overview');
     show();
+    await openDetail();
     const block = within(await region('Your numbers'));
 
     expect(block.getByText('Paused: out of credits')).toBeTruthy();
@@ -1676,9 +2241,8 @@ describe('your numbers', () => {
 describe('the words behind the numbers', () => {
   it('are one press away', async () => {
     show();
-    await region('Your numbers');
-    const toggle = screen.getByRole('button', {
-      name: 'See the keywords and update settings',
+    const toggle = await screen.findByRole('button', {
+      name: 'See all tools and numbers',
     });
     const website_ = () =>
       screen.queryByRole('region', { name: 'Your website on Google' });
@@ -1686,10 +2250,11 @@ describe('the words behind the numbers', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(website_()).toBeNull();
 
-    await press('See the keywords and update settings');
+    await press('See all tools and numbers');
     expect(website_()).toBeTruthy();
+    expect(screen.getByText('300 of 300 credits left this month')).toBeTruthy();
 
-    await press('Hide the keywords and update settings');
+    await press('Hide all tools and numbers');
     expect(website_()).toBeNull();
   });
 
@@ -1756,7 +2321,7 @@ describe('the words behind the numbers', () => {
       more: [],
     });
     show();
-    await region("This week's plan");
+    await answer(GOOGLE);
 
     await press('Load my numbers: See the searches your website shows up for');
 

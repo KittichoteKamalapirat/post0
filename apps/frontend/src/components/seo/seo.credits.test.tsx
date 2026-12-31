@@ -137,7 +137,7 @@ const loads = (path: string) =>
 const assign = vi.fn();
 
 beforeEach(() => {
-  nav.search = '';
+  nav.search = 'tab=ai';
   nav.replaced = [];
   account.role = 'SUPERADMIN';
   account.post0Guest = false;
