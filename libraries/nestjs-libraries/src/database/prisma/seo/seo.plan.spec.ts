@@ -458,6 +458,19 @@ describe('what the plan reads it from', () => {
     ).toMatchObject({ issue: 'noindex', severity: 'problem' });
   });
 
+  // the card names the search nearest page 1, the step the most searched one
+  it('says which search is the most searched one close to page 1', () => {
+    const picked = planCandidates(full, NOW).filter(
+      (p) => p.kind === 'page_two'
+    );
+
+    expect(picked.map((p) => [p.keyword, p.mostSearched])).toEqual([
+      ['schedule tiktok', true],
+      ['post scheduler', false],
+      ['reels planner', false],
+    ]);
+  });
+
   it('advises no search in a place the newer counts say is empty', () => {
     const website = {
       ...full.website!,

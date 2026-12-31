@@ -1221,6 +1221,25 @@ describe('the three answers', () => {
     }
   );
 
+  it('says why the step’s search was picked over the nearest one', async () => {
+    servePlan({
+      steps: {
+        google: {
+          ...(ITEMS.pageTwo as Extract<SeoPlanItem, { kind: 'page_two' }>),
+          mostSearched: true,
+        },
+      },
+    });
+    show();
+
+    expect(
+      (await answer(GOOGLE)).getByText(
+        'It is the most searched one close to page 1.',
+        { exact: false }
+      )
+    ).toBeTruthy();
+  });
+
   const healthy = ANSWERS.site as Extract<
     SeoVerdicts['site'],
     { score: number }
