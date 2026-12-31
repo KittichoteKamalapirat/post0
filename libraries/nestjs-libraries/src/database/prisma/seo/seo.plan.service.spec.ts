@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { SeoAuditRepository } from './seo.audit.repository';
 import { seoMemory } from './seo.website.memory';
+import { NO_WEBSITE_NUMBERS } from './seo.lookup.service';
 import { SeoPlanService } from './seo.plan.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
@@ -524,6 +525,55 @@ describe('the three answers of a workspace', () => {
       started: false,
       ...unchecked,
     });
+  });
+
+  // a first load that finds nothing keeps no numbers and follows no website
+  const foundNothing = (data: Data, createdAt = day('2026-12-14')) =>
+    data.seoLookup.push({
+      id: 'nothing',
+      organizationId: 'org',
+      kind: 'website',
+      status: 'failed',
+      input: JSON.stringify({
+        domain: 'acme.com',
+        market: 'gb',
+        history: false,
+      }),
+      error: NO_WEBSITE_NUMBERS,
+      createdAt,
+    });
+
+  it('says Google does not show a website whose load found nothing', async () => {
+    const verdicts = await answers((data) => {
+      audit(data, 'done');
+      foundNothing(data);
+    });
+
+    expect(verdicts.google).toEqual({
+      kind: 'not_yet',
+      market: 'gb',
+      searches: 0,
+      date: '2026-12-14T09:00:00.000Z',
+    });
+  });
+
+  it.each([
+    [
+      'of another website',
+      (data: Data) => {
+        audit(data, 'done', 'other.example');
+        foundNothing(data);
+      },
+    ],
+    [
+      'older than five weeks',
+      (data: Data) => {
+        audit(data, 'done');
+        foundNothing(data, day('2026-11-01'));
+      },
+    ],
+  ])('has no Google answer from an empty load %s', async (_, arrange) => {
+    expect((await answers(arrange)).google).toEqual({ kind: 'unchecked' });
   });
 });
 

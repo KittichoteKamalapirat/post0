@@ -1974,6 +1974,37 @@ describe('the plan', () => {
     ].forEach((text) => expect(screen.getByText(text)).toBeTruthy());
   });
 
+  it('does not ask to load numbers that a load found none of', async () => {
+    servePlan({
+      next: [
+        { kind: 'load_website', key: 'load_website', source: 'google' },
+        { kind: 'start_ranks', key: 'start_ranks', source: 'google' },
+      ],
+      more: [],
+      verdicts: answers({
+        google: {
+          kind: 'not_yet',
+          market: 'gb',
+          searches: 0,
+          date: '2026-12-22T09:00:00.000Z',
+        },
+      }),
+    });
+    show();
+
+    const block = await answer(GOOGLE);
+    await openDetail();
+
+    expect(
+      block.getByRole('heading', { name: 'Track your Google rank' })
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'See the searches your website shows up for',
+      })
+    ).toBeNull();
+  });
+
   it('asks for a first AI check where there is none', async () => {
     servePlan({
       next: [
