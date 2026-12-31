@@ -1219,6 +1219,45 @@ describe('the three answers', () => {
     }
   );
 
+  const healthy = ANSWERS.site as Extract<
+    SeoVerdicts['site'],
+    { score: number }
+  >;
+
+  it.each([
+    [{ kind: 'weak' as const, score: 60 }, 'Not quite, 60 of 100'],
+    [{ kind: 'hidden' as const, score: 90 }, 'No, hidden from Google'],
+  ])('answers %j about the website', async (found, short) => {
+    servePlan({ verdicts: answers({ site: { ...healthy, ...found } }) });
+    show();
+
+    expect(
+      (await answer(SITE)).getByRole('button', { name: `${SITE} ${short}` })
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [
+      { wholeSite: true },
+      { total: 4, problem: 0, warning: 0, fine: 4 },
+      'No single page has anything to fix, but the website as a whole does.',
+    ],
+    [
+      { limited: true },
+      { total: 50, problem: 0, warning: 0, fine: 50 },
+      'We read 50 pages, the most one check reads.',
+    ],
+  ])('says %j of what it read', async (found, pages, sentence) => {
+    servePlan({
+      verdicts: answers({ site: { ...healthy, pages, ...found } }),
+    });
+    show();
+
+    expect(
+      (await answer(SITE)).getByText(sentence, { exact: false })
+    ).toBeTruthy();
+  });
+
   const ai = ANSWERS.ai as Extract<SeoVerdicts['ai'], { brand: string }>;
   const facts = {
     market: 'gb' as const,

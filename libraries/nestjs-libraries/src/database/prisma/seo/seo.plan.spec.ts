@@ -441,6 +441,23 @@ describe('what the plan reads it from', () => {
     expect(first).toMatchObject({ kind: 'start_ai', checkId: 'check-1' });
   });
 
+  it('puts a website hidden from Google on every page first', () => {
+    const audit = {
+      ...siteCheck(),
+      total: 2,
+      issues: [
+        { kind: 'title_missing' as const, pages: pages(1) },
+        { kind: 'noindex' as const, pages: pages(2) },
+      ],
+    };
+
+    expect(
+      planCandidates({ ...nothing, audit }, NOW).filter(
+        (p) => p.kind === 'fix_site'
+      )[0]
+    ).toMatchObject({ issue: 'noindex', severity: 'problem' });
+  });
+
   it('advises no search in a place the newer counts say is empty', () => {
     const website = {
       ...full.website!,
@@ -1273,11 +1290,14 @@ describe('the three answers', () => {
     const site = (patch: Partial<VerdictEvidence>) => verdicts(patch).site;
     const date = day('2026-12-12').toISOString();
 
+    // the bands of Site check
     it.each([
       ['yes', 92],
-      ['yes', 80],
-      ['mostly', 79],
-      ['mostly', 50],
+      ['yes', 90],
+      ['mostly', 89],
+      ['mostly', 70],
+      ['weak', 69],
+      ['weak', 50],
       ['no', 49],
       ['no', 0],
     ])('says %s for %i of 100', (kind, score) => {
@@ -1285,7 +1305,59 @@ describe('the three answers', () => {
         kind,
         score,
         pages: counts,
+        limited: false,
+        wholeSite: false,
         date,
+      });
+    });
+
+    const at = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({ url: `https://acme.com/${n}` }));
+    const read = (total: number, warning = total) => ({
+      pages: { total, problem: 0, warning, fine: total - warning },
+    });
+
+    it('never says yes for a website hidden from Google on every page read', () => {
+      const audit = checked(90, {
+        ...read(4),
+        issues: [{ kind: 'noindex', pages: at(4) }],
+      });
+
+      expect(site({ audit })).toMatchObject({ kind: 'hidden', score: 90 });
+    });
+
+    it('still says yes when only some pages are hidden', () => {
+      const audit = checked(95, {
+        ...read(4, 1),
+        issues: [{ kind: 'noindex', pages: at(1) }],
+      });
+
+      expect(site({ audit })).toMatchObject({ kind: 'yes' });
+    });
+
+    it('counts no page it was only refused as one to fix', () => {
+      const audit = checked(95, {
+        ...read(6, 2),
+        issues: [{ kind: 'closed', pages: at(2) }],
+      });
+
+      expect(site({ audit })).toMatchObject({
+        pages: { total: 4, problem: 0, warning: 0, fine: 4 },
+      });
+    });
+
+    it('says what is to fix on the website as a whole', () => {
+      const audit = checked(95, {
+        ...read(4, 0),
+        issues: [{ kind: 'sitemap_none', pages: [] }],
+      });
+
+      expect(site({ audit })).toMatchObject({ wholeSite: true });
+    });
+
+    it('says when the check stopped at the most pages it reads', () => {
+      expect(site({ audit: checked(95, { limited: true }) })).toMatchObject({
+        limited: true,
       });
     });
 
