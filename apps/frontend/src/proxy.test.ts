@@ -250,3 +250,59 @@ describe('AI search switch', () => {
     expect(response.headers.get('location')).toBe('https://dev.post0.ai/auth');
   });
 });
+
+describe('The launch site on its own address', () => {
+  const at = (address: string) => {
+    vi.stubEnv('POST0_LAUNCHPAD_URL', 'https://launch.test');
+    const url = new URL(address);
+    return proxy(new NextRequest(url, { headers: { host: url.host } }));
+  };
+  const location = (response: Response) => response.headers.get('location');
+  const rewrite = (response: Response) =>
+    response.headers.get('x-middleware-rewrite');
+
+  it('has its pages at the root, and none of the app', async () => {
+    for (const [path, page] of [
+      ['/?week=2031-01-06', '/launchpad?week=2031-01-06'],
+      ['/new', '/launchpad/new'],
+      ['/tidemark', '/launchpad/tidemark'],
+      ['/auth/login', '/launchpad/auth/login'],
+      ['/launches', '/launchpad/launches'],
+      ['/auth/forgot/a.b', '/launchpad/auth/forgot/a.b'],
+    ]) {
+      expect(rewrite(await at(`https://launch.test${path}`))).toBe(
+        `https://launch.test${page}`
+      );
+    }
+    const file = await at('https://launch.test/icons/platforms/x.png');
+    expect(rewrite(file)).toBeNull();
+    expect(location(file)).toBeNull();
+  });
+
+  it('leaves only the sign-in page on the address of the app', async () => {
+    for (const [path, page] of [
+      ['/launchpad', ''],
+      ['/launchpad/tidemark?a=b', '/tidemark?a=b'],
+      ['/launchpad//evil.test', '//evil.test'],
+    ]) {
+      expect(new URL(location(await at(`https://dev.post0.ai${path}`))!)).toEqual(
+        new URL(`https://launch.test${page}`)
+      );
+    }
+    const signIn = await at('https://dev.post0.ai/launchpad/signin?state=a');
+    expect(location(signIn)).toBeNull();
+    expect(rewrite(signIn)).toBeNull();
+    expect(location(await at('https://dev.post0.ai/'))).toBeNull();
+  });
+
+  it('is off without a full address, and the app goes on', async () => {
+    for (const value of ['', 'launch.test']) {
+      vi.stubEnv('POST0_LAUNCHPAD_URL', value);
+      for (const path of ['/', '/launchpad']) {
+        const response = await request(path, false);
+        expect(location(response)).toBeNull();
+        expect(rewrite(response)).toBeNull();
+      }
+    }
+  });
+});

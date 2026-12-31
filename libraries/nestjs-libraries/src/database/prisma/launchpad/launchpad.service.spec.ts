@@ -100,7 +100,7 @@ const setup = (
 };
 
 beforeEach(() => {
-  process.env = { ...env, POST0_LAUNCHPAD_ENABLED: 'true' };
+  process.env = { ...env, POST0_LAUNCHPAD_URL: 'https://launch.test' };
   jest.useFakeTimers({ now: new Date(NOW) });
 });
 afterEach(() => {
@@ -110,7 +110,7 @@ afterEach(() => {
 
 describe('the launch site', () => {
   it('is not found while it is switched off', async () => {
-    process.env.POST0_LAUNCHPAD_ENABLED = 'false';
+    process.env.POST0_LAUNCHPAD_URL = '';
     const { service, db } = setup();
 
     for (const call of [

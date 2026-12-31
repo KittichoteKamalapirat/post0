@@ -14,6 +14,7 @@ import {
   LaunchpadMine,
   LaunchpadProductView,
   LaunchpadWeek,
+  launchpadUrl,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import {
   LaunchProductDto,
@@ -23,7 +24,6 @@ import {
   emailButton,
   emailParagraph,
   escapeHtml,
-  siteUrl,
 } from '@post0/nestjs-libraries/emails/email.templates';
 import { isHostOn } from '@post0/nestjs-libraries/integrations/social/public-link';
 import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
@@ -40,9 +40,8 @@ dayjs.extend(utc);
 const DAY = 'YYYY-MM-DD';
 // Launches a workspace can have waiting for their Monday
 const MAX_WAITING = 3;
-// The pages next to the product pages
-const RESERVED = ['new', 'mine'];
-// Their pages are about one app each, and name the store as the site
+// What else has an address next to the product pages
+const RESERVED = ['new', 'mine', 'signin', 'api', 'auth', 'launchpad'];
 
 const CATEGORY_WORDS: [LaunchpadCategory, RegExp][] = [
   ['AI', /\b(ai|gpt|llm|agents?)\b/i],
@@ -91,7 +90,7 @@ export class LaunchpadService {
   ) {}
 
   static enabled() {
-    return process.env.POST0_LAUNCHPAD_ENABLED === 'true';
+    return !!launchpadUrl();
   }
 
   private assertEnabled() {
@@ -421,7 +420,7 @@ export class LaunchpadService {
               `People can vote for ${escapeHtml(
                 name
               )} until Sunday night (UTC). Share your page with the people who would like it.`
-            )}${emailButton('See your page', `${siteUrl()}/launchpad/${slug}`)}`
+            )}${emailButton('See your page', `${launchpadUrl()}/${slug}`)}`
           );
         }
       } catch (err) {

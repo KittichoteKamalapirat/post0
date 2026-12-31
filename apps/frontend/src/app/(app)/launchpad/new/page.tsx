@@ -16,7 +16,11 @@ export default async function LaunchpadNewPage() {
   assertLaunchpad();
   return (
     <LaunchpadPage>
-      <LaunchpadNew signedIn={!!(await getSiteAccount())} />
+      <LaunchpadNew
+        signedIn={!!(await getSiteAccount())}
+        // the AI tools stay on the address of the app
+        mcpBase={process.env.MCP_URL || process.env.NEXT_PUBLIC_BACKEND_URL!}
+      />
     </LaunchpadPage>
   );
 }

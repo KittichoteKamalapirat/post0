@@ -12,6 +12,10 @@ import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.manag
 import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
+  isLaunchpadHost,
+  launchpadUrl,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
+import {
   post0AgentLinkHeader,
   post0MarkdownPath,
 } from '@post0/frontend/components/post0-site/post0-agent-urls';
@@ -102,6 +106,35 @@ export async function proxy(request: NextRequest) {
     topResponse.headers.set('X-Robots-Tag', 'noindex');
   }
 
+  // The launch site has its own address, where its pages are at the root and
+  // nothing of the app is. They live in src/app/(app)/launchpad.
+  const launchpad = launchpadUrl();
+  if (isLaunchpadHost(host)) {
+    // files the pages use
+    if (/^\/(icons|post0|uploads)\//.test(nextUrl.pathname)) {
+      return topResponse;
+    }
+    const page = nextUrl.pathname === '/' ? '' : nextUrl.pathname;
+    const response = NextResponse.rewrite(
+      new URL(`/launchpad${page}${nextUrl.search}`, nextUrl.href),
+      { request: { headers: requestHeaders } }
+    );
+    response.headers.set('X-Robots-Tag', 'noindex');
+    return response;
+  }
+  // The app only keeps the page that signs somebody in there
+  if (
+    launchpad &&
+    /^\/launchpad(\/|$)/.test(nextUrl.pathname) &&
+    nextUrl.pathname !== '/launchpad/signin'
+  ) {
+    return NextResponse.redirect(
+      `${launchpad}${nextUrl.pathname.slice('/launchpad'.length)}${
+        nextUrl.search
+      }`
+    );
+  }
+
   // Agents asking for Markdown get the homepage and blog as Markdown
   // (src/app/.well-known/agent-markdown); everyone else gets HTML.
   const markdownPath = post0MarkdownPath(nextUrl.pathname);
@@ -146,7 +179,7 @@ export async function proxy(request: NextRequest) {
     // Public page that stays out of the sitemap: it answers 404 unless
     // POST0_AGENT_PAGE_ENABLED is on (src/app/(app)/agent/page.tsx).
     nextUrl.pathname === '/agent' ||
-    // The launch site, the same way with POST0_LAUNCHPAD_ENABLED.
+    // The launch site, the same way with POST0_LAUNCHPAD_URL.
     nextUrl.pathname === '/launchpad' ||
     nextUrl.pathname.startsWith('/launchpad/') ||
     // Public marketing pages, also listed in src/app/sitemap.ts.

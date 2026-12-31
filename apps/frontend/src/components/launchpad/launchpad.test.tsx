@@ -64,7 +64,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal('location', {
-    origin: 'https://post0.test',
+    origin: 'https://launch.test',
     set href(value: string) {
       goTo(value);
     },
@@ -81,7 +81,7 @@ const vote = (props: object = {}) =>
       product={PRODUCT}
       voted={false}
       signedIn
-      path="/launchpad"
+      path="/"
       {...props}
     />
   );
@@ -116,7 +116,7 @@ it('asks to sign in first, and counts the vote on the way back', async () => {
   vote({ signedIn: false });
   fireEvent.click(button(/^Upvote/));
   expect(goTo).toHaveBeenCalledWith(
-    '/auth?returnUrl=https%3A%2F%2Fpost0.test%2Flaunchpad'
+    '/api/auth/launchpad?path=%2F'
   );
   expect(request).not.toHaveBeenCalled();
   cleanup();
@@ -185,7 +185,7 @@ it('fills in the form from a link and launches it', async () => {
       categories: [],
     })
   );
-  render(<LaunchpadNew signedIn />);
+  render(<LaunchpadNew signedIn mcpBase="https://post0.test/api" />);
   fireEvent.change(screen.getByLabelText('Your website or store link'), {
     target: { value: 'tidemark.app' },
   });
@@ -204,7 +204,7 @@ it('fills in the form from a link and launches it', async () => {
   request.mockResolvedValueOnce(answer({ slug: 'tidemark' }));
   fireEvent.click(button(/^Launch next Monday/));
   await waitFor(() =>
-    expect(goTo).toHaveBeenCalledWith('/launchpad/mine?new=tidemark')
+    expect(goTo).toHaveBeenCalledWith('/mine?new=tidemark')
   );
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
     name: 'Tidemark',
@@ -215,7 +215,7 @@ it('fills in the form from a link and launches it', async () => {
 });
 
 it('keeps the form while the person signs in, and says what is wrong', async () => {
-  render(<LaunchpadNew signedIn={false} />);
+  render(<LaunchpadNew signedIn={false} mcpBase="https://post0.test/api" />);
   fireEvent.click(screen.getByRole('button', { name: 'By hand' }));
   for (const [label, value] of [
     ['Website or store link', 'tidemark.app'],
@@ -229,14 +229,14 @@ it('keeps the form while the person signs in, and says what is wrong', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Paid' }));
   fireEvent.click(button(/^Sign in to launch/));
   expect(goTo).toHaveBeenCalledWith(
-    '/auth?returnUrl=https%3A%2F%2Fpost0.test%2Flaunchpad%2Fnew'
+    '/api/auth/launchpad?path=%2Fnew'
   );
   cleanup();
 
   request.mockResolvedValue(
     answer({ message: ['Say a little more in the description'] }, 400)
   );
-  render(<LaunchpadNew signedIn />);
+  render(<LaunchpadNew signedIn mcpBase="https://post0.test/api" />);
   fireEvent.click(button(/^Launch next Monday/));
   await screen.findByText('Say a little more in the description');
 });
@@ -259,7 +259,7 @@ it('shows the launch, its posts and, to an admin, everything coming up', async (
   fireEvent.click(screen.getByRole('button', { name: 'Threads' }));
   expect(
     screen.getByLabelText<HTMLTextAreaElement>('Threads post').value
-  ).toContain('https://post0.test/launchpad/tidemark');
+  ).toContain('https://launch.test/tidemark');
   expect(screen.queryByText('Everything coming up')).toBeNull();
 
   // taking it down needs a second press
@@ -271,6 +271,9 @@ it('shows the launch, its posts and, to an admin, everything coming up', async (
       method: 'DELETE',
     })
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(goTo).toHaveBeenCalledWith('/'));
+  expect(request).toHaveBeenCalledWith('/user/logout', { method: 'POST' });
   cleanup();
 
   list(true);

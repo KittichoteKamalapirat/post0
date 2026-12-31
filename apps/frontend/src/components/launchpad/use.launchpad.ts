@@ -111,12 +111,16 @@ export const useLaunchpadActions = () => {
     []
   );
 
-  return { read, launch, upload, vote, remove, review };
+  const signOut = useCallback(async () => {
+    await fetch('/user/logout', { method: 'POST' }).catch((): null => null);
+    window.location.href = '/';
+  }, []);
+
+  return { read, launch, upload, vote, remove, review, signOut };
 };
 
-// Signing in or up comes back to where the person was
+// The account is a Post0 one, so signing in happens there and comes back to
+// where the person was
 export const signInFor = (path: string) => {
-  window.location.href = `/auth?returnUrl=${encodeURIComponent(
-    `${window.location.origin}${path}`
-  )}`;
+  window.location.href = `/api/auth/launchpad?path=${encodeURIComponent(path)}`;
 };

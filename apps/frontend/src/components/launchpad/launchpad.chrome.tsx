@@ -7,6 +7,7 @@ import { pillPrimaryClassName } from '@post0/frontend/components/design/primitiv
 import {
   LAUNCHPAD_NAME,
   LaunchpadProductView,
+  launchpadUrl,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 
 export const launchpadMetadata = (
@@ -20,7 +21,7 @@ export const launchpadMetadata = (
 });
 
 export const assertLaunchpad = () => {
-  if (process.env.POST0_LAUNCHPAD_ENABLED !== 'true') {
+  if (!launchpadUrl()) {
     notFound();
   }
 };
@@ -40,7 +41,7 @@ export const LaunchpadPage: FC<{ children: ReactNode }> = ({ children }) => (
   <div className="flex min-h-screen flex-col bg-[#fbf9f5] text-post0-ink">
     <header className="mx-auto flex w-full max-w-[1000px] items-center justify-between gap-[12px] px-[20px] py-[16px]">
       <Link
-        href="/launchpad"
+        href="/"
         className="flex min-h-[44px] items-center gap-[10px] rounded-[8px] text-[19px] font-[700] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
       >
         <svg width="38" height="30" viewBox="0 0 76 60" aria-hidden="true">
@@ -53,7 +54,7 @@ export const LaunchpadPage: FC<{ children: ReactNode }> = ({ children }) => (
         {LAUNCHPAD_NAME}
       </Link>
       <Link
-        href="/launchpad/new"
+        href="/new"
         className={`inline-flex h-[44px] px-[18px] text-[15px] ${pillPrimaryClassName}`}
       >
         Launch
@@ -64,12 +65,15 @@ export const LaunchpadPage: FC<{ children: ReactNode }> = ({ children }) => (
       <div className="mx-auto flex max-w-[1000px] flex-wrap justify-between gap-x-[32px] gap-y-[8px] px-[20px] py-[24px] text-[15px] text-post0-muted">
         <span>
           {LAUNCHPAD_NAME} is made by{' '}
-          <Link href="/" className="font-[600] text-post0-ink underline">
+          <a
+            href={process.env.FRONTEND_URL}
+            className="font-[600] text-post0-ink underline"
+          >
             {POST0_SITE.name}
-          </Link>
+          </a>
           , which schedules your social posts.
         </span>
-        <Link href="/launchpad/mine" className="hover:text-post0-ink">
+        <Link href="/mine" className="hover:text-post0-ink">
           Your launches
         </Link>
       </div>
