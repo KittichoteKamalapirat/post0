@@ -44,6 +44,10 @@ const endListenStream = (req: Request, res: Response) => {
   res.on('close', () => clearTimeout(timer));
 };
 
+// added to the public server's instructions only when it serves the SEO tools
+const SEO_INSTRUCTIONS =
+  ' Post0 can also check how the user’s brand shows up in AI answers and on Google, and check their website, with results from their own Post0 workspace. AI search checks, keyword searches and Google rank checks spend the workspace’s SEO credits, so tell the user the cost first; website checks (which have daily limits) and reading earlier results are free.';
+
 // Which assistant is calling, read from its user agent for analytics; the
 // header itself is never stored or sent
 const MCP_CLIENTS: [string, string][] = [
@@ -180,7 +184,8 @@ export const startMcp = async (app: INestApplication) => {
     version: '1.0.0',
     protocolVersion: '2026-07-28',
     instructions:
-      'Post0 schedules social media posts. For images or videos the user attaches in the chat, call uploadPost0Files with the files if this app can send attached files to tools. Otherwise call uploadWidgetTool, ask the user to drop the same files into the upload box and to say where and when to post, then on their next message use the uploaded paths (from context or uploadWidgetStatusTool) as download_url. Create posts as drafts unless the user asks to schedule or publish.',
+      'Post0 schedules social media posts. For images or videos the user attaches in the chat, call uploadPost0Files with the files if this app can send attached files to tools. Otherwise call uploadWidgetTool, ask the user to drop the same files into the upload box and to say where and when to post, then on their next message use the uploaded paths (from context or uploadWidgetStatusTool) as download_url. Create posts as drafts unless the user asks to schedule or publish.' +
+      (seo && SeoService.mcpEnabled() ? SEO_INSTRUCTIONS : ''),
     tools: {
       ...mcpTools.tools('public', { seo }),
       uploadWidgetTool: tools.uploadWidgetTool,
