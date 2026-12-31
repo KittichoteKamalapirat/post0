@@ -1,5 +1,5 @@
 // What the launch site is called, wherever a person reads it
-export const LAUNCHPAD_NAME = 'Launchgull';
+export const LAUNCHPAD_NAME = 'Cocolaunch';
 
 export const LAUNCHPAD_CATEGORIES = [
   'Productivity',
