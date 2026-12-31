@@ -1,6 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
-import { memoize } from 'lodash';
+import { maxBy, memoize } from 'lodash';
 import { SeoAuditRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.repository';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
@@ -100,41 +100,45 @@ export class SeoPlanService {
     };
   }
 
-  // the weekly AI check when there is one, else the last check run by hand.
-  // `of` keeps to the checks of one website
+  // The newest finished check of one website, asked every week or by hand. With
+  // no `of`, of the website asked every week, else of any
   private async aiEvidence(
     { tracker, checks, getCheck }: Read,
     of?: string
   ): Promise<PlanEvidence['ai']> {
-    if (tracker && (!of || bare(tracker.domain) === of)) {
-      const run = tracker.checks.find((p) => p.status === 'done');
+    const website = of ?? (tracker ? bare(tracker.domain) : undefined);
+    const tracking = !!tracker && bare(tracker.domain) === website;
+    const isDone = (p: { status: string; domain?: string }) =>
+      p.status === 'done' && (!website || bare(p.domain!) === website);
+    // the weekly ones too, as checks run by hand can push them off the list
+    const weekly = tracking
+      ? tracker.checks.filter((p) => p.status === 'done')
+      : [];
+    const last = maxBy([...weekly, ...checks.filter(isDone)], 'createdAt');
+    const asked = weekly.find((p) => p.id === last?.id);
+    const byHand = last && !asked ? await getCheck(last.id) : null;
+
+    if (asked) {
       return {
-        tracking: true,
-        run: run
-          ? {
-              checkId: run.id,
-              brand: tracker.brand,
-              date: run.createdAt,
-              answers: run.answers
-                .filter((p) => tracker.questions.includes(p.question))
-                .map(readAnswer),
-            }
-          : null,
+        tracking,
+        run: {
+          checkId: asked.id,
+          brand: tracker!.brand,
+          date: asked.createdAt,
+          answers: asked.answers
+            .filter((p) => tracker!.questions.includes(p.question))
+            .map(readAnswer),
+        },
       };
     }
-
-    const last = checks.find(
-      (p) => p.status === 'done' && (!of || bare(p.domain) === of)
-    );
-    const check = last && (await getCheck(last.id));
     return {
-      tracking: false,
-      run: check
+      tracking,
+      run: byHand
         ? {
-            checkId: check.id,
-            brand: check.brand,
-            date: check.createdAt,
-            answers: check.answers.map(readAnswer),
+            checkId: byHand.id,
+            brand: byHand.brand,
+            date: byHand.createdAt,
+            answers: byHand.answers.map(readAnswer),
           }
         : null,
     };
