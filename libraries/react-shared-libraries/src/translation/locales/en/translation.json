@@ -1307,6 +1307,7 @@
   "seo_plan_page_two_title": "Get \"{{keyword}}\" onto page 1",
   "seo_plan_page_two_why_one": "Google, {{country}}: {{number}} search a month, and {{domain}} was at position {{position}} when listed {{date}}.",
   "seo_plan_page_two_why_other": "Google, {{country}}: {{number}} searches a month, and {{domain}} was at position {{position}} when listed {{date}}.",
+  "seo_plan_page_two_most": "It is the most searched one close to page 1.",
   "seo_plan_search_idea": "Answer what people search for on Google: \"{{keyword}}\". Show how {{domain}} helps.",
   "seo_plan_easier_title": "Track easier searches than \"{{keyword}}\"",
   "seo_plan_easier_why": "Google, {{country}}: \"{{keyword}}\" gets {{number}} searches a month and {{domain}} was not in the top {{depth}} when checked {{date}}. Smaller searches are usually easier to rank for.",

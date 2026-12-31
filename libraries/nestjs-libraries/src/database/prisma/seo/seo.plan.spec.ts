@@ -204,6 +204,7 @@ describe('what the plan advises', () => {
         position: 24,
         volume: 480,
         listedAt: day('2026-12-13').toISOString(),
+        mostSearched: true,
       },
       expect.objectContaining({ keyword: 'reels planner', volume: 90 }),
       {
@@ -464,9 +465,9 @@ describe('what the plan reads it from', () => {
       (p) => p.kind === 'page_two'
     );
 
+    // a tracked keyword has no advice from the list
     expect(picked.map((p) => [p.keyword, p.mostSearched])).toEqual([
       ['schedule tiktok', true],
-      ['post scheduler', false],
       ['reels planner', false],
     ]);
   });

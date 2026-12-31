@@ -155,19 +155,28 @@ const usePlanText = () => {
             keyword: item.keyword,
             interpolation: plain,
           }),
-          why: t(
-            'seo_plan_page_two_why',
-            'Google, {{country}}: {{number}} searches a month, and {{domain}} was at position {{position}} when listed {{date}}.',
-            {
-              count: item.volume,
-              country: marketLabel(item.market),
-              number: figure(item.volume),
-              domain: item.domain,
-              position: item.position,
-              date: seoDate(item.listedAt),
-              interpolation: plain,
-            }
-          ),
+          why: [
+            t(
+              'seo_plan_page_two_why',
+              'Google, {{country}}: {{number}} searches a month, and {{domain}} was at position {{position}} when listed {{date}}.',
+              {
+                count: item.volume,
+                country: marketLabel(item.market),
+                number: figure(item.volume),
+                domain: item.domain,
+                position: item.position,
+                date: seoDate(item.listedAt),
+                interpolation: plain,
+              }
+            ),
+            item.mostSearched &&
+              t(
+                'seo_plan_page_two_most',
+                'It is the most searched one close to page 1.'
+              ),
+          ]
+            .filter(Boolean)
+            .join(' '),
         };
       case 'easier':
         return {

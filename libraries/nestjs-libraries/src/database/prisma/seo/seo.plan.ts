@@ -338,11 +338,13 @@ const googleActions = (
             : []
         )
       : [];
-  const close = (website?.searches ?? []).filter(
-    (p) =>
-      p.position > PAGE_ONE &&
-      p.position <= PAGE_THREE &&
-      !checked.includes(p.keyword.toLowerCase())
+  const near = (website?.searches ?? []).filter(
+    (p) => p.position > PAGE_ONE && p.position <= PAGE_THREE
+  );
+  const most = Math.max(0, ...near.map((p) => p.volume));
+  const onlyMost = near.filter((p) => p.volume === most).length === 1;
+  const close = near.filter(
+    (p) => !checked.includes(p.keyword.toLowerCase())
   );
   for (const { keyword, position, volume } of orderBy(
     close,
@@ -357,6 +359,7 @@ const googleActions = (
       position,
       volume,
       listedAt: website!.listedAt!.toISOString(),
+      mostSearched: onlyMost && !!most && volume === most,
     });
   }
 

@@ -304,6 +304,8 @@ export type SeoPlanAction =
       position: number;
       volume: number;
       listedAt: string;
+      // no other search close to page 1 is searched as much
+      mostSearched: boolean;
     }
   // a tracked keyword too big to rank for yet
   | {

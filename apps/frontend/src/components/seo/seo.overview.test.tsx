@@ -241,6 +241,7 @@ const ITEMS: Record<string, SeoPlanItem> = {
     market: 'gb',
     position: 24,
     volume: 1300,
+    mostSearched: false,
     listedAt: '2026-12-22T09:00:00.000Z',
     key: 'page_two:acme.com:gb:schedule reels free',
     source: 'google',
