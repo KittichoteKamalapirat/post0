@@ -551,11 +551,9 @@ const answer = async (question: string) => {
 const AI = 'Does AI recommend you?';
 const GOOGLE = 'Does Google show you?';
 const SITE = 'Is your website healthy?';
-// what a closed card is called: an answer Google gave names its country
+// what a closed card is called starts with: a note may follow its answer
 const named = (question: string, said: string) =>
-  question === GOOGLE
-    ? `${question} ${said}. United Kingdom (English)`
-    : `${question} ${said}`;
+  new RegExp(`^${`${question} ${said}`.replaceAll('?', '\\?')}(\\.|$)`);
 const tabs = () => screen.queryByRole('group', { name: 'SEO tools' });
 // what one of the numbers says, with everything behind the fold still closed
 const tile = async (name: string) => {
@@ -1137,18 +1135,61 @@ describe('the three answers', () => {
     expect(block.getByText(/with 1,300 searches a month/)).toBeTruthy();
   });
 
-  it('dates what is older than a week', async () => {
+  const note = async (question: string) =>
+    within(await region(question)).queryByText(/(Checked|tried) |\(English\)/)
+      ?.textContent ?? '';
+
+  it('dates on each card an answer from another day than the header', async () => {
     show();
 
-    const site = await answer(SITE);
-    const google = await answer(GOOGLE);
+    expect(await screen.findByText('acme.com · Checked today')).toBeTruthy();
+    expect(await note(AI)).toBe('');
+    expect(await note(GOOGLE)).toBe(
+      `United Kingdom (English) · Checked ${day('2026-12-22T09:00:00.000Z')}`
+    );
+    expect(await note(SITE)).toBe(
+      `Checked ${day('2026-12-20T06:00:00.000Z')}`
+    );
+    // said on the card, so not again inside it
+    expect((await answer(SITE)).queryByText(/From \d/)).toBeNull();
+  });
 
-    expect(
-      site.getByText(`From ${day('2026-12-20T06:00:00.000Z')}.`, {
-        exact: false,
-      })
-    ).toBeTruthy();
-    expect(google.queryByText(/From \d/)).toBeNull();
+  it('dates an answer that a newer try did not replace', async () => {
+    const date = '2026-12-28T06:00:00.000Z';
+    servePlan({
+      verdicts: answers({
+        site: {
+          kind: 'yes',
+          limited: false,
+          wholeSite: false,
+          score: 92,
+          pages: { total: 50, problem: 0, warning: 4, fine: 46 },
+          date,
+          missed: { kind: 'failed', date, reason: null },
+        },
+      }),
+    });
+    show();
+
+    expect(await note(SITE)).toBe(`Checked ${day(date)}`);
+  });
+
+  it('says on the card when an out of date or failed try was', async () => {
+    const date = '2026-11-01T09:00:00.000Z';
+    servePlan({
+      verdicts: answers({
+        ai: { kind: 'unanswered', date },
+        google: { kind: 'stale', date, market: 'gb' },
+        site: { kind: 'failed', date, reason: null },
+      }),
+    });
+    show();
+
+    expect(await note(AI)).toBe(`Last tried ${day(date)}`);
+    expect(await note(GOOGLE)).toBe(
+      `United Kingdom (English) · Last checked ${day(date)}`
+    );
+    expect(await note(SITE)).toBe(`Last tried ${day(date)}`);
   });
 
   const NOT_READ =
