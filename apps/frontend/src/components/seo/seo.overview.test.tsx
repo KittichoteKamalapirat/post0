@@ -810,6 +810,143 @@ describe('the first run', () => {
     ]);
   });
 
+  // what the plan says once the free step is over, as another tab or the page
+  // before this one left it
+  const meanwhile = (verdicts: Partial<SeoVerdicts>) => {
+    state.audit = () => {
+      servePlan({
+        verdicts: answers({ domain: 'shop.example', ...verdicts }),
+      });
+      return reply({ id: 'a1' }, 201);
+    };
+  };
+  const paths = () => started().map(([path]) => path);
+  const AUDIT = '/seo/audits';
+  const ASK = ['/seo/setup', '/seo/checks'];
+  const LOAD = '/seo/overview/site';
+
+  it.each([
+    ['answered both', {}, [AUDIT]],
+    [
+      'being asked of AI',
+      {
+        ai: { kind: 'checking', checkId: 'c9' },
+        google: { kind: 'unchecked' },
+      },
+      [AUDIT, LOAD],
+    ],
+    [
+      'loaded from Google',
+      { ai: { kind: 'unchecked' } },
+      [AUDIT, ...ASK],
+    ],
+    [
+      'being loaded from Google',
+      { ai: { kind: 'unchecked' }, google: { kind: 'checking' } },
+      [AUDIT, ...ASK],
+    ],
+    [
+      'that failed',
+      {
+        ai: {
+          kind: 'failed',
+          date: '2026-12-28T11:00:00.000Z',
+          reason: null,
+        },
+        google: { kind: 'unchecked' },
+      },
+      [AUDIT, ...ASK, LOAD],
+    ],
+    ['of another website', { domain: 'other.example' }, [AUDIT, ...ASK, LOAD]],
+  ] satisfies [string, Partial<SeoVerdicts>, string[]][])(
+    'does not pay again for what is %s',
+    async (_, verdicts, expected) => {
+      meanwhile(verdicts);
+      show();
+
+      await begin();
+
+      expect(paths()).toEqual(expected);
+    }
+  );
+
+  it('looks again after reading the website, which takes a while', async () => {
+    state.setup = () => {
+      servePlan({
+        verdicts: answers({
+          domain: 'shop.example',
+          ai: { kind: 'checking', checkId: 'c9' },
+          google: { kind: 'unchecked' },
+        }),
+      });
+      return reply(SETUP, 201);
+    };
+    show();
+
+    await begin();
+
+    expect(paths()).toEqual([AUDIT, '/seo/setup', LOAD]);
+  });
+
+  it('pays for nothing it cannot check first', async () => {
+    state.audit = () => {
+      state.plan = () => reply({}, 500);
+      return reply({ id: 'a1' }, 201);
+    };
+    show();
+
+    await begin();
+
+    expect(paths()).toEqual([AUDIT]);
+    expect(
+      screen.getByText(
+        'We could not see what you already have, so we did not ask AI. Try it in AI search.'
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'We could not see what you already have, so we did not load your Google numbers.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('pays for nothing more once the page is left', async () => {
+    let finish: (value: unknown) => void;
+    state.setup = () => new Promise((resolve) => (finish = resolve));
+    const page = show();
+    await begin();
+
+    page.unmount();
+    await act(async () => {
+      finish(await reply(SETUP));
+    });
+
+    expect(paths()).toEqual([AUDIT, '/seo/setup']);
+  });
+
+  it('holds the load button while it is to load the numbers itself', async () => {
+    let finish: (value: unknown) => void;
+    state.setup = () => new Promise((resolve) => (finish = resolve));
+    show();
+    await begin();
+
+    const numbers = within(await card('Your website on Google'));
+    const load = () =>
+      numbers.getByRole('button', { name: /Load my numbers/ });
+    expect(load().hasAttribute('disabled')).toBe(true);
+    const wait = 'The first check is loading these numbers. Wait for it.';
+    expect(numbers.getByText(wait)).toBeTruthy();
+
+    await act(async () => {
+      finish(await reply(SETUP));
+    });
+
+    await vi.waitFor(() =>
+      expect(load().hasAttribute('disabled')).toBe(false)
+    );
+    expect(numbers.queryByText(wait)).toBeNull();
+  });
+
   it('asks what the credits cover, and no more', async () => {
     withCredits(3);
     show();
