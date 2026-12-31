@@ -448,6 +448,7 @@ describe('loading a website’s numbers', () => {
     provider.websiteSearches.mockRejectedValue(
       new DataforseoError('unreadable', 0, 0.018)
     );
+    jest.setSystemTime(new Date('2026-12-15T12:11:00Z'));
 
     await service.load('org', acme);
 
@@ -555,6 +556,46 @@ describe('loading a website’s numbers', () => {
     });
 
     await expect(service.load('org', acme)).rejects.toMatchObject(status(429));
+  });
+
+  it('does not charge for the same load twice within a few minutes', async () => {
+    const { service, provider, spent } = setup();
+    await service.load('org', acme);
+    jest.setSystemTime(new Date('2026-12-15T12:09:00Z'));
+
+    await expect(service.load('org', acme)).rejects.toMatchObject({
+      ...status(429),
+      message:
+        'These numbers were loaded a few minutes ago. You were not charged again.',
+    });
+    expect(provider.websiteNumbers).toHaveBeenCalledTimes(1);
+    expect(spent()).toBe(4);
+  });
+
+  it.each([
+    ['ten minutes later', '2026-12-15T12:11:00Z', acme],
+    ['for another country', NOW, { ...acme, market: 'de' as const }],
+    ['for another website', NOW, other],
+  ])('loads again %s', async (_case, at, website) => {
+    const { service, spent } = setup();
+    await service.load('org', acme);
+    jest.setSystemTime(new Date(at));
+
+    await service.load('org', website);
+
+    expect(spent()).toBe(8);
+  });
+
+  it('loads again at once when the list of searches did not come', async () => {
+    const { service, provider, spent } = setup();
+    provider.websiteSearches.mockRejectedValueOnce(
+      new DataforseoError('unreadable', 0, 0.018)
+    );
+    await service.load('org', acme);
+
+    await service.load('org', acme);
+
+    expect(spent()).toBe(6);
   });
 
   it('is not there with SEO off, and cannot run without the provider', async () => {
