@@ -835,6 +835,30 @@ describe('the first run', () => {
     ]);
   });
 
+  it('adds no note to a question that got its answer', async () => {
+    state.load = () => reply({ message: 'No numbers yet.' }, 422);
+    state.audit = () => {
+      servePlan({
+        verdicts: answers({
+          domain: 'shop.example',
+          google: {
+            kind: 'not_yet',
+            market: 'gb',
+            searches: 0,
+            date: '2026-12-28T11:00:00.000Z',
+          },
+        }),
+      });
+      return reply({ id: 'a1' }, 201);
+    };
+    show();
+
+    await begin();
+
+    expect(within(await region(GOOGLE)).getByText('Not yet')).toBeTruthy();
+    expect(screen.queryByText(/No numbers yet\./)).toBeNull();
+  });
+
   it('does not ask AI about a brand it could not tell', async () => {
     state.setup = () => reply({ ...SETUP, brand: '' });
     show();
