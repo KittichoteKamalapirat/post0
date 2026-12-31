@@ -32,6 +32,8 @@ import {
   STORES,
 } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { SitePage } from '@post0/nestjs-libraries/site-check/site-check.page';
+import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import { orgPrefix } from '@post0/nestjs-libraries/upload/media.key';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 
@@ -40,6 +42,9 @@ dayjs.extend(utc);
 const DAY = 'YYYY-MM-DD';
 // Launches a workspace can have waiting for their Monday
 const MAX_WAITING = 3;
+// Pages a model describes in a UTC day, for everyone together. The words of the
+// page itself do for the rest
+const MAX_DESCRIBED_PER_DAY = 1000;
 // What else has an address next to the product pages
 const RESERVED = ['new', 'mine', 'signin', 'api', 'auth', 'launchpad'];
 
@@ -86,7 +91,8 @@ export class LaunchpadService {
     private _launchpadRepository: LaunchpadRepository,
     private _siteCheckService: SiteCheckService,
     private _mediaService: MediaService,
-    private _notificationService: NotificationService
+    private _notificationService: NotificationService,
+    private _openaiService: OpenaiService
   ) {}
 
   static enabled() {
@@ -131,7 +137,50 @@ export class LaunchpadService {
   async read(address: string): Promise<LaunchpadDraft> {
     this.assertEnabled();
     const { url, page } = await this._siteCheckService.visit(address);
-    return this.draft(url, page);
+    const draft = this.draft(url, page);
+    return { ...draft, ...(await this.describe(draft.name, page)) };
+  }
+
+  // The tagline and the categories from a model. Whatever it does not give, or
+  // gives wrong, stays as the draft has it
+  private async describe(
+    name: string,
+    { title, description, headings, excerpt }: SitePage
+  ): Promise<Partial<LaunchpadDraft>> {
+    if (!description && !headings.length && !excerpt) {
+      return {};
+    }
+    try {
+      const key = `launchpadDescribed:${dayjs.utc().format(DAY)}`;
+      const count = await ioRedis.incr(key);
+      await ioRedis.expire(key, 2 * 24 * 3600);
+      if (count > MAX_DESCRIBED_PER_DAY) {
+        return {};
+      }
+      const answer = await this._openaiService.describeProduct({
+        name,
+        title: cut(title ?? '', 200),
+        description: cut(description ?? '', 500),
+        headings: headings.slice(0, 10).map((heading) => cut(heading, 200)),
+        excerpt,
+      });
+      const tagline = answer.tagline.trim().replace(/\.$/, '');
+      // Other says nothing next to a real one
+      const categories = [...new Set(answer.categories)]
+        .filter((category, _, all) => category !== 'Other' || all.length === 1)
+        .slice(0, LAUNCHPAD_LENGTHS.categories);
+      return {
+        ...(tagline &&
+        tagline.length <= LAUNCHPAD_LENGTHS.tagline &&
+        !/[<>\n]|https?:|www\./i.test(tagline)
+          ? { tagline }
+          : {}),
+        ...(categories.length ? { categories } : {}),
+      };
+    } catch (err) {
+      console.error('A launch page could not be described:', err);
+      return {};
+    }
   }
 
   private draft(url: URL, page: SitePage): LaunchpadDraft {

@@ -5,8 +5,15 @@ import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.
 import { LaunchProductDto } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.dto';
 import { LaunchpadService } from './launchpad.service';
 
+let mockDescribed = 0;
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
-  ioRedis: {},
+  ioRedis: {
+    incr: async () => ++mockDescribed,
+    expire: jest.fn(),
+  },
+}));
+jest.mock('@post0/nestjs-libraries/openai/openai.service', () => ({
+  OpenaiService: class {},
 }));
 jest.mock(
   '@post0/nestjs-libraries/database/prisma/media/media.service',
@@ -81,6 +88,12 @@ const setup = (
     ...others.media,
   };
   const notifications = { sendEmail: jest.fn() };
+  // says nothing unless a test makes it
+  const openai = {
+    describeProduct: jest
+      .fn()
+      .mockResolvedValue({ tagline: '', categories: [] }),
+  };
   const site = new SiteCheckService();
   jest.spyOn(site, 'visit').mockImplementation(async (address) => ({
     url: site.address(address, true),
@@ -90,16 +103,19 @@ const setup = (
     db,
     media,
     notifications,
+    openai,
     service: new LaunchpadService(
       db as any,
       site,
       media as any,
-      notifications as any
+      notifications as any,
+      openai as any
     ),
   };
 };
 
 beforeEach(() => {
+  mockDescribed = 0;
   process.env = { ...env, POST0_LAUNCHPAD_URL: 'https://launch.test' };
   jest.useFakeTimers({ now: new Date(NOW) });
 });
@@ -278,6 +294,71 @@ describe('the launch site', () => {
       logo: 'https://tidemark.app/touch.png',
       picture: 'https://tidemark.app/cover.png',
       categories: ['Productivity'],
+    });
+  });
+
+  describe('with a model', () => {
+    const page = `<title>Tidemark | Know the best hour to surf</title>
+<meta name="description" content="Tidemark sends one message a day.">
+${'<h1>Beach</h1>'.repeat(12)}`;
+    const own = { tagline: 'Know the best hour to surf', categories: [] };
+    const read = async (answer: object) => {
+      const { service, openai } = setup({}, { page });
+      openai.describeProduct.mockResolvedValue(answer);
+      return { draft: await service.read('tidemark.app'), openai };
+    };
+
+    it('takes its tagline and categories, and the rest from the page', async () => {
+      const { draft, openai } = await read({
+        tagline: ' Tells surfers when to go out. ',
+        categories: ['Health', 'Health', 'Other'],
+      });
+      expect(draft).toMatchObject({
+        name: 'Tidemark',
+        tagline: 'Tells surfers when to go out',
+        description: 'Tidemark sends one message a day.',
+        categories: ['Health'],
+      });
+      expect(openai.describeProduct).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Tidemark',
+          title: 'Tidemark | Know the best hour to surf',
+          headings: Array(10).fill('Beach'),
+        })
+      );
+    });
+
+    it.each([
+      ['nothing', ''],
+      ['too long', 'a'.repeat(61)],
+      ['a link', 'Surf at https://spam.test'],
+      ['markup', '<b>Surf</b>'],
+    ])(
+      'keeps the words of the page over a tagline that is %s',
+      async (_, tagline) => {
+        expect((await read({ tagline, categories: [] })).draft).toMatchObject(
+          own
+        );
+      }
+    );
+
+    it('fills in the form from the page when the model fails', async () => {
+      jest.spyOn(console, 'error').mockImplementation();
+      const { service, openai } = setup({}, { page });
+      openai.describeProduct.mockRejectedValue(new Error('timeout'));
+      expect(await service.read('tidemark.app')).toMatchObject(own);
+    });
+
+    it('is not asked past the cap of the day, or about an empty page', async () => {
+      mockDescribed = 1000;
+      const capped = await read({ tagline: 'Something else', categories: [] });
+      expect(capped.draft).toMatchObject(own);
+      expect(capped.openai.describeProduct).not.toHaveBeenCalled();
+
+      mockDescribed = 0;
+      const empty = setup({}, { page: '<title>Tidemark</title>' });
+      await empty.service.read('tidemark.app');
+      expect(empty.openai.describeProduct).not.toHaveBeenCalled();
     });
   });
 
