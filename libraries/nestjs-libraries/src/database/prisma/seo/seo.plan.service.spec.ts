@@ -176,6 +176,12 @@ const stored = (data: Data) => {
       domain: 'acme.com',
       market: 'gb',
       month: day(value),
+      keywords: 12,
+      top3: 0,
+      from4To10: 0,
+      from11To20: 1,
+      from21To100: 11,
+      updatedAt: day(listed),
       searches: searches && JSON.stringify(searches),
       searchesAt: searches && day(listed),
     });
@@ -347,6 +353,176 @@ describe('the plan of a workspace', () => {
 
     await expect(setup().service.get('org')).rejects.toMatchObject({
       status: 404,
+    });
+  });
+});
+
+describe('the three answers of a workspace', () => {
+  const audit = (
+    data: Data,
+    status: string,
+    domain = 'acme.com',
+    createdAt = day('2026-12-14')
+  ) =>
+    data.seoSiteAudit.push({
+      id: `${status}:${domain}`,
+      organizationId: 'org',
+      domain,
+      status,
+      score: status === 'done' ? 90 : null,
+      createdAt,
+      report:
+        status === 'done'
+          ? {
+              limit: null,
+              pages: { total: 4, problem: 0, warning: 1, fine: 3 },
+              issues: [],
+            }
+          : null,
+    });
+  const asking = (data: Data, domain = 'acme.com') =>
+    data.seoCheck.push({
+      id: 'asking',
+      organizationId: 'org',
+      trackerId: null,
+      brand: 'Acme',
+      domain,
+      competitors: '[]',
+      status: 'running',
+      createdAt: new Date(NOW),
+    });
+  const loading = (data: Data, createdAt = new Date(NOW)) =>
+    data.seoLookup.push({
+      id: 'loading',
+      organizationId: 'org',
+      kind: 'website',
+      status: 'running',
+      input: '{}',
+      createdAt,
+    });
+  const unchecked = {
+    ai: { kind: 'unchecked' },
+    google: { kind: 'unchecked' },
+    site: { kind: 'unchecked' },
+  };
+
+  const answers = async (arrange: (data: Data) => void) => {
+    const { db, service } = setup();
+    arrange(db.data);
+    return (await service.get('org')).verdicts;
+  };
+
+  it('has nothing for a new workspace', async () => {
+    expect(await answers(() => null)).toEqual({
+      domain: null,
+      started: false,
+      ...unchecked,
+    });
+  });
+
+  it('answers all three from what is stored', async () => {
+    const verdicts = await answers((data) => {
+      stored(data);
+      Object.assign(data.seoSiteSnapshot[1], {
+        keywords: 66,
+        top3: 0,
+        from4To10: 0,
+        from11To20: 4,
+        from21To100: 62,
+        updatedAt: day('2026-12-13'),
+      });
+      Object.assign(data.seoSiteAudit[0].report, {
+        pages: { total: 4, problem: 1, warning: 0, fine: 3 },
+      });
+    });
+
+    expect(verdicts).toMatchObject({
+      domain: 'acme.com',
+      started: true,
+      ai: { kind: 'not_yet', named: 0, answered: 2, questions: 2 },
+      google: { kind: 'page', page: 2, searches: 66, market: 'gb' },
+      site: { kind: 'yes', score: 80 },
+    });
+  });
+
+  it('shows a first run as it goes, one answer at a time', async () => {
+    expect(await answers((data) => audit(data, 'running'))).toMatchObject({
+      domain: 'acme.com',
+      started: true,
+      site: { kind: 'checking' },
+      ai: { kind: 'unchecked' },
+    });
+    expect(
+      await answers((data) => {
+        audit(data, 'done');
+        asking(data);
+        loading(data);
+      })
+    ).toMatchObject({
+      site: { kind: 'yes', score: 90 },
+      ai: { kind: 'checking', checkId: 'asking' },
+      google: { kind: 'checking' },
+    });
+  });
+
+  it('does not wait for a website load that was cut off', async () => {
+    const verdicts = await answers((data) => {
+      audit(data, 'done');
+      loading(data, day('2026-12-15'));
+    });
+
+    expect(verdicts.google).toEqual({ kind: 'unchecked' });
+  });
+
+  it('keeps the first visit after a run of nothing but failures', async () => {
+    expect(await answers((data) => audit(data, 'failed'))).toEqual({
+      domain: null,
+      started: false,
+      ...unchecked,
+    });
+  });
+
+  it('answers about the website followed and no other', async () => {
+    const verdicts = await answers((data) => {
+      data.seoWebsite.push({
+        organizationId: 'org',
+        domain: 'shop.example',
+        market: 'gb',
+      });
+      // all of these are of acme.com
+      check(data, 'org', 'acme');
+      audit(data, 'done');
+      asking(data);
+    });
+
+    expect(verdicts).toEqual({
+      domain: 'shop.example',
+      started: true,
+      ...unchecked,
+    });
+  });
+
+  it('reads a website with and without www as one', async () => {
+    const verdicts = await answers((data) => {
+      check(data, 'org', 'acme');
+      audit(data, 'done', 'www.acme.com');
+    });
+
+    expect(verdicts).toMatchObject({
+      domain: 'acme.com',
+      ai: { kind: 'not_yet' },
+      site: { kind: 'yes' },
+    });
+  });
+
+  it('tells a second workspace nothing of the first', async () => {
+    const { db, service } = setup();
+    stored(db.data);
+
+    expect((await service.get('other')).verdicts).toEqual({
+      domain: null,
+      started: false,
+      ...unchecked,
     });
   });
 });
