@@ -800,6 +800,9 @@ describe('the first run', () => {
     expect(screen.queryByText('Reading your website')).toBeNull();
   });
 
+  const NO_QUESTIONS =
+    'We could not get questions from your website, so we did not ask AI.';
+
   it('says which part failed and why, and does the rest', async () => {
     state.setup = () => reply({ message: 'We cannot read it.' }, 422);
     state.load = () => reply({ message: 'No numbers yet.' }, 422);
@@ -819,7 +822,9 @@ describe('the first run', () => {
 
     await begin();
 
-    expect(screen.getByText(/We cannot read it\./)).toBeTruthy();
+    // the server's words are about a form, which is not on this screen
+    expect(screen.queryByText(/We cannot read it\./)).toBeNull();
+    expect(screen.getByText(new RegExp(NO_QUESTIONS))).toBeTruthy();
     expect(screen.getByText(/No numbers yet\./)).toBeTruthy();
     expect(within(await region(SITE)).getByText('Still checking')).toBeTruthy();
     expect(within(await region(AI)).getByText('Not checked yet')).toBeTruthy();
@@ -856,7 +861,8 @@ describe('the first run', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: HEADING })
     ).toBeTruthy();
-    expect(screen.getAllByText(/Try later\./)).toHaveLength(3);
+    expect(screen.getAllByText(/Try later\./)).toHaveLength(2);
+    expect(screen.getByText(NO_QUESTIONS)).toBeTruthy();
   });
 
   it('keeps going while another tab is open', async () => {
