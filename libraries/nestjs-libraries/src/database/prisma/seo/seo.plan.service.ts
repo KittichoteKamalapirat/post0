@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
+import { memoize } from 'lodash';
 import { SeoAuditRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.audit.repository';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
@@ -36,6 +37,8 @@ import {
 
 const NOT_THERE = 'This is no longer in your plan.';
 
+type Read = Awaited<ReturnType<SeoPlanService['read']>>;
+
 const readAnswer = ({
   question,
   engine,
@@ -66,13 +69,42 @@ export class SeoPlanService {
     private _seoService: SeoService
   ) {}
 
+  // the stored rows the plan and the three answers are both read from. Each is
+  // read once a request, as the page asks for the plan while something runs
+  private async read(org: string) {
+    // first, so that what was cut off is not read as running
+    const running = await this._seoService.closeCutOffLookups(org);
+    const [tracker, checks, audits, ranks, website, volumes] =
+      await Promise.all([
+        this._seoRepository.getTracker(org),
+        this._seoRepository.getChecks(org),
+        this._seoAuditRepository.getAudits(org),
+        this.rankEvidence(org),
+        this.websiteEvidence(org),
+        this.volumes(org),
+      ]);
+    return {
+      org,
+      running,
+      tracker,
+      checks,
+      audits,
+      ranks,
+      website,
+      volumes,
+      getCheck: memoize((id: string) => this._seoRepository.getCheck(org, id)),
+      getAudit: memoize((id: string) =>
+        this._seoAuditRepository.getAudit(org, id)
+      ),
+    };
+  }
+
   // the weekly AI check when there is one, else the last check run by hand.
   // `of` keeps to the checks of one website
   private async aiEvidence(
-    org: string,
+    { tracker, checks, getCheck }: Read,
     of?: string
   ): Promise<PlanEvidence['ai']> {
-    const tracker = await this._seoRepository.getTracker(org);
     if (tracker && (!of || bare(tracker.domain) === of)) {
       const run = tracker.checks.find((p) => p.status === 'done');
       return {
@@ -90,10 +122,10 @@ export class SeoPlanService {
       };
     }
 
-    const last = (await this._seoRepository.getChecks(org)).find(
+    const last = checks.find(
       (p) => p.status === 'done' && (!of || bare(p.domain) === of)
     );
-    const check = last && (await this._seoRepository.getCheck(org, last.id));
+    const check = last && (await getCheck(last.id));
     return {
       tracking: false,
       run: check
@@ -170,8 +202,7 @@ export class SeoPlanService {
   // The advice is read from the website checked last, or from `of`: from the
   // newest check that read all it set out to, else from the newest cut short.
   // What a cut short one did not find may still be there
-  private async auditEvidence(org: string, of?: string) {
-    const audits = await this._seoAuditRepository.getAudits(org);
+  private async auditEvidence({ audits, getAudit }: Read, of?: string) {
     const done = audits.filter((p) => p.status === 'done');
     const latest = of ?? (done[0] ? bare(done[0].domain) : '');
     const whole = new Map<string, NonNullable<VerdictEvidence['audit']>>();
@@ -182,8 +213,10 @@ export class SeoPlanService {
       if (whole.has(site)) {
         continue;
       }
-      const report = (await this._seoAuditRepository.getAudit(org, id))
-        ?.report as SeoAuditReport | null | undefined;
+      const report = (await getAudit(id))?.report as
+        | SeoAuditReport
+        | null
+        | undefined;
       if (!report) {
         continue;
       }
@@ -229,29 +262,19 @@ export class SeoPlanService {
     return volumes;
   }
 
-  private async evidence(org: string): Promise<PlanEvidence> {
-    const [ai, ranks, website, audits, volumes] = await Promise.all([
-      this.aiEvidence(org),
-      this.rankEvidence(org),
-      this.websiteEvidence(org),
-      this.auditEvidence(org),
-      this.volumes(org),
+  private async evidence(read: Read): Promise<PlanEvidence> {
+    const [ai, audits] = await Promise.all([
+      this.aiEvidence(read),
+      this.auditEvidence(read),
     ]);
+    const { ranks, website, volumes } = read;
     return { ai, ranks, website, ...audits, volumes };
   }
 
   // The three answers are about one website: the one followed, else the one
   // tracked or checked last
-  private async verdictEvidence(
-    org: string,
-    { ranks, website }: PlanEvidence
-  ): Promise<VerdictEvidence> {
-    const [tracker, checks, audits, lookups] = await Promise.all([
-      this._seoRepository.getTracker(org),
-      this._seoRepository.getChecks(org),
-      this._seoAuditRepository.getAudits(org),
-      this._seoService.closeCutOffLookups(org),
-    ]);
+  private async verdictEvidence(read: Read): Promise<VerdictEvidence> {
+    const { org, tracker, checks, audits, running, ranks, website } = read;
     const lastCheck = checks.find((p) => p.status !== 'failed');
     const lastAudit = audits.find((p) => p.status !== 'failed');
     const named =
@@ -262,11 +285,11 @@ export class SeoPlanService {
       lastAudit?.domain;
     const domain = named ? bare(named) : null;
     const isOf = (other: string) => bare(other) === domain;
-    const loading = lookups.some((p) => p.kind === 'website');
+    const loading = running.some((p) => p.kind === 'website');
 
     const [ai, audit, points] = await Promise.all([
-      domain ? this.aiEvidence(org, domain) : null,
-      domain ? this.auditEvidence(org, domain) : null,
+      domain ? this.aiEvidence(read, domain) : null,
+      domain ? this.auditEvidence(read, domain) : null,
       website
         ? this._seoRepository.getSiteSnapshots(
             org,
@@ -341,8 +364,9 @@ export class SeoPlanService {
   async get(org: string): Promise<SeoPlan> {
     this._seoService.assertEnabled(org);
     const now = new Date();
+    const read = await this.read(org);
     const [evidence, done] = await Promise.all([
-      this.evidence(org),
+      this.evidence(read),
       this._seoRepository.getPlanDone(
         org,
         dayjs(now).subtract(PLAN_SHOWN_WEEKS, 'week').toDate()
@@ -353,7 +377,7 @@ export class SeoPlanService {
       ...pickPlan(planCandidates(evidence, now), done, now),
       done: planResults(done, evidence, now),
       detail: planDetail(evidence),
-      verdicts: planVerdicts(await this.verdictEvidence(org, evidence), now),
+      verdicts: planVerdicts(await this.verdictEvidence(read), now),
     };
   }
 
@@ -361,7 +385,7 @@ export class SeoPlanService {
   // sends is kept but which one it was
   async markDone(org: string, { key }: MarkSeoPlanDoneDto) {
     this._seoService.assertEnabled(org);
-    const evidence = await this.evidence(org);
+    const evidence = await this.evidence(await this.read(org));
     const item = planCandidates(evidence, new Date()).find(
       (p) => p.key === key
     );
