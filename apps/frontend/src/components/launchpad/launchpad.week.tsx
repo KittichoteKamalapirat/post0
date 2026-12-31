@@ -20,7 +20,11 @@ export const LaunchpadWeekList: FC<{
   shown: LaunchpadWeek;
   voted: string[];
   signedIn: boolean;
-}> = ({ shown: { week, open, thisWeek, lastWeek, products }, voted, signedIn }) => (
+}> = ({
+  shown: { week, open, thisWeek, lastWeek, products },
+  voted,
+  signedIn,
+}) => (
   <div className="mx-auto max-w-[760px] px-[20px] pb-[72px] pt-[36px]">
     <h1 className={launchpadTitleClassName}>
       {open

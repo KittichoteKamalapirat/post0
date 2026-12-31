@@ -51,6 +51,9 @@ const TRAINING_BOTS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot'];
 // Many firewalls turn away anyone else who says Googlebot or Bingbot, and are
 // right to, so only the other three are tried at the door
 const DOOR_BOTS = ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'];
+// One address there is one app, not the whole site
+export const STORES = ['apps.apple.com', 'play.google.com'];
+
 const TURNED_AWAY = [401, 402, 403, 406, 429, 503];
 // Too many visits at once can also end in 429 or 503
 const REFUSED = [401, 402, 403, 406];
@@ -221,12 +224,19 @@ export class SiteCheckService {
   // Just the page, without a check, for a form that is filled in from it
   async visit(address: string) {
     const start = this.address(address, true);
-    await this.countVisit(start.hostname);
+    await this.countVisit(this.visited(start));
     const { url, headers, body } = await this.page(start);
     if (url.hostname !== start.hostname) {
-      await this.countVisit(url.hostname);
+      await this.countVisit(this.visited(url));
     }
     return { url, page: readPage(body, headers.get('content-type')) };
+  }
+
+  // Every app is on the same few stores, so there each page counts by itself
+  private visited(url: URL) {
+    return isHostOn(url, STORES)
+      ? `${url.hostname}${url.pathname}${url.search}`
+      : url.hostname;
   }
 
   private async run(start: URL): Promise<SiteCheckResult> {

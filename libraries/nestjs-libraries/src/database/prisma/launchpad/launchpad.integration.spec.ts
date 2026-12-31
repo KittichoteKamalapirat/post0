@@ -118,9 +118,9 @@ integration('the launch site in PostgreSQL', () => {
       'fulfilled',
       'rejected',
     ]);
-    expect(
-      answers.find(({ status }) => status === 'rejected')
-    ).toMatchObject({ reason: { status: 409 } });
+    expect(answers.find(({ status }) => status === 'rejected')).toMatchObject({
+      reason: { status: 409 },
+    });
   });
 
   it('keeps a hidden product off the site for good', async () => {
@@ -152,7 +152,14 @@ integration('the launch site in PostgreSQL', () => {
     });
     await service.remove(a.org, id);
     expect(await names()).toEqual([]);
-    expect(await db.launchpadVote.count({ where: { productId: id } })).toBe(0);
+    // it has been live, so it cannot start over next week
+    await expect(service.launch(a.org, body('mine'))).rejects.toMatchObject({
+      status: 409,
+    });
+
+    const waiting = await service.launch(a.org, body('later'));
+    await service.remove(a.org, waiting.id);
+    await service.launch(a.org, body('later'));
   });
 
   it('emails the maker once, when it is live', async () => {

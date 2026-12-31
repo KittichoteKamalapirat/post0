@@ -26,7 +26,11 @@ import {
   siteUrl,
 } from '@post0/nestjs-libraries/emails/email.templates';
 import { isHostOn } from '@post0/nestjs-libraries/integrations/social/public-link';
-import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
+import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
+import {
+  SiteCheckService,
+  STORES,
+} from '@post0/nestjs-libraries/site-check/site-check.service';
 import { SitePage } from '@post0/nestjs-libraries/site-check/site-check.page';
 import { orgPrefix } from '@post0/nestjs-libraries/upload/media.key';
 import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
@@ -39,7 +43,6 @@ const MAX_WAITING = 3;
 // The pages next to the product pages
 const RESERVED = ['new', 'mine'];
 // Their pages are about one app each, and name the store as the site
-const STORES = ['apps.apple.com', 'play.google.com'];
 
 const CATEGORY_WORDS: [LaunchpadCategory, RegExp][] = [
   ['AI', /\b(ai|gpt|llm|agents?)\b/i],
@@ -196,7 +199,7 @@ export class LaunchpadService {
     const site = `${url.hostname.replace(/^www\./, '')}${url.pathname.replace(
       /\/+$/,
       ''
-    )}${url.search}`;
+    )}${isHostOn(url, STORES) ? url.search : ''}`;
     if (await this._launchpadRepository.getBySite(site)) {
       throw this.alreadyLaunched();
     }
@@ -247,6 +250,12 @@ export class LaunchpadService {
         err instanceof Prisma.PrismaClientKnownRequestError &&
         err.code === 'P2002'
       ) {
+        if (String(err.meta?.target).includes('slug')) {
+          throw new HttpException(
+            'Somebody just launched a product with this name. Please try again.',
+            409
+          );
+        }
         throw this.alreadyLaunched();
       }
       throw err;
@@ -263,7 +272,10 @@ export class LaunchpadService {
   private async freeSlug(name: string, url: URL) {
     const base =
       slugify(name, { lower: true, strict: true }) ||
-      slugify(url.hostname.replace(/^www\./, ''), { lower: true, strict: true });
+      slugify(url.hostname.replace(/^www\./, ''), {
+        lower: true,
+        strict: true,
+      });
     let slug = base;
     for (
       let next = 2;
@@ -288,6 +300,9 @@ export class LaunchpadService {
       address.startsWith(this.storage.publicUrl(orgPrefix(organizationId)))
     ) {
       return address;
+    }
+    if (!(await isSafePublicHttpsUrl(address))) {
+      return null;
     }
     try {
       const { path } = await this._mediaService.uploadFromUrl(
@@ -327,7 +342,8 @@ export class LaunchpadService {
     this.assertEnabled();
     const { count } = await this._launchpadRepository.remove(
       organizationId,
-      id
+      id,
+      mondayOf(dayjs.utc()).format(DAY)
     );
     if (!count) {
       throw new HttpException('Not found', 404);

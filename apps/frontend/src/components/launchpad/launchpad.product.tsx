@@ -54,20 +54,12 @@ export const LaunchpadProduct: FC<{
       value: (product.storeUrl || product.videoUrl) && (
         <span className="flex flex-wrap gap-x-[16px]">
           {!!product.storeUrl && (
-            <a
-              href={product.storeUrl}
-              className={linkClassName}
-              {...linkProps}
-            >
+            <a href={product.storeUrl} className={linkClassName} {...linkProps}>
               Get the app
             </a>
           )}
           {!!product.videoUrl && (
-            <a
-              href={product.videoUrl}
-              className={linkClassName}
-              {...linkProps}
-            >
+            <a href={product.videoUrl} className={linkClassName} {...linkProps}>
               Watch the video
             </a>
           )}
@@ -82,8 +74,7 @@ export const LaunchpadProduct: FC<{
         href={product.open ? '/launchpad' : `/launchpad?week=${product.week}`}
         className="inline-flex min-h-[44px] items-center text-[16px] font-[600]"
       >
-        ‹{' '}
-        {product.open ? 'This week' : `Week of ${launchpadDay(product.week)}`}
+        ‹ {product.open ? 'This week' : `Week of ${launchpadDay(product.week)}`}
       </Link>
       <div className="mt-[12px] flex items-center gap-[16px]">
         <LaunchpadLogo

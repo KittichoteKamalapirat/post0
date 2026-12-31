@@ -43,7 +43,9 @@ const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 const postsFor = ({ name, tagline, description }: Launched, link: string) => ({
   x: {
     label: 'X',
-    text: `${name} is live today.\n\n${sentence(tagline)}\n\nIt is on ${LAUNCHPAD_NAME} this week: ${link}`,
+    text: `${name} is live today.\n\n${sentence(
+      tagline
+    )}\n\nIt is on ${LAUNCHPAD_NAME} this week: ${link}`,
   },
   linkedin: {
     label: 'LinkedIn',
@@ -51,7 +53,9 @@ const postsFor = ({ name, tagline, description }: Launched, link: string) => ({
   },
   threads: {
     label: 'Threads',
-    text: `I made ${name}. ${sentence(tagline)}\n\nIt launches on ${LAUNCHPAD_NAME} today: ${link}`,
+    text: `I made ${name}. ${sentence(
+      tagline
+    )}\n\nIt launches on ${LAUNCHPAD_NAME} today: ${link}`,
   },
 });
 
@@ -139,7 +143,8 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
   const products = mine.data?.products ?? [];
   const fresh = products.find(({ slug }) => slug === added);
   const latest =
-    fresh ?? products.find(({ state }) => state === 'waiting' || state === 'live');
+    fresh ??
+    products.find(({ state }) => state === 'waiting' || state === 'live');
 
   const act = async (work: Promise<object>) => {
     const answer = (await work) as { error?: string };

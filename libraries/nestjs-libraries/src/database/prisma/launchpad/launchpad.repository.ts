@@ -104,11 +104,20 @@ export class LaunchpadRepository {
     });
   }
 
-  remove(organizationId: string, id: string) {
-    return this._launchpadProduct.model.launchpadProduct.deleteMany({
-      // a hidden one stays, or it could be launched again right away
-      where: { organizationId, id, hiddenAt: null },
-    });
+  // One that has been live is hidden and not deleted, or the same product could
+  // be launched again every week
+  async remove(organizationId: string, id: string, thisWeek: string) {
+    const where = { organizationId, id, hiddenAt: null as Date | null };
+    const waiting =
+      await this._launchpadProduct.model.launchpadProduct.deleteMany({
+        where: { ...where, week: { gt: thisWeek } },
+      });
+    return waiting.count
+      ? waiting
+      : this._launchpadProduct.model.launchpadProduct.updateMany({
+          where,
+          data: { hiddenAt: new Date() },
+        });
   }
 
   review(id: string, data: { hiddenAt?: Date | null; week?: string }) {

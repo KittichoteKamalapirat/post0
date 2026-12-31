@@ -24,6 +24,18 @@ jest.mock('@post0/nestjs-libraries/upload/upload.factory', () => ({
   },
 }));
 
+// no real DNS in tests: only its answer for a private address matters here
+jest.mock(
+  '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator',
+  () => ({
+    ...jest.requireActual(
+      '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator'
+    ),
+    isSafePublicHttpsUrl: async (url: string) =>
+      /^https:\/\/\w+\.test/.test(url),
+  })
+);
+
 dayjs.extend(utc);
 
 const env = process.env;
@@ -47,7 +59,10 @@ const body: LaunchProductDto = {
   price: 'free',
 };
 
-const setup = (repository: object = {}, others: { media?: object; page?: string } = {}) => {
+const setup = (
+  repository: object = {},
+  others: { media?: object; page?: string } = {}
+) => {
   const db = {
     getBySite: jest.fn().mockResolvedValue(null),
     isSlugTaken: jest.fn().mockResolvedValue(null),
@@ -128,13 +143,20 @@ describe('the launch site', () => {
     expect(data).toMatchObject({
       organizationId: 'o1',
       url: 'https://www.tidemark.app/?id=7',
-      site: 'tidemark.app?id=7',
+      site: 'tidemark.app',
       slug: 'tidemark',
       week: '2031-01-13',
     });
     expect(data).not.toHaveProperty('votes');
     expect(data).not.toHaveProperty('hiddenAt');
     expect(data).not.toHaveProperty('id');
+  });
+
+  it('tells apps in a store apart', async () => {
+    const { service, db } = setup();
+    const url = 'https://play.google.com/store/apps/details?id=app.tidemark';
+    await service.launch('o1', { ...body, url: `${url}&utm_source=x` });
+    expect(db.create.mock.calls[0][0].site).toBe(url.slice(8));
   });
 
   it('launches a product once, and three at a time', async () => {
@@ -176,11 +198,18 @@ describe('the launch site', () => {
       picture: 'https://files.test/orgs/o1/a.png',
     });
 
+    await service.launch('o1', { ...body, logo: 'http://10.0.0.1/a.png' });
+    expect(media.uploadFromUrl).toHaveBeenCalledTimes(1);
+    expect(db.create.mock.calls[1][0]).toMatchObject({ logo: null });
+
     const broken = setup(
       {},
       { media: { uploadFromUrl: jest.fn().mockRejectedValue(new Error()) } }
     );
-    await broken.service.launch('o1', { ...body, logo: 'https://a.test/a.png' });
+    await broken.service.launch('o1', {
+      ...body,
+      logo: 'https://a.test/a.png',
+    });
     expect(broken.db.create.mock.calls[0][0]).toMatchObject({ logo: null });
   });
 
@@ -208,7 +237,9 @@ describe('the launch site', () => {
   });
 
   it('starts a week on Monday and shows no week before it starts', async () => {
-    const { service } = setup({ getWeek: jest.fn().mockResolvedValue([row()]) });
+    const { service } = setup({
+      getWeek: jest.fn().mockResolvedValue([row()]),
+    });
     const sunday = await service.getWeek(
       undefined,
       dayjs.utc('2031-01-12T23:59:00Z')

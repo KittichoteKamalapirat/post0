@@ -213,6 +213,17 @@ describe('site check', () => {
     await expect(check('one.evil.com')).rejects.toMatchObject({ status: 429 });
   });
 
+  it('counts each app in a store by itself', async () => {
+    site(() => ({ body: PAGE }));
+    store.set('siteChecks:apps.apple.com', 60);
+    store.set('siteChecks:apps.apple.com/app/id1', 60);
+    const service = new SiteCheckService();
+    await expect(service.visit('apps.apple.com/app/id1')).rejects.toMatchObject(
+      { status: 429 }
+    );
+    await service.visit('apps.apple.com/app/id2');
+  });
+
   it('never follows a redirect to an IP address', async () => {
     const fetched = site(() => ({ to: 'http://169.254.169.254/latest' }));
     await expect(check('acme.com')).rejects.toMatchObject({ status: 422 });
