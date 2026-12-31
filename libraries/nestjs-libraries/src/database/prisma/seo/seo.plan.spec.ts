@@ -1152,6 +1152,33 @@ describe('the three answers', () => {
       });
     });
 
+    // a load whose list failed keeps the older one
+    it('does not let a list from before the counts put a search on page 1', () => {
+      const list = [
+        search('reels planner', 8, 900),
+        search('longer shorts', 29, 170),
+      ];
+
+      expect(google({ website: website({ from11To20: 3 }, list) })).toEqual({
+        kind: 'page',
+        ...stated,
+        page: 2,
+        closest: null,
+      });
+    });
+
+    it('reads page 1 from the list when the counts are not known', () => {
+      const unknown = website({ top3: null, from4To10: null }, [
+        search('reels planner', 8, 900),
+      ]);
+
+      expect(google({ website: unknown })).toEqual({
+        kind: 'page_one',
+        ...stated,
+        top10: 1,
+      });
+    });
+
     it('invents no page when only the counts past page 2 are known', () => {
       expect(google({ website: website({}) })).toEqual({
         kind: 'beyond',
