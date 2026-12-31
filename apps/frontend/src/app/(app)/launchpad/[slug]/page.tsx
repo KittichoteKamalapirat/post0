@@ -3,8 +3,8 @@ import { notFound } from 'next/navigation';
 import {
   assertLaunchpad,
   launchpadMetadata,
-  LaunchpadPage,
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
+import { LaunchpadPage } from '@post0/frontend/components/launchpad/launchpad.page';
 import { LaunchpadProduct } from '@post0/frontend/components/launchpad/launchpad.product';
 import {
   loadLaunchpad,

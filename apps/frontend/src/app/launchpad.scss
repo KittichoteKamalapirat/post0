@@ -1,0 +1,92 @@
+// The look of the launch site, Launchcoco. The layout puts this class on
+// <html> on the launch address only, and the colours below take the place of
+// Post0's for every page there. Light or dark follows the visitor's device
+// until the button in the header is pressed (launchpad.mode.tsx).
+
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/post0/launchpad/inter-tight.woff2') format('woff2');
+}
+
+@mixin launchpad-dark {
+  color-scheme: dark;
+  --post0-ink: #fff;
+  --post0-muted: #a8a8a8;
+  --post0-accent: #ff9c8f;
+  --post0-canvas: #000;
+  --post0-line: #333;
+  --post0-hair-strong: #5a5a5a;
+  --post0-fill: #141414;
+  --post0-fill-strong: #1a1a1a;
+  --post0-row-hover: #1f1f1f;
+  --post0-placeholder: #8c8c8c;
+  --post0-chevron: #8c8c8c;
+  --launchpad-note: #ffb066;
+  --launchpad-arrow: #ff8a1f;
+
+  .launchpad-sun {
+    display: block;
+  }
+  .launchpad-moon {
+    display: none;
+  }
+}
+
+html.launchpad {
+  color-scheme: light;
+  --post0-ink: #000;
+  --post0-muted: #5e5e5e;
+  --post0-accent: #b3261e;
+  --post0-canvas: #fff;
+  --post0-line: #dcdcdc;
+  --post0-hair-strong: #a3a3a3;
+  --post0-fill: #f2f2f2;
+  --post0-fill-strong: #f2f2f2;
+  --post0-row-hover: #ebebeb;
+  --post0-placeholder: #6b6b6b;
+  --post0-chevron: #767676;
+  // orange is a fill under black text. Small orange text is darker on white,
+  // so that it can be read
+  --launchpad-orange: #ff8a1f;
+  --launchpad-note: #a84300;
+  --launchpad-arrow: #d45500;
+
+  body {
+    font-family: 'Inter Tight', Helvetica, Arial, sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+  }
+  .launchpad-sun {
+    display: none;
+  }
+
+  &[data-mode='dark'] {
+    @include launchpad-dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:not([data-mode='light']) {
+      @include launchpad-dark;
+    }
+  }
+}
+
+// Every product of the week and its votes, sliding by. The row holds the same
+// products twice, so half a row later it looks the same and starts again
+@keyframes launchpad-tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.launchpad-tape {
+  animation: launchpad-tape linear infinite;
+
+  &:hover {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

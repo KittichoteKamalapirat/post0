@@ -9,8 +9,10 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LaunchpadMine } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { LaunchpadMineList } from './launchpad.mine';
+import { LaunchpadModeButton } from './launchpad.mode';
 import { LaunchpadNew } from './launchpad.new';
 import { LaunchpadProduct } from './launchpad.product';
+import { LaunchpadTape } from './launchpad.tape';
 import { LaunchpadVote } from './launchpad.vote';
 import { LaunchpadWeekList } from './launchpad.week';
 
@@ -77,13 +79,15 @@ afterEach(() => {
 
 const vote = (props: object = {}) =>
   render(
-    <LaunchpadVote
-      product={PRODUCT}
-      voted={false}
-      signedIn
-      path="/"
-      {...props}
-    />
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <LaunchpadVote
+        product={PRODUCT}
+        voted={false}
+        signedIn
+        path="/"
+        {...props}
+      />
+    </SWRConfig>
   );
 const button = (name: RegExp) => screen.getByRole('button', { name });
 
@@ -115,9 +119,7 @@ it('takes the vote back when the server says no', async () => {
 it('asks to sign in first, and counts the vote on the way back', async () => {
   vote({ signedIn: false });
   fireEvent.click(button(/^Upvote/));
-  expect(goTo).toHaveBeenCalledWith(
-    '/api/auth/launchpad?path=%2F'
-  );
+  expect(goTo).toHaveBeenCalledWith('/api/auth/launchpad?path=%2F');
   expect(request).not.toHaveBeenCalled();
   cleanup();
 
@@ -134,6 +136,7 @@ it('shows a week, open or over', () => {
   screen.getByRole('heading', { name: 'Launching this week' });
   screen.getByText(/Voting ends on Sunday 12 January/);
   screen.getByText('Health · Free plan');
+  screen.getByText('1. Tidemark');
   expect(button(/^Remove/).getAttribute('aria-pressed')).toBe('true');
   cleanup();
 
@@ -203,9 +206,7 @@ it('fills in the form from a link and launches it', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Free' }));
   request.mockResolvedValueOnce(answer({ slug: 'tidemark' }));
   fireEvent.click(button(/^Launch next Monday/));
-  await waitFor(() =>
-    expect(goTo).toHaveBeenCalledWith('/mine?new=tidemark')
-  );
+  await waitFor(() => expect(goTo).toHaveBeenCalledWith('/mine?new=tidemark'));
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
     name: 'Tidemark',
     logo: 'https://tidemark.app/touch.png',
@@ -228,9 +229,7 @@ it('keeps the form while the person signs in, and says what is wrong', async () 
   fireEvent.click(screen.getByRole('button', { name: 'AI' }));
   fireEvent.click(screen.getByRole('button', { name: 'Paid' }));
   fireEvent.click(button(/^Sign in to launch/));
-  expect(goTo).toHaveBeenCalledWith(
-    '/api/auth/launchpad?path=%2Fnew'
-  );
+  expect(goTo).toHaveBeenCalledWith('/api/auth/launchpad?path=%2Fnew');
   cleanup();
 
   request.mockResolvedValue(
@@ -285,4 +284,35 @@ it('shows the launch, its posts and, to an admin, everything coming up', async (
       body: '{"hidden":true}',
     })
   );
+});
+
+it('slides every product by, with the votes of the moment', async () => {
+  request.mockResolvedValue(answer({ votes: 9 }));
+  const { container } = render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <LaunchpadTape products={[PRODUCT]} />
+      <LaunchpadVote product={PRODUCT} voted={false} signedIn path="/" />
+    </SWRConfig>
+  );
+  const items = () => [...container.querySelectorAll('.launchpad-tape > span')];
+  // enough of one product for a wide screen, in two equal halves
+  expect(items()).toHaveLength(80);
+  fireEvent.click(button(/^Upvote/));
+  await waitFor(() =>
+    expect(items().every((item) => item.textContent!.endsWith('9'))).toBe(true)
+  );
+  cleanup();
+  expect(render(<LaunchpadTape products={[]} />).container.innerHTML).toBe('');
+});
+
+it('switches between light and dark, and remembers it', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  render(<LaunchpadModeButton />);
+  const press = () => fireEvent.click(button(/light and dark/));
+  press();
+  expect(document.documentElement.dataset.mode).toBe('light');
+  expect(document.cookie).toContain('launchpad-mode=light');
+  press();
+  expect(document.documentElement.dataset.mode).toBe('dark');
+  expect(document.cookie).toContain('launchpad-mode=dark');
 });

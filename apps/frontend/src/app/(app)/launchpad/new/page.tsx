@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import {
   assertLaunchpad,
   launchpadMetadata,
-  LaunchpadPage,
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
+import { LaunchpadPage } from '@post0/frontend/components/launchpad/launchpad.page';
 import { LaunchpadNew } from '@post0/frontend/components/launchpad/launchpad.new';
 import { getSiteAccount } from '@post0/frontend/components/post0-site/site-account';
 
