@@ -91,6 +91,8 @@ import { SeoOverviewService } from '@post0/nestjs-libraries/database/prisma/seo/
 import { SeoPlanService } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service';
 import { AiRecommendService } from '@post0/nestjs-libraries/ai-recommend/ai-recommend.service';
 import { ListenerRepository } from '@post0/nestjs-libraries/database/prisma/listeners/listener.repository';
+import { LaunchpadRepository } from '@post0/nestjs-libraries/database/prisma/launchpad/launchpad.repository';
+import { LaunchpadService } from '@post0/nestjs-libraries/database/prisma/launchpad/launchpad.service';
 import { LeagueRepository } from '@post0/nestjs-libraries/database/prisma/league/league.repository';
 import { LeagueService } from '@post0/nestjs-libraries/database/prisma/league/league.service';
 import { AgentRunRepository } from '@post0/nestjs-libraries/database/prisma/agent-run/agent-run.repository';
@@ -198,6 +200,8 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     AgentRunService,
     LeagueRepository,
     LeagueService,
+    LaunchpadRepository,
+    LaunchpadService,
     ListeningManager,
   ],
   get exports() {

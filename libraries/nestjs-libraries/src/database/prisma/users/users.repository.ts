@@ -217,6 +217,7 @@ export class UsersRepository {
           password: null,
           activated: false,
           oauthAuthorizations: { deleteMany: {} },
+          launchpadVotes: { deleteMany: {} },
           name: user.name ? hash(user.name) : null,
           lastName: user.lastName ? hash(user.lastName) : null,
           bio: null,

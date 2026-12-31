@@ -1,0 +1,82 @@
+// What the launch site is called, wherever a person reads it
+export const LAUNCHPAD_NAME = 'Launchgull';
+
+export const LAUNCHPAD_CATEGORIES = [
+  'Productivity',
+  'AI',
+  'Design',
+  'Developer tools',
+  'Marketing',
+  'Money',
+  'Health',
+  'Food',
+  'Games',
+  'Other',
+] as const;
+
+export const LAUNCHPAD_PRICES = {
+  free: 'Free',
+  freemium: 'Free plan',
+  paid: 'Paid',
+} as const;
+
+export const LAUNCHPAD_LENGTHS = {
+  name: 40,
+  tagline: 60,
+  description: 500,
+  makerName: 60,
+  offer: 120,
+  story: 500,
+  categories: 3,
+};
+
+export type LaunchpadCategory = (typeof LAUNCHPAD_CATEGORIES)[number];
+export type LaunchpadPrice = keyof typeof LAUNCHPAD_PRICES;
+
+// What a product's own page says about it, to check before launching
+export type LaunchpadDraft = {
+  url: string;
+  name: string;
+  tagline: string;
+  description: string;
+  logo: string | null;
+  picture: string | null;
+  categories: LaunchpadCategory[];
+};
+
+export type LaunchpadProductView = {
+  id: string;
+  slug: string;
+  url: string;
+  name: string;
+  tagline: string;
+  description: string;
+  logo: string | null;
+  picture: string | null;
+  categories: string[];
+  price: string;
+  makerName: string | null;
+  makerX: string | null;
+  storeUrl: string | null;
+  videoUrl: string | null;
+  offer: string | null;
+  story: string | null;
+  // the Monday it launches on, YYYY-MM-DD
+  week: string;
+  votes: number;
+};
+
+export type LaunchpadWeek = {
+  week: string;
+  // people can vote until the week is over
+  open: boolean;
+  thisWeek: string;
+  lastWeek: string;
+  products: LaunchpadProductView[];
+};
+
+export type LaunchpadMine = {
+  products: (LaunchpadProductView & {
+    state: 'waiting' | 'live' | 'over' | 'hidden';
+  })[];
+};
