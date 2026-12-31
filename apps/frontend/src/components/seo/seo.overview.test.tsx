@@ -1766,6 +1766,62 @@ describe('the three answers', () => {
     expect(reads()).toBeGreaterThan(2);
   });
 
+  const SLOW = 'This is taking longer than usual.';
+  const pass = (minutes: number) =>
+    act(() => vi.advanceTimersByTimeAsync(minutes * 60000));
+
+  it.each([
+    [
+      'AI check',
+      '/seo/checks/c1',
+      { ai: { kind: 'checking', checkId: 'c1' } },
+    ],
+    ['website check', '/seo/audits', { site: { kind: 'checking' } }],
+  ] as const)(
+    'asks about a running %s less and less, then stops and says so',
+    async (_, path, patch) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+      const served = api.request.getMockImplementation()!;
+      api.request.mockImplementation((asked: string, options?: RequestInit) =>
+        asked === '/seo/audits'
+          ? reply({
+              maxPages: 50,
+              perDay: 3,
+              audits: [{ status: 'running' }],
+            })
+          : served(asked, options)
+      );
+      servePlan({ verdicts: answers(patch) });
+      show();
+      const reads = () =>
+        api.request.mock.calls.filter(([asked]) => asked === path).length;
+      await region(AI);
+
+      await pass(2);
+      const early = planReads();
+      // every 5 seconds at first
+      expect(early).toBeGreaterThan(20);
+      await pass(2);
+      // every 30 seconds after that
+      expect(planReads() - early).toBeLessThan(7);
+      expect(screen.queryByText(SLOW)).toBeNull();
+
+      await pass(7);
+      expect(screen.getByText(SLOW)).toBeTruthy();
+      const last = [planReads(), reads()];
+      await pass(30);
+      expect([planReads(), reads()]).toEqual(last);
+
+      await press('Check again');
+      await pass(0.5);
+
+      expect(planReads()).toBeGreaterThan(last[0]);
+      expect(reads()).toBeGreaterThan(last[1]);
+      expect(screen.queryByText(SLOW)).toBeNull();
+    }
+  );
+
   it('shows under each answer the step the plan chose for it', async () => {
     // the plan reads these from the website the answers are about
     servePlan({ steps: { site: ITEMS.fixSite } });
