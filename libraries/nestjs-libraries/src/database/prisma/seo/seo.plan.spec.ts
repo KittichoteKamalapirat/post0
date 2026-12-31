@@ -441,6 +441,30 @@ describe('what the plan reads it from', () => {
     expect(first).toMatchObject({ kind: 'start_ai', checkId: 'check-1' });
   });
 
+  it('advises no search in a place the newer counts say is empty', () => {
+    const website = {
+      ...full.website!,
+      listedAt: day('2026-12-10'),
+      measuredAt: day('2026-12-13'),
+      numbers: {
+        keywords: 3,
+        top3: 0,
+        from4To10: 0,
+        from11To20: 0,
+        from21To100: 3,
+        measuredAt: day('2026-12-13'),
+      },
+    };
+    const found = planCandidates({ ...full, website }, NOW);
+
+    expect(
+      found.filter((p) => p.kind === 'page_two').map((p) => p.keyword)
+    ).toEqual(['schedule tiktok']);
+    expect(
+      planDetail({ ...full, website }).searches!.rows.map((p) => p.keyword)
+    ).toEqual(['schedule tiktok', 'old news']);
+  });
+
   const byHand = (domain: string) => ({
     ranks: { ...full.ranks, tracking: false, domain },
   });
@@ -1171,6 +1195,23 @@ describe('the three answers', () => {
         ...stated,
         page: 2,
         closest: null,
+      });
+    });
+
+    // a load whose list failed keeps the older one
+    it('names no search in a place the newer counts say is empty', () => {
+      const list = [
+        search('reels planner', 15, 900),
+        search('longer shorts', 29, 170),
+      ];
+      const older = website({ from11To20: 0 }, list, day('2026-12-10'));
+
+      expect(google({ website: older })).toEqual({
+        kind: 'page',
+        ...stated,
+        date: day('2026-12-10').toISOString(),
+        page: 3,
+        closest: list[1],
       });
     });
 
