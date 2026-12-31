@@ -19,6 +19,7 @@ import {
 } from '@post0/frontend/components/launchpad/use.launchpad';
 import { Post0CopyButton } from '@post0/frontend/components/post0-site/post0-copy-button';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
+import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   LAUNCHPAD_NAME,
   LaunchpadMine,
@@ -62,8 +63,9 @@ const postsFor = ({ name, tagline, description }: Launched, link: string) => ({
 const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
   const posts = postsFor(
     product,
-    `${window.location.origin}/launchpad/${product.slug}`
+    `${window.location.origin}/${product.slug}`
   );
+  const { frontEndUrl } = useVariables();
   const [shown, setShown] = useState<keyof typeof posts>('x');
   const [edits, setEdits] = useState<Record<string, string>>({});
   const text = edits[shown] ?? posts[shown].text;
@@ -117,7 +119,7 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
           className="border-post0-line bg-white hover:bg-post0-hover"
         />
         <Link
-          href="/launches?newPost=true"
+          href={`${frontEndUrl}/launches?newPost=true`}
           target="_blank"
           className={`inline-flex h-9 px-4 text-sm ${pillPrimaryClassName}`}
         >
@@ -135,7 +137,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
   const added = useSearchParams().get('new');
   const mine = useLaunchpadMine();
   const all = useLaunchpadReview(admin);
-  const { remove, review } = useLaunchpadActions();
+  const { remove, review, signOut } = useLaunchpadActions();
   // a second press on the same button is the yes
   const [asked, setAsked] = useState('');
   const [problem, setProblem] = useState('');
@@ -166,7 +168,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
         <span className="block text-[17px] font-[700]">
           {product.state === 'live' || product.state === 'over' ? (
             <Link
-              href={`/launchpad/${product.slug}`}
+              href={`/${product.slug}`}
               className="underline underline-offset-2"
             >
               {product.name}
@@ -244,7 +246,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
         <div>
           <p className="text-[18px]">You have not launched anything yet.</p>
           <Link
-            href="/launchpad/new"
+            href="/new"
             className={`mt-[20px] inline-flex h-[48px] px-[24px] text-[16px] ${pillPrimaryClassName}`}
           >
             Launch your product
@@ -303,6 +305,14 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
           </ul>
         </section>
       )}
+
+      <button
+        type="button"
+        onClick={signOut}
+        className="min-h-[44px] text-[15px] text-post0-muted underline hover:text-post0-ink"
+      >
+        Sign out
+      </button>
     </div>
   );
 };

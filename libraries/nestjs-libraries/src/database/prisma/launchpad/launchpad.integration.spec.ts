@@ -49,7 +49,7 @@ integration('the launch site in PostgreSQL', () => {
     await db.$disconnect();
   });
   beforeEach(async () => {
-    process.env = { ...env, POST0_LAUNCHPAD_ENABLED: 'true' };
+    process.env = { ...env, POST0_LAUNCHPAD_URL: 'https://launch.test' };
     sendEmail.mockReset();
     // everybody shares one list, so every test starts it empty
     await db.launchpadProduct.deleteMany({});

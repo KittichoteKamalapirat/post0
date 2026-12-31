@@ -29,6 +29,7 @@ import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import * as Sentry from '@sentry/nestjs';
 import { NativeAuthDto } from '@post0/nestjs-libraries/dtos/auth/native-auth.dto';
 import { FarcasterProvider } from '@post0/nestjs-libraries/integrations/social/farcaster.provider';
+import { launchpadUrl } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { AttributionService } from '@post0/nestjs-libraries/services/attribution/attribution.service';
 
 @ApiTags('Auth')
@@ -360,6 +361,70 @@ export class AuthController {
     });
 
     return this._authService.oauthLink(provider, { ...query, state });
+  }
+
+  // Signing in on the launch site, which has its own address. The browser asks
+  // here, gets a pass from the app where the account is, and finishes below
+  @Get('/launchpad')
+  launchpadSignIn(
+    @Query('path') path: string,
+    @Res({ passthrough: false }) response: Response
+  ) {
+    if (!launchpadUrl()) {
+      return response.status(404).send();
+    }
+    const state = makeSecureId(32);
+    // only ever a page of the launch site
+    const back = /^\/[\w-]*$/.test(path) ? path : '/';
+    response.cookie('launchpad', `${state}:${back}`, {
+      ...(!process.env.NOT_SECURED ? { secure: true } : {}),
+      httpOnly: true,
+      sameSite: 'lax',
+      // long enough to sign up and confirm the email
+      expires: new Date(Date.now() + 1000 * 60 * 60),
+    });
+    return response.redirect(
+      302,
+      `${process.env.FRONTEND_URL}/launchpad/signin?state=${state}`
+    );
+  }
+
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 60, ttl: 900000 } })
+  @Get('/launchpad/finish')
+  async launchpadFinish(
+    @Req() req: Request,
+    @Query('pass') pass: string,
+    @Res({ passthrough: false }) response: Response
+  ) {
+    if (!launchpadUrl()) {
+      return response.status(404).send();
+    }
+    const [state, back] = String(req.cookies?.launchpad ?? '').split(':');
+    const session = await this._authService.launchpadSession(
+      String(pass),
+      state
+    );
+    response.clearCookie('launchpad');
+    if (!session) {
+      return response.redirect(302, launchpadUrl());
+    }
+    for (const [name, value] of [
+      ['auth', session.jwt],
+      ['showorg', session.organizationId],
+    ]) {
+      response.cookie(name, value, {
+        ...(!process.env.NOT_SECURED
+          ? {
+              secure: true,
+              httpOnly: true,
+              sameSite: 'none',
+            }
+          : {}),
+        expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 365),
+      });
+    }
+    return response.redirect(302, `${launchpadUrl()}${back}`);
   }
 
   @UseGuards(ThrottlerRealIpGuard)

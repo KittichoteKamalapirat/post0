@@ -59,10 +59,10 @@ import {
   LAUNCHPAD_LENGTHS,
   LAUNCHPAD_NAME,
   LAUNCHPAD_PRICES,
+  launchpadUrl,
   LaunchpadPrice,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { LaunchProductDto } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.dto';
-import { siteUrl } from '@post0/nestjs-libraries/emails/email.templates';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
 import {
   auditMaxPages,
@@ -1676,8 +1676,8 @@ export class Post0McpToolsService {
             name: product.name,
             launchesOn: product.week,
             logo: product.logo,
-            pageUrl: `${siteUrl()}/launchpad/${product.slug}`,
-            manageUrl: `${siteUrl()}/launchpad/mine`,
+            pageUrl: `${launchpadUrl()}/${product.slug}`,
+            manageUrl: `${launchpadUrl()}/mine`,
           };
         },
       }),

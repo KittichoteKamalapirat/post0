@@ -6,6 +6,7 @@ import {
   LaunchpadPage,
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
 import { LaunchpadMineList } from '@post0/frontend/components/launchpad/launchpad.mine';
+import { launchpadUrl } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { getSiteAccount } from '@post0/frontend/components/post0-site/site-account';
 
 export const metadata: Metadata = launchpadMetadata(
@@ -17,11 +18,7 @@ export default async function LaunchpadMinePage() {
   assertLaunchpad();
   const account = await getSiteAccount();
   if (!account) {
-    redirect(
-      `/auth?returnUrl=${encodeURIComponent(
-        `${process.env.FRONTEND_URL}/launchpad/mine`
-      )}`
-    );
+    redirect(`${launchpadUrl()}/api/auth/launchpad?path=/mine`);
   }
   return (
     <LaunchpadPage>
