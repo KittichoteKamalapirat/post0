@@ -47,6 +47,10 @@ export const emailParagraph = (html: string) =>
 export const emailLink = (label: string, href: string) =>
   `<a href="${escapeHtml(href)}" target="_blank" style="color:${colors.ink};text-decoration:underline">${escapeHtml(label)}</a>`;
 
+// Words for the reader to copy, with the line breaks they are written with
+export const emailQuote = (text: string) =>
+  `<div style="margin:0 0 14px;padding:14px 16px;border-radius:12px;background:${colors.fill};font-family:${font};font-size:15px;line-height:1.55;color:${colors.ink};text-align:left;word-break:break-word">${escapeHtml(text).replace(/\n/g, '<br />')}</div>`;
+
 const statusPill = (status: EmailStatus, label: string) => {
   const [color, background] =
     status === 'success'

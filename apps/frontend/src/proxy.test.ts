@@ -45,6 +45,16 @@ describe('Marketing and login routing', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
+  it('does not take a word in the text of a post for a login provider', async () => {
+    const response = await proxy(
+      new NextRequest(
+        'https://post0.example/launches?newPost=true&text=google%20settings'
+      )
+    );
+    expect(response.headers.get('location')).toContain('/auth?newPost=true');
+    expect(response.headers.get('location')).not.toContain('provider=');
+  });
+
   it('still processes workspace invitations', async () => {
     vi.stubEnv('IS_GENERAL', 'true');
     vi.mocked(internalFetch).mockResolvedValue(
