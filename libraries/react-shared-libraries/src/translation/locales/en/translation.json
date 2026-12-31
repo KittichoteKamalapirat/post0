@@ -1406,6 +1406,8 @@
   "seo_first_no_ai": "AI checks are not available right now, so we skip them.",
   "seo_first_tools": "Or open one tool:",
   "seo_three_answers": "Your answers",
+  "seo_three_slow": "This is taking longer than usual.",
+  "seo_three_again": "Check again",
   "seo_first_unseen_ai": "We could not see what you already have, so we did not ask AI. Try it in AI search.",
   "seo_first_unseen_google": "We could not see what you already have, so we did not load your Google numbers.",
   "seo_first_no_brand": "We could not tell your brand and questions from your website. Start the check in AI search.",

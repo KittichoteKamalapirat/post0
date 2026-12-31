@@ -6,6 +6,7 @@ import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Chevron } from '@post0/frontend/components/design/result';
 import { Working } from '@post0/frontend/components/design/working';
 import { RowLink } from '@post0/frontend/components/seo/seo.insights';
+import { RowButton } from '@post0/frontend/components/design/primitives';
 import {
   marketLabel,
   seoDate,
@@ -632,7 +633,9 @@ export const SeoAnswers: FC<{
   run: SeoFirstRun | null;
   onChanged: () => unknown;
   onShowWebsite: ShowWebsite;
-}> = ({ plan, run, onChanged, onShowWebsite }) => {
+  // given once a running check is no longer asked about
+  onCheckAgain?: () => unknown;
+}> = ({ plan, run, onChanged, onShowWebsite, onCheckAgain }) => {
   const t = useT();
   const short = useShortAnswers();
   const sentences = useSentences();
@@ -750,6 +753,16 @@ export const SeoAnswers: FC<{
         </p>
       )}
       {!!run?.step && <Working key={run.step} steps={[working[run.step]]} />}
+      {!!onCheckAgain && (
+        <div className="flex flex-wrap items-center gap-[10px]">
+          <p role="status" className="text-[13px] text-post0-muted">
+            {t('seo_three_slow', 'This is taking longer than usual.')}
+          </p>
+          <RowButton onClick={() => void onCheckAgain()}>
+            {t('seo_three_again', 'Check again')}
+          </RowButton>
+        </div>
+      )}
       <p className="text-[15px] text-post0-muted">
         {t('seo_three_hint', 'Tap an answer to see what to do.')}
       </p>

@@ -1350,7 +1350,13 @@ export const SeoTrendCards: FC<{
 }> = ({ run, setRun, mounted }) => {
   const t = useT();
   const { data, error, mutate } = useSeoTrends();
-  const { data: plan, error: planError, mutate: mutatePlan } = useSeoPlan();
+  const {
+    data: plan,
+    error: planError,
+    mutate: mutatePlan,
+    stopped,
+    again,
+  } = useSeoPlan();
   const {
     data: checks,
     error: checksError,
@@ -1363,9 +1369,11 @@ export const SeoTrendCards: FC<{
   // check that was cut off is closed when the list is. Each is polled only
   // while its data is read here, and one that is over is in the plan at once
   const { data: check } = useSeoCheck(
-    verdicts?.ai.kind === 'checking' ? verdicts.ai.checkId : null
+    verdicts?.ai.kind === 'checking' && !stopped ? verdicts.ai.checkId : null
   );
-  const { data: audits } = useSeoAudits(verdicts?.site.kind === 'checking');
+  const { data: audits } = useSeoAudits(
+    verdicts?.site.kind === 'checking' && !stopped
+  );
   const collected = !!check && check.status !== 'running';
   const listed = !!audits && !audits.audits.some((p) => p.status === 'running');
   useEffect(() => {
@@ -1454,6 +1462,7 @@ export const SeoTrendCards: FC<{
           run={run}
           onChanged={() => mutatePlan()}
           onShowWebsite={(otherCountry) => show('website', otherCountry)}
+          onCheckAgain={stopped ? again : undefined}
         />
       ) : (
         <LoadFailed

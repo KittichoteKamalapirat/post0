@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import type {
@@ -58,18 +58,51 @@ export const useSeoTrends = () => {
 };
 
 // this week's plan of the overview, and the lists behind its numbers
+const checking = ({ verdicts }: SeoPlan) =>
+  [verdicts.ai, verdicts.google, verdicts.site].some(
+    (p) => p.kind === 'checking'
+  );
+
+// How often a running check is asked about, and for how long: often at first,
+// then less, and after ten minutes no more. An answer can stay out for a day
+const WAITS = [
+  { every: 5000, lasts: 2 * 60 * 1000 },
+  { every: 30000, lasts: 8 * 60 * 1000 },
+];
+
 export const useSeoPlan = () => {
   const load = useLoad();
-  return useSWR<SeoPlan>('/seo/plan', load, {
-    // its three answers change as the checks behind them finish
-    refreshInterval: (plan) =>
-      plan &&
-      [plan.verdicts.ai, plan.verdicts.google, plan.verdicts.site].some(
-        (p) => p.kind === 'checking'
-      )
-        ? 5000
-        : 0,
-  });
+  const [stage, setStage] = useState(0);
+  const [every, setEvery] = useState(0);
+  // its three answers change as the checks behind them finish
+  const read = useSWR<SeoPlan>('/seo/plan', load, { refreshInterval: every });
+  const waiting = !!read.data && checking(read.data);
+  const wait = waiting ? WAITS[stage] : undefined;
+
+  useEffect(() => {
+    setEvery(wait?.every ?? 0);
+    if (!waiting) {
+      setStage(0);
+      return;
+    }
+    if (!wait) {
+      return;
+    }
+    const timer = setTimeout(() => setStage(stage + 1), wait.lasts);
+    return () => clearTimeout(timer);
+  }, [waiting, stage, wait]);
+
+  return {
+    data: read.data,
+    error: read.error,
+    mutate: read.mutate,
+    // still running, and no longer asked about
+    stopped: waiting && !wait,
+    again: () => {
+      setStage(0);
+      return read.mutate();
+    },
+  };
 };
 
 // the packs of extra credits on sale, and what was bought before

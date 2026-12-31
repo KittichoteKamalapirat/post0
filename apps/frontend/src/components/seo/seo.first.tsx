@@ -156,6 +156,9 @@ export const useSeoFirstRun = (
   // the start of a question is over, whether it was made or not. Read first, so
   // the answer goes from waiting to what the server says
   const over = async (question: SeoQuestion, problem?: string) => {
+    if (!mounted.current) {
+      return;
+    }
     await refresh();
     setRun(
       (run) =>
