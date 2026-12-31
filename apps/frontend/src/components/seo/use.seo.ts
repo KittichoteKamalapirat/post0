@@ -60,7 +60,16 @@ export const useSeoTrends = (wanted = true) => {
 // this week's plan of the overview, and the lists behind its numbers
 export const useSeoPlan = () => {
   const load = useLoad();
-  return useSWR<SeoPlan>('/seo/plan', load);
+  return useSWR<SeoPlan>('/seo/plan', load, {
+    // its three answers change as the checks behind them finish
+    refreshInterval: (plan) =>
+      plan &&
+      [plan.verdicts.ai, plan.verdicts.google, plan.verdicts.site].some(
+        (p) => p.kind === 'checking'
+      )
+        ? 5000
+        : 0,
+  });
 };
 
 // the packs of extra credits on sale, and what was bought before
@@ -71,9 +80,10 @@ export const useSeoCreditPacks = () => {
 
 // The server fetches new answers only when a running check is read, so the
 // page has to keep asking
-export const useSeoCheck = (id: string) => {
+export const useSeoCheck = (id: string | null) => {
   const load = useLoad();
-  return useSWR<SeoCheck>(`/seo/checks/${encodeURIComponent(id)}`, load, {
+  const path = id ? `/seo/checks/${encodeURIComponent(id)}` : null;
+  return useSWR<SeoCheck>(path, load, {
     refreshInterval: (check) => (check?.status === 'running' ? 10000 : 0),
     shouldRetryOnError: (error: Error) => error.message !== '404',
   });
@@ -97,9 +107,9 @@ export const useSeoRankTracker = () => {
 };
 
 // A full check runs in the background, so the page keeps asking until it is over
-export const useSeoAudits = () => {
+export const useSeoAudits = (wanted = true) => {
   const load = useLoad();
-  return useSWR<SeoAuditList>('/seo/audits', load, {
+  return useSWR<SeoAuditList>(wanted ? '/seo/audits' : null, load, {
     refreshInterval: (data) =>
       data?.audits.some((p) => p.status === 'running') ? 3000 : 0,
   });

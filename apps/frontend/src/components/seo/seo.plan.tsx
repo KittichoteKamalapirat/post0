@@ -3,6 +3,7 @@
 import 'reflect-metadata';
 import { FC, ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import clsx from 'clsx';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { useVariables } from '@post0/react/helpers/variable.context';
@@ -29,7 +30,6 @@ import { plain } from '@post0/frontend/components/seo/seo.weekly';
 import {
   SEO_AUDIT_KINDS,
   SEO_RANK_DEPTH,
-  SeoPlan,
   SeoPlanDetail,
   SeoPlanItem,
   SeoPlanResult,
@@ -460,12 +460,12 @@ const Said: FC<{ text?: string }> = ({ text }) =>
 
 const Actions: FC<{
   items: SeoPlanItem[];
-  // the first three are counted
-  numbered?: boolean;
+  // the step of an answer, which says its area already and sits under a heading
+  single?: boolean;
   saving: boolean;
   onDone: (key: string, name: string) => void;
   onShowWebsite: () => void;
-}> = ({ items, numbered, saving, onDone, onShowWebsite }) => {
+}> = ({ items, single, saving, onDone, onShowWebsite }) => {
   const t = useT();
   const text = usePlanText();
   const sources = {
@@ -474,28 +474,28 @@ const Actions: FC<{
     site: t('seo_website', 'Website'),
   };
   const done = t('seo_plan_done', 'Done');
+  const Title = single ? 'h4' : 'h3';
 
   return (
-    <ol className={numbered ? rowsClassName : 'divide-y divide-post0-hair'}>
-      {items.map((item, index) => {
+    <ol className="divide-y divide-post0-hair">
+      {items.map((item) => {
         const { title, why } = text(item);
         return (
           <li
             key={item.key}
-            className="flex flex-col items-start gap-[8px] py-[14px] [overflow-wrap:anywhere]"
+            className={clsx(
+              'flex flex-col items-start gap-[8px] [overflow-wrap:anywhere]',
+              !single && 'py-[14px]'
+            )}
           >
-            <span className="inline-flex items-center h-[22px] px-[8px] rounded-full bg-post0-fill text-[12px] font-[600] text-post0-muted">
-              {sources[item.source]}
-            </span>
-            <h3 className="flex gap-[6px] text-[16px] leading-[1.35] font-[600]">
-              {numbered && (
-                // the row wraps long words anywhere, never the number
-                <span aria-hidden="true" className="shrink-0">
-                  {index + 1}.
-                </span>
-              )}
-              <span>{title}</span>
-            </h3>
+            {!single && (
+              <span className="inline-flex items-center h-[22px] px-[8px] rounded-full bg-post0-fill text-[12px] font-[600] text-post0-muted">
+                {sources[item.source]}
+              </span>
+            )}
+            <Title className="text-[16px] leading-[1.35] font-[600]">
+              {title}
+            </Title>
             <p className="text-[14px] leading-[1.45] text-post0-muted">{why}</p>
             <div className="flex flex-wrap gap-[8px] pt-[2px]">
               <Start item={item} title={title} onShowWebsite={onShowWebsite} />
@@ -520,59 +520,107 @@ const Actions: FC<{
   );
 };
 
-export const SeoPlanCard: FC<{
-  plan: SeoPlan;
+// The one next step of an answer. What was marked done here can be taken back
+// here
+export const SeoPlanStep: FC<{
+  item: SeoPlanItem | undefined;
+  results: SeoPlanResult[];
+  // where to go when there is no step
+  more: ReactNode;
   onChanged: () => unknown;
   onShowWebsite: () => void;
-}> = ({ plan: { next, more }, onChanged, onShowWebsite }) => {
+}> = ({ item, results, more, onChanged, onShowWebsite }) => {
+  const t = useT();
+  const text = usePlanText();
+  const { done, undo, saving, error, heading, said } = useDone(onChanged);
+  const [marked, setMarked] = useState<string | null>(null);
+  const taken = results.find((p) => p.item.key === marked);
+  const undoText = t('seo_plan_undo', 'Undo');
+
+  return (
+    <div className="flex flex-col gap-[8px] border-t border-post0-hair pt-[12px]">
+      <h3
+        ref={heading}
+        tabIndex={-1}
+        className={`text-[13px] font-[600] text-post0-muted ${headingClassName}`}
+      >
+        {t('seo_three_step', 'Your next step')}
+      </h3>
+      <Said text={said} />
+      {!!taken && (
+        <RowButton
+          className="self-start"
+          aria-label={t('listening_action_for', '{{action}}: {{name}}', {
+            action: undoText,
+            name: text(taken.item).title,
+            interpolation: plain,
+          })}
+          disabled={saving}
+          onClick={() => {
+            setMarked(null);
+            undo(taken.id, text(taken.item).title);
+          }}
+        >
+          {undoText}
+        </RowButton>
+      )}
+      {item ? (
+        <Actions
+          items={[item]}
+          single
+          saving={saving}
+          onDone={(key, name) => {
+            setMarked(key);
+            done(key, name);
+          }}
+          onShowWebsite={onShowWebsite}
+        />
+      ) : (
+        <>
+          <p className="text-[14px] text-post0-muted">
+            {t('seo_three_no_step', 'Nothing to do here right now.')}
+          </p>
+          {more}
+        </>
+      )}
+      <Problem text={error} />
+    </div>
+  );
+};
+
+// the advice that is not the step of an answer
+export const SeoMoreIdeas: FC<{
+  items: SeoPlanItem[];
+  onChanged: () => unknown;
+  onShowWebsite: () => void;
+}> = ({ items, onChanged, onShowWebsite }) => {
   const t = useT();
   const { done, saving, error, heading, said } = useDone(onChanged);
-  const title = t('seo_plan_title', "This week's plan");
-  const actions = { saving, onDone: done, onShowWebsite };
+  const title = t('seo_three_more', 'More ideas');
+
+  if (!items.length && !said) {
+    return null;
+  }
 
   return (
     <section aria-label={title} className={cardClassName}>
-      <div className="flex flex-col gap-[2px]">
-        <h2
-          ref={heading}
-          tabIndex={-1}
-          className={`text-[20px] font-[700] tracking-[-0.01em] ${headingClassName}`}
-        >
-          {title}
-        </h2>
-        <Said text={said} />
-        {!!next.length && (
-          <p className="text-[13px] text-post0-muted">
-            {t(
-              'seo_plan_intro',
-              '{{count}} things, biggest effect first. Each one starts in Post0.',
-              { count: next.length }
-            )}
-          </p>
-        )}
-      </div>
-      {next.length ? (
-        <Actions items={next} numbered {...actions} />
-      ) : (
-        <p className="text-[13px] text-post0-muted">
-          {t(
-            'seo_plan_empty',
-            'You are through this list. New ideas show here as your numbers change.'
-          )}
-        </p>
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className={`text-[15px] font-[600] ${headingClassName}`}
+      >
+        {title}
+      </h2>
+      <Said text={said} />
+      {!!items.length && (
+        <Actions
+          items={items}
+          saving={saving}
+          onDone={done}
+          onShowWebsite={onShowWebsite}
+        />
       )}
       <Problem text={error} />
-      {!!more.length && (
-        <Folds>
-          <Fold
-            title={t('seo_plan_more', '{{count}} more ideas', {
-              count: more.length,
-            })}
-          >
-            <Actions items={more} {...actions} />
-          </Fold>
-        </Folds>
-      )}
     </section>
   );
 };

@@ -1,16 +1,23 @@
 'use client';
 
 import 'reflect-metadata';
-import { FC, FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  Dispatch,
+  FC,
+  FormEvent,
+  ReactNode,
+  SetStateAction,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import clsx from 'clsx';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Button } from '@post0/react/form/button';
 import { Input } from '@post0/react/form/input';
 import {
-  pillOutlineClassName,
   RowButton,
-  SettingsHeader,
   Skeleton,
   Switch,
 } from '@post0/frontend/components/design/primitives';
@@ -25,13 +32,25 @@ import {
   SeoWebsiteLoaded,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
+  useSeoAudits,
+  useSeoCheck,
+  useSeoOverview,
   useSeoPlan,
   useSeoTrends,
 } from '@post0/frontend/components/seo/use.seo';
 import {
+  answerSteps,
+  SeoAnswers,
+} from '@post0/frontend/components/seo/seo.answers';
+import {
+  SeoFirstRun,
+  SeoFirstVisit,
+  useSeoFirstRun,
+} from '@post0/frontend/components/seo/seo.first';
+import {
   figure,
   SeoClosest,
-  SeoPlanCard,
+  SeoMoreIdeas,
   SeoPlanResults,
   SeoPositions,
   SeoProblems,
@@ -1284,15 +1303,39 @@ const Numbers: FC<{
 // counts the times each card was asked for, which moves focus to it
 const NOT_ASKED = { ai: 0, ranks: 0, website: 0 };
 
-// the plan first, then the numbers, and what is behind them one press away
-export const SeoTrendCards: FC = () => {
+// Three questions and their answers, the numbers and tools one press away. A
+// workspace with nothing checked is asked for its website and nothing else
+export const SeoTrendCards: FC<{
+  run: SeoFirstRun | null;
+  setRun: Dispatch<SetStateAction<SeoFirstRun | null>>;
+}> = ({ run, setRun }) => {
   const t = useT();
   const { data, error, mutate } = useSeoTrends();
   const { data: plan, error: planError, mutate: mutatePlan } = useSeoPlan();
+  const { data: checks, mutate: mutateChecks } = useSeoOverview();
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(NOT_ASKED);
+  const verdicts = plan?.verdicts;
+  // the answers of a running check are fetched when it is read, and a website
+  // check that was cut off is closed when the list is
+  useSeoCheck(verdicts?.ai.kind === 'checking' ? verdicts.ai.checkId : null);
+  useSeoAudits(verdicts?.site.kind === 'checking');
+  const begin = useSeoFirstRun(setRun, () =>
+    Promise.all([mutatePlan(), mutate(), mutateChecks()])
+  );
+  // what finished shows in the numbers too
+  const state =
+    verdicts &&
+    `${verdicts.ai.kind} ${verdicts.google.kind} ${verdicts.site.kind}`;
+  const before = useRef(state);
+  useEffect(() => {
+    if (before.current && before.current !== state) {
+      void mutate();
+    }
+    before.current = state;
+  }, [state, mutate]);
 
-  if (!data) {
+  if (!data || (!plan && !planError)) {
     return error ? (
       <LoadFailed
         text={t('seo_overview_load_failed', 'Could not load the overview.')}
@@ -1302,8 +1345,18 @@ export const SeoTrendCards: FC = () => {
       <div className="flex flex-col gap-[16px]" aria-busy="true">
         <Skeleton className="h-[40px]" />
         <Skeleton className="h-[240px] rounded-[12px]" />
-        <Skeleton className="h-[240px] rounded-[12px]" />
       </div>
+    );
+  }
+
+  if (verdicts && !verdicts.started && !run?.step) {
+    return (
+      <SeoFirstVisit
+        data={data}
+        checks={checks}
+        problems={run?.skipped}
+        onStart={begin}
+      />
     );
   }
 
@@ -1315,69 +1368,93 @@ export const SeoTrendCards: FC = () => {
     setOpen(true);
     setAsked({ ...asked, [card]: asked[card] + 1 });
   };
+  // the advice that is not the step of an answer
+  const steps = plan && Object.values(answerSteps(plan, run?.waiting));
+  const ideas = plan
+    ? [...plan.next, ...plan.more].filter((p) => !steps!.includes(p))
+    : [];
+  const tools = [
+    ['ai', t('seo_tab_ai', 'AI search')],
+    ['keywords', t('seo_tab_keywords', 'Keyword ideas')],
+    ['ranks', t('seo_tab_ranks', 'Google rank')],
+    ['site', t('seo_tab_site', 'Site check')],
+  ];
 
   return (
     <>
-      <SettingsHeader
-        description={t(
-          'seo_overview_description',
-          'How your website is doing in AI search and on Google, over time.'
-        )}
-        action={<CreditsLeft credits={data.credits} />}
-      />
       {plan ? (
-        <>
-          <SeoPlanCard
-            plan={plan}
-            onChanged={() => mutatePlan()}
-            onShowWebsite={() => show('website')}
-          />
-          <SeoPlanResults results={plan.done} onChanged={() => mutatePlan()} />
-        </>
-      ) : planError ? (
+        <SeoAnswers
+          plan={plan}
+          run={run}
+          onChanged={() => mutatePlan()}
+          onShowWebsite={() => show('website')}
+        />
+      ) : (
         <LoadFailed
           text={t('seo_plan_load_failed', 'Could not load your plan.')}
           onRetry={() => mutatePlan()}
         />
-      ) : (
-        <div aria-busy="true">
-          <Skeleton className="h-[240px] rounded-[12px]" />
-        </div>
       )}
-      <Numbers data={data} questions={plan?.detail.ai} onShow={show} />
       <button
         type="button"
         aria-expanded={open}
         onClick={toggle}
-        className={`${pillOutlineClassName} inline-flex self-start min-h-[44px] px-[16px] text-[14px]`}
+        className="self-start min-h-[44px] text-[14px] font-[600] text-post0-muted underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
       >
         {open
-          ? t('seo_plan_hide', 'Hide the keywords and update settings')
-          : t('seo_plan_see', 'See the keywords and update settings')}
+          ? t('seo_three_hide_all', 'Hide all tools and numbers')
+          : t('seo_three_see_all', 'See all tools and numbers')}
       </button>
       {open && (
-        <div className="grid grid-cols-2 items-start gap-[16px] mobile:grid-cols-1">
-          <AiCard
-            ai={data.ai}
-            credits={data.credits}
-            questions={plan?.detail.ai}
-            asked={asked.ai}
-          />
-          <RankCard
-            ranks={data.ranks}
-            credits={data.credits}
-            positions={plan?.detail.ranks}
-            asked={asked.ranks}
-          />
-          <WebsiteCard
-            website={data.website}
-            credits={data.credits}
-            searches={plan?.detail.searches}
-            asked={asked.website}
-            onChanged={() => Promise.all([mutate(), mutatePlan()])}
-          />
-          <AuditCard audit={data.audit} problems={plan?.detail.audit} />
-        </div>
+        <>
+          <CreditsLeft credits={data.credits} />
+          <nav
+            aria-label={t('seo_tabs', 'SEO tools')}
+            className="flex flex-wrap gap-[8px]"
+          >
+            {tools.map(([tab, name]) => (
+              <RowLink key={tab} href={`/seo?tab=${tab}`}>
+                {name}
+              </RowLink>
+            ))}
+          </nav>
+          {!!plan && (
+            <>
+              <SeoMoreIdeas
+                items={ideas}
+                onChanged={() => mutatePlan()}
+                onShowWebsite={() => show('website')}
+              />
+              <SeoPlanResults
+                results={plan.done}
+                onChanged={() => mutatePlan()}
+              />
+            </>
+          )}
+          <Numbers data={data} questions={plan?.detail.ai} onShow={show} />
+          <div className="grid grid-cols-2 items-start gap-[16px] mobile:grid-cols-1">
+            <AiCard
+              ai={data.ai}
+              credits={data.credits}
+              questions={plan?.detail.ai}
+              asked={asked.ai}
+            />
+            <RankCard
+              ranks={data.ranks}
+              credits={data.credits}
+              positions={plan?.detail.ranks}
+              asked={asked.ranks}
+            />
+            <WebsiteCard
+              website={data.website}
+              credits={data.credits}
+              searches={plan?.detail.searches}
+              asked={asked.website}
+              onChanged={() => Promise.all([mutate(), mutatePlan()])}
+            />
+            <AuditCard audit={data.audit} problems={plan?.detail.audit} />
+          </div>
+        </>
       )}
     </>
   );

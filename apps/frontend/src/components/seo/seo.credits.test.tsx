@@ -406,7 +406,8 @@ it('does not pull a buyer back from the tab they have moved to', async () => {
   show();
   await screen.findByText('Adding your extra credits...');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Google rank' }));
+  // the overview has no tabs, a link there leads on
+  act(() => nav.go('/seo?tab=ranks'));
   await act(async () => answer());
 
   expect(nav.replaced).toEqual([]);

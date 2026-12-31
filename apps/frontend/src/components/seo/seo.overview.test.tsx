@@ -1023,7 +1023,10 @@ describe('the three answers', () => {
     );
     // no advice from before the check that is running
     expect(block.queryByRole('heading', { name: COMPARE })).toBeNull();
-    expect(screen.getByText('acme.com · Checked today')).toBeTruthy();
+    // the date of the newest answer that is in
+    expect(
+      screen.getByText(`acme.com · Checked ${day('2026-12-22T09:00:00.000Z')}`)
+    ).toBeTruthy();
   });
 
   it('advises nothing about another website or brand', async () => {
