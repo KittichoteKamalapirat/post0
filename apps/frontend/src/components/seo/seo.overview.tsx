@@ -1317,10 +1317,20 @@ export const SeoTrendCards: FC<{
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(NOT_ASKED);
   const verdicts = plan?.verdicts;
-  // the answers of a running check are fetched when it is read, and a website
-  // check that was cut off is closed when the list is
-  useSeoCheck(verdicts?.ai.kind === 'checking' ? verdicts.ai.checkId : null);
-  useSeoAudits(verdicts?.site.kind === 'checking');
+  // The answers of a running check are fetched when it is read, and a website
+  // check that was cut off is closed when the list is. Each is polled only
+  // while its data is read here, and one that is over is in the plan at once
+  const { data: check } = useSeoCheck(
+    verdicts?.ai.kind === 'checking' ? verdicts.ai.checkId : null
+  );
+  const { data: audits } = useSeoAudits(verdicts?.site.kind === 'checking');
+  const collected = !!check && check.status !== 'running';
+  const listed = !!audits && !audits.audits.some((p) => p.status === 'running');
+  useEffect(() => {
+    if (collected || listed) {
+      void mutatePlan();
+    }
+  }, [collected, listed, mutatePlan]);
   const begin = useSeoFirstRun(setRun, () =>
     Promise.all([mutatePlan(), mutate(), mutateChecks()])
   );
