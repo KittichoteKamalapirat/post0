@@ -2,8 +2,10 @@ import { FC } from 'react';
 import Link from 'next/link';
 import {
   LaunchpadLogo,
+  launchpadCardClassName,
   launchpadDay,
-  launchpadOutlineClassName,
+  launchpadHeadingClassName,
+  launchpadButtonClassName,
   launchpadTitleClassName,
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
 import { LaunchpadVote } from '@post0/frontend/components/launchpad/launchpad.vote';
@@ -15,7 +17,7 @@ import {
 
 // Makers wrote these addresses, so search engines are told that we did not
 const linkProps = { target: '_blank', rel: 'ugc noopener' };
-const linkClassName = 'font-[600] underline underline-offset-2';
+const linkClassName = 'font-[800] underline underline-offset-2';
 
 export const LaunchpadProduct: FC<{
   product: LaunchpadProductView & { open: boolean };
@@ -69,10 +71,10 @@ export const LaunchpadProduct: FC<{
   ].filter(({ value }) => value);
 
   return (
-    <div className="mx-auto max-w-[760px] px-[16px] pb-[72px] pt-[12px] [overflow-wrap:anywhere]">
+    <div className="mx-auto max-w-[760px] px-[16px] pb-[48px] pt-[12px] [overflow-wrap:anywhere]">
       <Link
         href={product.open ? '/' : `/?week=${product.week}`}
-        className="inline-flex min-h-[44px] items-center text-[16px] font-[600]"
+        className="inline-flex min-h-[44px] items-center text-[16px] font-[700]"
       >
         ‹ {product.open ? 'This week' : `Week of ${launchpadDay(product.week)}`}
       </Link>
@@ -100,7 +102,7 @@ export const LaunchpadProduct: FC<{
         )}
         <a
           href={product.url}
-          className={`flex h-[52px] min-w-[150px] flex-1 px-[24px] text-[16px] ${launchpadOutlineClassName}`}
+          className={`flex h-[52px] min-w-[150px] flex-1 px-[24px] text-[16px] ${launchpadButtonClassName}`}
           {...linkProps}
         >
           Visit site
@@ -109,7 +111,9 @@ export const LaunchpadProduct: FC<{
       <p className="mt-[28px] max-w-[60ch] whitespace-pre-line text-[17px] leading-[1.55]">
         {product.description}
       </p>
-      <dl className="mt-[24px] grid grid-cols-[auto_1fr] gap-x-[24px] gap-y-[8px] text-[16px]">
+      <dl
+        className={`mt-[24px] grid grid-cols-[auto_1fr] gap-x-[24px] gap-y-[8px] p-[18px] text-[16px] ${launchpadCardClassName}`}
+      >
         {facts.map(({ name, value }) => (
           <div key={name} className="contents">
             <dt className="text-post0-muted">{name}</dt>
@@ -121,12 +125,12 @@ export const LaunchpadProduct: FC<{
         <img
           src={product.picture}
           alt={`${product.name} in a picture`}
-          className="mt-[32px] w-full rounded-[2px] border border-post0-line"
+          className="mt-[32px] w-full rounded-[22px] border-[6px] border-white"
         />
       )}
       {!!product.story && (
         <section className="mt-[32px]">
-          <h2 className="text-[20px] font-[800] tracking-[-0.02em]">
+          <h2 className={`text-[21px] ${launchpadHeadingClassName}`}>
             Why it was made
           </h2>
           <p className="mt-[8px] max-w-[60ch] whitespace-pre-line text-[17px] leading-[1.55]">

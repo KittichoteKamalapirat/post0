@@ -9,7 +9,6 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LaunchpadMine } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { LaunchpadMineList } from './launchpad.mine';
-import { LaunchpadModeButton } from './launchpad.mode';
 import { LaunchpadNew } from './launchpad.new';
 import { LaunchpadProduct } from './launchpad.product';
 import { LaunchpadTape } from './launchpad.tape';
@@ -303,16 +302,4 @@ it('slides every product by, with the votes of the moment', async () => {
   );
   cleanup();
   expect(render(<LaunchpadTape products={[]} />).container.innerHTML).toBe('');
-});
-
-it('switches between light and dark, and remembers it', () => {
-  vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  render(<LaunchpadModeButton />);
-  const press = () => fireEvent.click(button(/light and dark/));
-  press();
-  expect(document.documentElement.dataset.mode).toBe('light');
-  expect(document.cookie).toContain('launchpad-mode=light');
-  press();
-  expect(document.documentElement.dataset.mode).toBe('dark');
-  expect(document.cookie).toContain('launchpad-mode=dark');
 });

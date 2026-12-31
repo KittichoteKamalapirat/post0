@@ -13,9 +13,9 @@ type Listed = Pick<LaunchpadProductView, 'id' | 'name' | 'votes'>;
 const TapeItem: FC<{ product: Listed }> = ({ product }) => {
   const { votes } = useLaunchpadVotes(product);
   return (
-    <span className="whitespace-nowrap px-[12px] py-[9px]">
+    <span className="whitespace-nowrap px-[13px] py-[8px]">
       {product.name}{' '}
-      <b className="ms-[3px] tabular-nums text-[color:var(--launchpad-note)]">
+      <b className="ms-[3px] font-[800] tabular-nums text-post0-accent">
         <span className="text-[10px]">▲</span> {votes}
       </b>
     </span>
@@ -31,7 +31,7 @@ export const LaunchpadTape: FC<{ products: Listed[] }> = ({ products }) => {
   return (
     <div
       aria-hidden="true"
-      className="overflow-hidden border-y border-post0-line bg-post0-fill text-[14px]"
+      className="overflow-hidden bg-white text-[15px] font-[700] text-[color:var(--launchpad-sea)]"
     >
       <div
         className="launchpad-tape flex w-max"
