@@ -941,6 +941,27 @@ describe('the three answers', () => {
     ).toBeTruthy();
   });
 
+  it('writes a large number as the rest of the page does', async () => {
+    servePlan({
+      verdicts: answers({
+        google: {
+          kind: 'page',
+          market: 'gb',
+          searches: 1240,
+          page: 2,
+          closest: { keyword: 'longer shorts', position: 14, volume: 1300 },
+          date: '2026-12-22T09:00:00.000Z',
+        },
+      }),
+    });
+    show();
+
+    const block = await answer(GOOGLE);
+
+    expect(block.getByText(/you show up for 1,240 searches/)).toBeTruthy();
+    expect(block.getByText(/with 1,300 searches a month/)).toBeTruthy();
+  });
+
   it('dates what is older than a week', async () => {
     show();
 
