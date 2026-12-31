@@ -146,6 +146,9 @@ export async function proxy(request: NextRequest) {
     // Public page that stays out of the sitemap: it answers 404 unless
     // POST0_AGENT_PAGE_ENABLED is on (src/app/(app)/agent/page.tsx).
     nextUrl.pathname === '/agent' ||
+    // The launch site, the same way with POST0_LAUNCHPAD_ENABLED.
+    nextUrl.pathname === '/launchpad' ||
+    nextUrl.pathname.startsWith('/launchpad/') ||
     // Public marketing pages, also listed in src/app/sitemap.ts.
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||

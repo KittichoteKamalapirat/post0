@@ -14,6 +14,7 @@ export const getSiteAccount = cache(async () => {
       initial: (user.name?.trim() || user.email || '?')
         .slice(0, 1)
         .toUpperCase(),
+      admin: user.admin === true,
       dashboard: process.env.IS_GENERAL ? '/launches' : '/analytics',
     };
   } catch {

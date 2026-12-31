@@ -66,6 +66,7 @@ import { Post0BatchesController } from '@post0/backend/api/routes/post0-batches.
 import { StripeController } from '@post0/backend/api/routes/stripe.controller';
 import { SeoController } from '@post0/backend/api/routes/seo.controller';
 import { LeagueController } from '@post0/backend/api/routes/league.controller';
+import { LaunchpadController } from '@post0/backend/api/routes/launchpad.controller';
 import { ListenersController } from '@post0/backend/api/routes/listeners.controller';
 
 const authenticatedController = [
@@ -96,6 +97,7 @@ const authenticatedController = [
   SeoController,
   ListenersController,
   LeagueController,
+  LaunchpadController,
 ];
 
 // What a guest workspace may call, every other authenticated controller is

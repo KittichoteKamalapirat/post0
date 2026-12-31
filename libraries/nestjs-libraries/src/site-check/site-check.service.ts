@@ -92,8 +92,9 @@ export class SiteCheckService {
     }
   }
 
-  // also how other tools on the site read a website a visitor typed
-  address(text: string) {
+  // also how other tools on the site read a website a visitor typed. Some
+  // pages are told apart by their query (`search`), like an app on Google Play
+  address(text: string, search = false) {
     const value = text.trim();
     let url: URL | undefined;
     try {
@@ -109,7 +110,9 @@ export class SiteCheckService {
         400
       );
     }
-    url.search = '';
+    if (!search) {
+      url.search = '';
+    }
     url.hash = '';
     return url;
   }
@@ -213,6 +216,17 @@ export class SiteCheckService {
       );
     }
     return page;
+  }
+
+  // Just the page, without a check, for a form that is filled in from it
+  async visit(address: string) {
+    const start = this.address(address, true);
+    await this.countVisit(start.hostname);
+    const { url, headers, body } = await this.page(start);
+    if (url.hostname !== start.hostname) {
+      await this.countVisit(url.hostname);
+    }
+    return { url, page: readPage(body, headers.get('content-type')) };
   }
 
   private async run(start: URL): Promise<SiteCheckResult> {
