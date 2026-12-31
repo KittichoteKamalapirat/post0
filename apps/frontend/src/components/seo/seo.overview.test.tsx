@@ -103,7 +103,6 @@ const month = (value: string, keywords: number, visits: number) => ({
 });
 
 const nothing = (patch: Partial<SeoTrends> = {}): SeoTrends => ({
-  hasData: false,
   credits: { left: 300, limit: 300, monthly: true },
   ai: { brand: null, points: [], change: NONE, paused: null },
   ranks: { domain: null, points: [], change: NONE, paused: null },
@@ -162,7 +161,6 @@ const website = (
 
 const full = (patch: Partial<SeoTrends> = {}): SeoTrends =>
   nothing({
-    hasData: true,
     ai: {
       brand: 'Acme',
       points: [
@@ -1361,6 +1359,45 @@ describe('the three answers', () => {
     ).toBeTruthy();
     expect(
       site.getByRole('heading', { name: 'Title is too long' })
+    ).toBeTruthy();
+  });
+
+  const counted = { market: 'gb' as const, date: '2026-12-27T09:00:00.000Z' };
+  const GOOGLE_UK = 'Google, United Kingdom (English):';
+
+  it.each([
+    [
+      { kind: 'page_one', searches: 1, top10: 1 },
+      `${GOOGLE_UK} you show up for 1 search, and it is on page 1.`,
+    ],
+    [
+      { kind: 'page_one', searches: 5, top10: 5 },
+      `${GOOGLE_UK} you show up for 5 searches, all of them on page 1.`,
+    ],
+    [
+      { kind: 'page', searches: 1, page: 2, closest: null },
+      `${GOOGLE_UK} you show up for 1 search, and it is not on page 1.`,
+    ],
+    [
+      { kind: 'beyond', searches: 1 },
+      `${GOOGLE_UK} you show up for 1 search, and it is not on the first 2 pages.`,
+    ],
+    [
+      { kind: 'tracked', weekly: true, checked: 1, top10: 1, best: null },
+      `${GOOGLE_UK} we looked at the 1 search you track. You are on page 1 for it.`,
+    ],
+    [
+      { kind: 'tracked', weekly: true, checked: 1, top10: 0, best: null },
+      `${GOOGLE_UK} we looked at the 1 search you track. We did not find your website for it. We looked at the first 30 results.`,
+    ],
+  ] as const)('counts one and all in plain words, %j', async (found, said) => {
+    servePlan({
+      verdicts: answers({ google: { ...counted, ...found } }),
+    });
+    show();
+
+    expect(
+      (await answer(GOOGLE)).getByText(said, { exact: false })
     ).toBeTruthy();
   });
 

@@ -200,7 +200,6 @@ describe('the SEO overview', () => {
     const { service } = setup();
 
     expect(await service.get('org')).toMatchObject({
-      hasData: false,
       credits: { left: 296, monthly: true },
       ai: { brand: null, points: [], change: none },
       ranks: { domain: null, points: [], change: none },
@@ -217,9 +216,8 @@ describe('the SEO overview', () => {
     aiRun('2026-12-14', [], { status: 'failed' });
     aiRun('2026-12-21', [true, true]);
 
-    const { ai, hasData } = await service.get('org');
+    const { ai } = await service.get('org');
 
-    expect(hasData).toBe(true);
     expect(ai.brand).toBe('Acme');
     expect(ai.points).toEqual([
       { date: '2026-11-30T09:00:00.000Z', score: 0 },
@@ -398,9 +396,8 @@ describe('the SEO overview', () => {
     audit('2026-12-07', 50);
     snapshot('2026-12', 112);
 
-    expect((await service.get('org')).hasData).toBe(true);
+    expect((await service.get('org')).ai.points).toHaveLength(1);
     expect(await service.get('other')).toMatchObject({
-      hasData: false,
       ai: { brand: null, points: [] },
       ranks: { domain: null, points: [] },
       website: { site: null, points: [], suggested: null },
