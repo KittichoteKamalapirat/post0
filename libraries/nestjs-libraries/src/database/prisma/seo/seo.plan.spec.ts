@@ -511,6 +511,48 @@ describe('what the plan reads it from', () => {
   it('reads one run by hand for the website followed, www or not', () => {
     expect(advised(byHand('www.acme.com'))).toContain('rank_fell');
   });
+
+  // a load of the website followed that counted no search at all
+  const nothingFound = (measuredAt = day('2026-12-13')): PlanEvidence => ({
+    ...full,
+    ranks: { ...full.ranks, rows: [] },
+    website: {
+      ...full.website!,
+      searches: [],
+      measuredAt,
+      numbers: {
+        keywords: 0,
+        top3: 0,
+        from4To10: 0,
+        from11To20: 0,
+        from21To100: 0,
+        measuredAt,
+      },
+    },
+  });
+
+  it('suggests another country where a load found no search', () => {
+    expect(planCandidates(nothingFound(), NOW)).toContainEqual({
+      key: 'other_country:acme.com:gb',
+      source: 'google',
+      kind: 'other_country',
+      domain: 'acme.com',
+      market: 'gb',
+    });
+  });
+
+  it('suggests no other country where a tracked search shows the website', () => {
+    const evidence = { ...nothingFound(), ranks: full.ranks };
+
+    expect(advised(evidence)).not.toContain('other_country');
+  });
+
+  it('suggests no other country from an old load', () => {
+    const found = advised(nothingFound(day('2026-10-01')));
+
+    expect(found).toContain('update_website');
+    expect(found).not.toContain('other_country');
+  });
 });
 
 describe('what the plan shows first', () => {

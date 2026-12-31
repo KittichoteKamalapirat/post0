@@ -627,6 +627,7 @@ const withCredits = (left: number, monthly = true) =>
     })
   );
 const HEADING = 'Three questions about your website';
+const COUNTRY = 'Check Google in';
 const begin = async () => {
   await screen.findByRole('heading', { level: 1, name: HEADING });
   const button = screen.getByRole('button', { name: 'Check my website' });
@@ -671,7 +672,7 @@ describe('the first visit', () => {
     );
   });
 
-  it('asks for the website and nothing else', async () => {
+  it('asks for the website and the country, and nothing else', async () => {
     show();
 
     expect(
@@ -691,6 +692,8 @@ describe('the first visit', () => {
       )
     ).toBeTruthy();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.getByLabelText<HTMLSelectElement>(COUNTRY).value).toBe('gb');
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(tabs()).toBeNull();
     expect(screen.queryByText(/credits left/)).toBeNull();
@@ -734,6 +737,8 @@ describe('the first visit', () => {
         'Not enough credits for your Google numbers: they need 4, so we skip them.'
       )
     ).toBeTruthy();
+    // no Google, so no country to check it in
+    expect(screen.queryByLabelText(COUNTRY)).toBeNull();
   });
 
   it('checks the website for free without credits', async () => {
@@ -784,6 +789,21 @@ describe('the first run', () => {
         },
       ],
       ['/seo/overview/site', { domain: 'shop.example', market: 'gb' }],
+    ]);
+  });
+
+  it('loads the Google numbers of the country chosen', async () => {
+    show();
+    await screen.findByText(/Uses up to 10/);
+    fireEvent.change(screen.getByLabelText(COUNTRY), {
+      target: { value: 'de' },
+    });
+
+    await begin();
+
+    expect(started().at(-1)).toEqual([
+      '/seo/overview/site',
+      { domain: 'shop.example', market: 'de' },
     ]);
   });
 
@@ -964,6 +984,74 @@ describe('the three answers', () => {
     }
     expect(screen.queryByText(/credits left/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Your numbers' })).toBeNull();
+  });
+
+  it('names the country of the Google answer while closed', async () => {
+    show();
+
+    const google = within(await region(GOOGLE));
+
+    expect(google.getByText('United Kingdom (English)')).toBeTruthy();
+    expect(
+      google
+        .getByRole('button', {
+          name: `${GOOGLE} Only on page 3. United Kingdom (English)`,
+        })
+        .getAttribute('aria-expanded')
+    ).toBe('false');
+    expect(
+      within(await region(SITE)).queryByText('United Kingdom (English)')
+    ).toBeNull();
+  });
+
+  it('offers another country where Google shows nothing', async () => {
+    serve(
+      full({
+        website: website({
+          points: [month('2026-12', 0, 0)],
+          change: { keywords: NONE, visits: NONE },
+        }),
+      })
+    );
+    servePlan({
+      verdicts: answers({
+        google: {
+          kind: 'not_yet',
+          market: 'gb',
+          searches: 0,
+          date: '2026-12-28T11:00:00.000Z',
+        },
+      }),
+      steps: {
+        google: {
+          kind: 'other_country',
+          domain: 'acme.com',
+          market: 'gb',
+          key: 'other_country:acme.com:gb',
+          source: 'google',
+        },
+      },
+    });
+    show();
+    const google = await answer(GOOGLE);
+
+    expect(google.getByText('Try another country')).toBeTruthy();
+    expect(
+      google.getByText(
+        'We only looked in United Kingdom (English). If your buyers are somewhere else, check there.'
+      )
+    ).toBeTruthy();
+    fireEvent.click(
+      google.getByRole('button', {
+        name: 'Choose a country: Try another country',
+      })
+    );
+
+    const numbers = within(await region('Your website on Google'));
+    expect(numbers.getByLabelText('Country and language')).toBeTruthy();
+    expect(
+      numbers.getByRole('button', { name: /Load my numbers/ })
+    ).toBeTruthy();
   });
 
   it('opens one with its numbers and the next step, and closes it', async () => {

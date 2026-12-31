@@ -705,6 +705,20 @@ describe('the three answers of a workspace', () => {
     });
   });
 
+  it('offers another country where a load found nothing', async () => {
+    const { db, service } = setup();
+    audit(db.data, 'done');
+    foundNothing(db.data);
+
+    const { steps } = await service.get('org');
+
+    expect(steps.google).toMatchObject({
+      kind: 'other_country',
+      domain: 'acme.com',
+      market: 'gb',
+    });
+  });
+
   it.each([
     [
       'of another website',
