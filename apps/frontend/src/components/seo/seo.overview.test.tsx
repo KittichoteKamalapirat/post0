@@ -553,7 +553,7 @@ const GOOGLE = 'Does Google show you?';
 const SITE = 'Is your website healthy?';
 // what a closed card is called starts with: a note may follow its answer
 const named = (question: string, said: string) =>
-  new RegExp(`^${`${question} ${said}`.replaceAll('?', '\\?')}(\\.|$)`);
+  new RegExp(`^${`${question} ${said}`.replace(/\?/g, '\\?')}(\\.|$)`);
 const tabs = () => screen.queryByRole('group', { name: 'SEO tools' });
 // what one of the numbers says, with everything behind the fold still closed
 const tile = async (name: string) => {
@@ -995,18 +995,19 @@ describe('the three answers', () => {
     show();
 
     const google = within(await region(GOOGLE));
+    const said = `United Kingdom (English) · Checked ${day(
+      '2026-12-22T09:00:00.000Z'
+    )}`;
 
-    expect(google.getByText('United Kingdom (English)')).toBeTruthy();
+    expect(google.getByText(said)).toBeTruthy();
     expect(
       google
         .getByRole('button', {
-          name: `${GOOGLE} Only on page 3. United Kingdom (English)`,
+          name: `${GOOGLE} Only on page 3. ${said}`,
         })
         .getAttribute('aria-expanded')
     ).toBe('false');
-    expect(
-      within(await region(SITE)).queryByText('United Kingdom (English)')
-    ).toBeNull();
+    expect(within(await region(SITE)).queryByText(/English/)).toBeNull();
   });
 
   it('offers another country where Google shows nothing', async () => {
@@ -1255,7 +1256,7 @@ describe('the three answers', () => {
     ]) {
       const block = await answer(question);
       expect(
-        block.getByRole('button', { name: `${question} The last try failed` })
+        block.getByRole('button', { name: named(question, 'The last try failed') })
       ).toBeTruthy();
       expect(block.getByText(sentence, { exact: false })).toBeTruthy();
       expect(block.queryByText(/have not/)).toBeNull();
@@ -1273,7 +1274,7 @@ describe('the three answers', () => {
     const block = await answer(AI);
 
     expect(
-      block.getByRole('button', { name: `${AI} No answer came back` })
+      block.getByRole('button', { name: named(AI, 'No answer came back') })
     ).toBeTruthy();
     expect(
       block.getByText(/but no assistant gave an answer/)
@@ -1390,7 +1391,7 @@ describe('the three answers', () => {
     show();
 
     expect(
-      (await answer(SITE)).getByRole('button', { name: `${SITE} ${short}` })
+      (await answer(SITE)).getByRole('button', { name: named(SITE, short) })
     ).toBeTruthy();
   });
 

@@ -30,7 +30,6 @@ import {
 const QUESTIONS: SeoQuestion[] = ['ai', 'google', 'site'];
 // answers that hold no result, so that asking again is still to come
 const UNANSWERED = ['unchecked', 'stale', 'failed', 'unanswered'];
-const WEEK = 7 * 24 * 60 * 60 * 1000;
 const TONES = {
   bad: 'text-post0-accent',
   middle: 'text-post0-amber-ink',
@@ -261,15 +260,6 @@ export const useSentences = () => {
           missed.reason
         );
   };
-  // numbers older than a week say when they are from
-  const from = (date: string) =>
-    Date.now() - Date.parse(date) > WEEK
-      ? t('seo_three_from', 'From {{date}}.', {
-          date: seoDate(date),
-          interpolation: plain,
-        })
-      : '';
-
   return {
     ai: (verdict: SeoVerdicts['ai']) => {
       if (verdict.kind === 'unchecked') {
@@ -315,7 +305,7 @@ export const useSentences = () => {
           ),
         ];
       }
-      const { brand, named, answered, questions, rival, date } = verdict;
+      const { brand, named, answered, questions, rival } = verdict;
       return [
         t(
           'seo_three_ai_asked',
@@ -339,7 +329,6 @@ export const useSentences = () => {
               'AI named {{brand}} in {{named}} of {{count}} answers.',
               { brand, named, count: answered, interpolation: plain }
             ),
-        from(date),
         missed(verdict),
       ];
     },
@@ -421,7 +410,6 @@ export const useSentences = () => {
                 about
               ),
           found(),
-          from(verdict.date),
           missed(verdict),
         ];
       }
@@ -491,7 +479,6 @@ export const useSentences = () => {
                 }
               )
           : '',
-        from(verdict.date),
         missed(verdict),
       ];
     },
@@ -542,7 +529,6 @@ export const useSentences = () => {
                 'seo_three_site_unread',
                 'The last check could not read your website.'
               ),
-          from(verdict.date),
           missed(verdict),
         ];
       }
@@ -579,7 +565,6 @@ export const useSentences = () => {
             )
           : '',
         found(),
-        from(verdict.date),
         missed(verdict),
       ];
     },
@@ -700,9 +685,33 @@ export const SeoAnswers: FC<{
     site: [short.site(site), sentences.site(site), site.kind],
   } as const;
 
-  // Google is looked at in one country, which its answer holds for
-  const notes: Partial<Record<SeoQuestion, string>> = {
-    google: 'market' in google ? marketLabel(google.market) : undefined,
+  const dayOf = (date: string) => new Date(date).toDateString();
+  // when an answer is from, where the line above the cards does not say it
+  const when = (verdict: SeoVerdicts[SeoQuestion]) => {
+    if (!('date' in verdict)) {
+      return '';
+    }
+    const values = { date: seoDate(verdict.date), interpolation: plain };
+    if (verdict.kind === 'failed' || verdict.kind === 'unanswered') {
+      return t('seo_three_tried', 'Last tried {{date}}', values);
+    }
+    if (verdict.kind === 'stale') {
+      return t('seo_three_last_checked', 'Last checked {{date}}', values);
+    }
+    // a newer try that gave nothing is not what the answer is from
+    return verdict.missed || dayOf(verdict.date) !== dayOf(newest!)
+      ? t('seo_three_date', 'Checked {{date}}', values)
+      : '';
+  };
+  // and Google is looked at in one country, which its answer holds for
+  const note = (...said: string[]) => said.filter(Boolean).join(' · ');
+  const notes: Record<SeoQuestion, string> = {
+    ai: when(ai),
+    google: note(
+      'market' in google ? marketLabel(google.market) : '',
+      when(google)
+    ),
+    site: when(site),
   };
 
   const checked = () => {
@@ -710,7 +719,7 @@ export const SeoAnswers: FC<{
     if (!newest) {
       return verdicts.domain;
     }
-    return new Date(newest).toDateString() === new Date().toDateString()
+    return dayOf(newest) === new Date().toDateString()
       ? t('seo_three_checked_today', '{{domain}} · Checked today', values)
       : t('seo_three_checked', '{{domain}} · Checked {{date}}', {
           ...values,
