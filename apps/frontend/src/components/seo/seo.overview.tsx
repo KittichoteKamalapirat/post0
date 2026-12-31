@@ -1313,7 +1313,11 @@ export const SeoTrendCards: FC<{
   const t = useT();
   const { data, error, mutate } = useSeoTrends();
   const { data: plan, error: planError, mutate: mutatePlan } = useSeoPlan();
-  const { data: checks, mutate: mutateChecks } = useSeoOverview();
+  const {
+    data: checks,
+    error: checksError,
+    mutate: mutateChecks,
+  } = useSeoOverview();
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(NOT_ASKED);
   const verdicts = plan?.verdicts;
@@ -1361,6 +1365,15 @@ export const SeoTrendCards: FC<{
   }
 
   if (verdicts && !verdicts.started && !run?.step) {
+    // the button cannot say its price without it
+    if (checksError && !checks) {
+      return (
+        <LoadFailed
+          text={t('seo_overview_load_failed', 'Could not load the overview.')}
+          onRetry={() => mutateChecks()}
+        />
+      );
+    }
     return (
       <SeoFirstVisit
         data={data}
