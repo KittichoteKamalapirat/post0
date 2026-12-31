@@ -654,6 +654,16 @@ export class SeoRepository {
     });
   }
 
+  // the latest lookups of a kind that ended for this reason
+  getFailedLookups(org: string, kind: SeoChargeKind, error: string) {
+    return this._seoLookup.model.seoLookup.findMany({
+      where: { organizationId: org, kind, status: 'failed', error },
+      orderBy: { createdAt: 'desc' },
+      select: { input: true, createdAt: true },
+      take: 20,
+    });
+  }
+
   getLookup(org: string, id: string) {
     return this._seoLookup.model.seoLookup.findFirst({
       where: {

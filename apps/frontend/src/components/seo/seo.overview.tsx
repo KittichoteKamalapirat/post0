@@ -39,6 +39,7 @@ import {
   useSeoTrends,
 } from '@post0/frontend/components/seo/use.seo';
 import {
+  adviceOf,
   answerSteps,
   SeoAnswers,
 } from '@post0/frontend/components/seo/seo.answers';
@@ -1370,9 +1371,7 @@ export const SeoTrendCards: FC<{
   };
   // the advice that is not the step of an answer
   const steps = plan && Object.values(answerSteps(plan, run?.waiting));
-  const ideas = plan
-    ? [...plan.next, ...plan.more].filter((p) => !steps!.includes(p))
-    : [];
+  const ideas = plan ? adviceOf(plan).filter((p) => !steps!.includes(p)) : [];
   const tools = [
     ['ai', t('seo_tab_ai', 'AI search')],
     ['keywords', t('seo_tab_keywords', 'Keyword ideas')],

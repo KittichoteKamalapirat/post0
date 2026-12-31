@@ -34,12 +34,16 @@ const TONES = {
 
 type Said = [string, keyof typeof TONES];
 
+// the advice there is to give: loading numbers is none once a load found none
+export const adviceOf = ({ next, more, verdicts }: SeoPlan) =>
+  [...next, ...more].filter(
+    (p) => p.kind !== 'load_website' || verdicts.google.kind !== 'not_yet'
+  );
+
 // The step of each answer: the biggest advice of its area that is about the
 // website and brand the answers are about. None while the answer is still out
-export const answerSteps = (
-  { next, more, verdicts }: SeoPlan,
-  waiting: SeoQuestion[] = []
-) => {
+export const answerSteps = (plan: SeoPlan, waiting: SeoQuestion[] = []) => {
+  const { verdicts } = plan;
   const brand = 'brand' in verdicts.ai ? verdicts.ai.brand : null;
   const about = (item: SeoPlanItem) => {
     if ('domain' in item) {
@@ -50,7 +54,7 @@ export const answerSteps = (
     }
     return !('brand' in item) || !brand || item.brand === brand;
   };
-  const items = [...next, ...more];
+  const items = adviceOf(plan);
   const stepOf = (question: SeoQuestion) =>
     waiting.includes(question) || verdicts[question].kind === 'checking'
       ? undefined

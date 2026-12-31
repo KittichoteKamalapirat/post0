@@ -4,6 +4,7 @@ import { SeoAuditRepository } from '@post0/nestjs-libraries/database/prisma/seo/
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { toTracking } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
+import { NO_WEBSITE_NUMBERS } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
 import {
   basisOf,
   measured,
@@ -23,6 +24,7 @@ import {
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.summary';
 import type { BrandMatch } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
+  LoadSeoWebsiteDto,
   MarkSeoPlanDoneDto,
   SeoAuditReport,
   SeoKeyword,
@@ -274,6 +276,22 @@ export class SeoPlanService {
         : [],
     ]);
     const newest = points[points.length - 1];
+    // a first load that found nothing keeps no numbers and follows no website
+    const empty =
+      !website && domain
+        ? (
+            await this._seoRepository.getFailedLookups(
+              org,
+              'website',
+              NO_WEBSITE_NUMBERS
+            )
+          )
+            .map(({ input, createdAt }) => ({
+              ...(JSON.parse(input) as LoadSeoWebsiteDto),
+              createdAt,
+            }))
+            .find((p) => isOf(p.domain))
+        : undefined;
 
     return {
       domain,
@@ -285,21 +303,37 @@ export class SeoPlanService {
       loading,
       auditing: audits.some((p) => p.status === 'running' && isOf(p.domain)),
       run: ai?.run ?? null,
-      website: website && {
-        market: website.market,
-        listedAt: website.listedAt,
-        searches: website.searches,
-        numbers: newest
-          ? {
-              keywords: newest.keywords,
-              top3: newest.top3,
-              from4To10: newest.from4To10,
-              from11To20: newest.from11To20,
-              from21To100: newest.from21To100,
-              measuredAt: newest.updatedAt,
-            }
-          : null,
-      },
+      website: website
+        ? {
+            market: website.market,
+            listedAt: website.listedAt,
+            searches: website.searches,
+            numbers: newest
+              ? {
+                  keywords: newest.keywords,
+                  top3: newest.top3,
+                  from4To10: newest.from4To10,
+                  from11To20: newest.from11To20,
+                  from21To100: newest.from21To100,
+                  measuredAt: newest.updatedAt,
+                }
+              : null,
+          }
+        : empty
+        ? {
+            market: empty.market,
+            listedAt: null,
+            searches: [],
+            numbers: {
+              keywords: 0,
+              top3: 0,
+              from4To10: 0,
+              from11To20: 0,
+              from21To100: 0,
+              measuredAt: empty.createdAt,
+            },
+          }
+        : null,
       audit: audit?.audit ?? null,
     };
   }
