@@ -224,8 +224,6 @@ export type SeoWebsiteLoaded = {
 };
 
 export type SeoTrends = {
-  // whether any block has something to show
-  hasData: boolean;
   credits: {
     left: number;
     limit: number;

@@ -379,6 +379,20 @@ export const useSentences = () => {
           interpolation: plain,
         };
         const found = () => {
+          // the one search checked is not "1 of them"
+          if (checked === 1 && top10) {
+            return t(
+              'seo_three_google_tracked_it',
+              'You are on page 1 for it.'
+            );
+          }
+          if (checked === 1 && !best) {
+            return t(
+              'seo_three_google_tracked_it_none',
+              'We did not find your website for it. We looked at the first {{count}} results.',
+              { count: SEO_RANK_DEPTH }
+            );
+          }
           if (top10) {
             return t(
               'seo_three_google_tracked_first',
@@ -429,11 +443,17 @@ export const useSentences = () => {
               values
             );
           case 'page_one':
-            return t(
-              'seo_three_google_first',
-              'Google, {{country}}: you show up for {{number}} searches, {{top10}} of them on page 1.',
-              { ...values, top10: figure(verdict.top10) }
-            );
+            return verdict.top10 >= verdict.searches
+              ? t(
+                  'seo_three_google_all_first',
+                  'Google, {{country}}: you show up for {{number}} searches, all of them on page 1.',
+                  values
+                )
+              : t(
+                  'seo_three_google_first',
+                  'Google, {{country}}: you show up for {{number}} searches, {{top10}} of them on page 1.',
+                  { ...values, top10: figure(verdict.top10) }
+                );
           case 'page':
             return t(
               'seo_three_google_lower',

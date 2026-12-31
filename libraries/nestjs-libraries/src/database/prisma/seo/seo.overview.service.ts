@@ -149,7 +149,6 @@ export class SeoOverviewService {
     const audit = auditBlock(audits);
 
     return {
-      hasData: [ai, ranks, website, audit].some((p) => p.points.length),
       credits,
       ai,
       ranks,
