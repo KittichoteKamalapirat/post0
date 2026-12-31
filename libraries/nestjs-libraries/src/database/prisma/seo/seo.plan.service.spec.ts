@@ -40,12 +40,13 @@ const setup = () => {
     model,
     model
   );
+  const audits = new SeoAuditRepository(model, model, db.transaction as never);
   const service = new SeoPlanService(
     repository,
-    new SeoAuditRepository(model, model, db.transaction as never),
+    audits,
     new SeoService(repository, null!, null!, null!, null!)
   );
-  return { db, service };
+  return { db, service, repository, audits };
 };
 type Data = ReturnType<typeof setup>['db']['data'];
 
@@ -355,6 +356,26 @@ describe('the plan of a workspace', () => {
     await expect(setup().service.get('org')).rejects.toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe('one request for the plan', () => {
+  // it is asked for every few seconds while a check runs
+  it('reads each thing once, however many answers it feeds', async () => {
+    const { db, service, repository, audits } = setup();
+    stored(db.data);
+    const reads = [
+      jest.spyOn(repository, 'getTracker'),
+      jest.spyOn(repository, 'getChecks'),
+      jest.spyOn(repository, 'getRankTracker'),
+      jest.spyOn(repository, 'getWebsite'),
+      jest.spyOn(audits, 'getAudits'),
+      jest.spyOn(audits, 'getAudit'),
+    ];
+
+    await service.get('org');
+
+    expect(reads.map((p) => p.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 });
 
