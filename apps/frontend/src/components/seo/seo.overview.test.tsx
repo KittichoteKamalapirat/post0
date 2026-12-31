@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import { SWRConfig } from 'swr';
+import { uniqBy } from 'lodash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   SeoChanges,
@@ -315,14 +316,28 @@ const answers = (patch: Partial<SeoVerdicts> = {}): SeoVerdicts => ({
   ...patch,
 });
 
-const plan = (patch: Partial<SeoPlan> = {}): SeoPlan => ({
-  next: [ITEMS.compare, ITEMS.pageTwo, ITEMS.fixSite],
-  more: [ITEMS.answer, ITEMS.rankFell],
-  done: [],
-  detail: { ai: null, ranks: null, searches: null, audit: null },
-  verdicts: ANSWERS,
-  ...patch,
-});
+// the steps are the server's to choose. Here each is the first of its area,
+// and no load is suggested once one found nothing
+const plan = (patch: Partial<SeoPlan> = {}): SeoPlan => {
+  const made = {
+    next: [ITEMS.compare, ITEMS.pageTwo, ITEMS.fixSite],
+    more: [ITEMS.answer, ITEMS.rankFell],
+    done: [],
+    detail: { ai: null, ranks: null, searches: null, audit: null },
+    verdicts: ANSWERS,
+    ...patch,
+  };
+  const given = [...made.next, ...made.more].filter(
+    (p) =>
+      p.kind !== 'load_website' || made.verdicts.google.kind !== 'not_yet'
+  );
+  return {
+    steps: Object.fromEntries(
+      uniqBy(given, 'source').map((p) => [p.source, p])
+    ),
+    ...made,
+  };
+};
 
 const ENGINES = [
   { id: 'chatgpt', label: 'ChatGPT' },

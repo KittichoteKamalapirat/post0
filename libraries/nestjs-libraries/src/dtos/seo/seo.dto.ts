@@ -447,6 +447,8 @@ export type SeoVerdicts = {
 };
 
 export type SeoPlan = {
+  // the step under each answer, about the website the answers are about
+  steps: Partial<Record<SeoPlanSource, SeoPlanItem>>;
   // up to 3, the biggest effect first
   next: SeoPlanItem[];
   more: SeoPlanItem[];

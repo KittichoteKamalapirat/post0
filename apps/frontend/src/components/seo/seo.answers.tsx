@@ -18,7 +18,6 @@ import {
 } from '@post0/frontend/components/seo/seo.first';
 import {
   SeoPlan,
-  SeoPlanItem,
   SeoVerdicts,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
@@ -40,25 +39,15 @@ export const adviceOf = ({ next, more, verdicts }: SeoPlan) =>
     (p) => p.kind !== 'load_website' || verdicts.google.kind !== 'not_yet'
   );
 
-// The step of each answer: the biggest advice of its area that is about the
-// website and brand the answers are about. None while the answer is still out
-export const answerSteps = (plan: SeoPlan, waiting: SeoQuestion[] = []) => {
-  const { verdicts } = plan;
-  const brand = 'brand' in verdicts.ai ? verdicts.ai.brand : null;
-  const about = (item: SeoPlanItem) => {
-    if ('domain' in item) {
-      return (
-        !verdicts.domain ||
-        item.domain.replace(/^www\./, '') === verdicts.domain
-      );
-    }
-    return !('brand' in item) || !brand || item.brand === brand;
-  };
-  const items = adviceOf(plan);
+// the step of each answer, none while the answer is still out
+export const answerSteps = (
+  { steps, verdicts }: SeoPlan,
+  waiting: SeoQuestion[] = []
+) => {
   const stepOf = (question: SeoQuestion) =>
     waiting.includes(question) || verdicts[question].kind === 'checking'
       ? undefined
-      : items.find((p) => p.source === question && about(p));
+      : steps[question];
 
   return { ai: stepOf('ai'), google: stepOf('google'), site: stepOf('site') };
 };

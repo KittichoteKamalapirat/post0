@@ -115,6 +115,8 @@ export type PlanEvidence = {
   ai: {
     // a weekly check runs
     tracking: boolean;
+    // the one weekly check is about another website, so none can start here
+    elsewhere?: boolean;
     run: {
       checkId: string;
       brand: string;
@@ -208,10 +210,17 @@ const addUp = (brand: string, answers: Answer[]) =>
     []
   );
 
-const aiActions = ({ tracking, run }: PlanEvidence['ai']) => {
-  const actions: SeoPlanAction[] = tracking
-    ? []
-    : [{ kind: 'start_ai', checkId: run?.checkId ?? null }];
+const aiActions = ({ tracking, elsewhere, run }: PlanEvidence['ai']) => {
+  // with no weekly check to start, only a check by hand is still to suggest
+  const actions: SeoPlanAction[] =
+    tracking || (elsewhere && run)
+      ? []
+      : [
+          {
+            kind: 'start_ai',
+            checkId: elsewhere ? null : run?.checkId ?? null,
+          },
+        ];
   if (!run) {
     return actions;
   }
@@ -428,20 +437,41 @@ export const planCandidates = (evidence: PlanEvidence, now: Date) => {
   return uniqBy(items, (p) => searchOf(p) ?? p.key);
 };
 
+// what was marked done lately stays out
+const openOf = (
+  candidates: SeoPlanItem[],
+  done: PlanDoneRow[],
+  now: Date
+) => {
+  const since = dayjs(now).subtract(PLAN_HIDDEN_WEEKS, 'week').toDate();
+  const recent = done.filter((p) => p.doneAt >= since);
+  const keys = recent.map((p) => p.key);
+  const searches = recent.flatMap((p) => searchOf(JSON.parse(p.action)) ?? []);
+  return candidates.filter(
+    (p) => !keys.includes(p.key) && !searches.includes(searchOf(p)!)
+  );
+};
+
+// the step under each of the three answers, from what is known of the website
+// they are about
+export const planSteps = (
+  evidence: PlanEvidence,
+  done: PlanDoneRow[],
+  now: Date
+): SeoPlan['steps'] =>
+  Object.fromEntries(
+    uniqBy(openOf(planCandidates(evidence, now), done, now), 'source').map(
+      (p) => [p.source, p]
+    )
+  );
+
 // The 3 to show: the best of each source before a second of any, then the rest
 export const pickPlan = (
   candidates: SeoPlanItem[],
   done: PlanDoneRow[],
   now: Date
 ): Pick<SeoPlan, 'next' | 'more'> => {
-  const since = dayjs(now).subtract(PLAN_HIDDEN_WEEKS, 'week').toDate();
-  const recent = done.filter((p) => p.doneAt >= since);
-  const keys = recent.map((p) => p.key);
-  const searches = recent.flatMap((p) => searchOf(JSON.parse(p.action)) ?? []);
-  const open = candidates.filter(
-    (p) => !keys.includes(p.key) && !searches.includes(searchOf(p)!)
-  );
-
+  const open = openOf(candidates, done, now);
   const best = uniqBy(open, 'source');
   const next = orderBy(
     [...best, ...open.filter((p) => !best.includes(p))].slice(0, NEXT),
@@ -564,11 +594,14 @@ const rescored = (
     : null;
 };
 
-// what was marked done, with its number then and one measured since
+// What was marked done, with its number then and one measured since. An AI
+// score is set against a check of its own brand, which `own` may hold and the
+// workspace's weekly check not
 export const planResults = (
   done: PlanDoneRow[],
   evidence: PlanEvidence,
-  now: Date
+  now: Date,
+  own: PlanEvidence = evidence
 ): SeoPlanResult[] => {
   const since = dayjs(now).subtract(PLAN_SHOWN_WEEKS, 'week').toDate();
   const hidden = dayjs(now).subtract(PLAN_HIDDEN_WEEKS, 'week').toDate();
@@ -577,6 +610,15 @@ export const planResults = (
     .filter((p) => p.doneAt >= since)
     .filter((p, index) => index < RESULTS_SHOWN || p.doneAt >= hidden);
 
+  const runOf = ({ brand }: PlanBasis) =>
+    orderBy(
+      [own.ai.run, evidence.ai.run].filter(
+        (p) => p && brandKey(p.brand) === brandKey(brand)
+      ),
+      'date',
+      'desc'
+    )[0] ?? evidence.ai.run;
+
   return shown.map(
     ({ id, key, action, metric, value, valueAt, basis, doneAt }) => {
       const advice = JSON.parse(action) as SeoPlanAction;
@@ -584,7 +626,7 @@ export const planResults = (
       const latest: Reading | SeoPlanUnmeasured | null = !metric
         ? null
         : basis
-        ? rescored(JSON.parse(basis), evidence.ai.run, from)
+        ? rescored(JSON.parse(basis), runOf(JSON.parse(basis)), from)
         : measured(advice, evidence, from);
       const unmeasured = typeof latest === 'string' ? latest : null;
       const now =

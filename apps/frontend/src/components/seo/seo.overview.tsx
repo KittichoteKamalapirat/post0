@@ -1394,7 +1394,9 @@ export const SeoTrendCards: FC<{
   };
   // the advice that is not the step of an answer
   const steps = plan && Object.values(answerSteps(plan, run?.waiting));
-  const ideas = plan ? adviceOf(plan).filter((p) => !steps!.includes(p)) : [];
+  const ideas = plan
+    ? adviceOf(plan).filter((p) => !steps!.some((step) => step?.key === p.key))
+    : [];
   const tools = [
     ['ai', t('seo_tab_ai', 'AI search')],
     ['keywords', t('seo_tab_keywords', 'Keyword ideas')],

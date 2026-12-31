@@ -16,6 +16,7 @@ import {
   planDetail,
   PlanEvidence,
   planResults,
+  planSteps,
   planVerdicts,
   VerdictEvidence,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan';
@@ -272,8 +273,12 @@ export class SeoPlanService {
   }
 
   // The three answers are about one website: the one followed, else the one
-  // tracked or checked last
-  private async verdictEvidence(read: Read): Promise<VerdictEvidence> {
+  // tracked or checked last. The step under each is read from what is known of
+  // that website only
+  private async about(
+    read: Read,
+    all: PlanEvidence
+  ): Promise<{ verdict: VerdictEvidence; evidence: PlanEvidence }> {
     const { org, tracker, checks, audits, running, ranks, website } = read;
     const lastCheck = checks.find((p) => p.status !== 'failed');
     const lastAudit = audits.find((p) => p.status !== 'failed');
@@ -316,7 +321,10 @@ export class SeoPlanService {
             .find((p) => isOf(p.domain))
         : undefined;
 
-    return {
+    const auditing = audits.some(
+      (p) => p.status === 'running' && isOf(p.domain)
+    );
+    const verdict: VerdictEvidence = {
       domain,
       // a rank check run by hand may be of any website, and still is a check
       started: !!(domain || loading || ranks.rows.length),
@@ -324,7 +332,7 @@ export class SeoPlanService {
         checks.find((p) => p.status === 'running' && isOf(p.domain))?.id ??
         null,
       loading,
-      auditing: audits.some((p) => p.status === 'running' && isOf(p.domain)),
+      auditing,
       run: ai?.run ?? null,
       website: website
         ? {
@@ -359,25 +367,55 @@ export class SeoPlanService {
         : null,
       audit: audit?.audit ?? null,
     };
+    if (!ai || !audit) {
+      return { verdict, evidence: all };
+    }
+
+    return {
+      verdict,
+      evidence: {
+        ...all,
+        ai: { ...ai, elsewhere: !!tracker && bare(tracker.domain) !== domain },
+        ranks:
+          ranks.domain && bare(ranks.domain) === domain
+            ? ranks
+            : { ...ranks, rows: [] },
+        // a load that found nothing has been done, and is not to suggest again
+        website:
+          website ??
+          (empty
+            ? {
+                domain: empty.domain,
+                market: empty.market,
+                listedAt: null,
+                searches: [],
+              }
+            : null),
+        ...audit,
+        auditRunning: auditing,
+      },
+    };
   }
 
   async get(org: string): Promise<SeoPlan> {
     this._seoService.assertEnabled(org);
     const now = new Date();
     const read = await this.read(org);
-    const [evidence, done] = await Promise.all([
+    const [all, done] = await Promise.all([
       this.evidence(read),
       this._seoRepository.getPlanDone(
         org,
         dayjs(now).subtract(PLAN_SHOWN_WEEKS, 'week').toDate()
       ),
     ]);
+    const { verdict, evidence } = await this.about(read, all);
 
     return {
-      ...pickPlan(planCandidates(evidence, now), done, now),
-      done: planResults(done, evidence, now),
-      detail: planDetail(evidence),
-      verdicts: planVerdicts(await this.verdictEvidence(read), now),
+      ...pickPlan(planCandidates(all, now), done, now),
+      steps: planSteps(evidence, done, now),
+      done: planResults(done, all, now, evidence),
+      detail: planDetail(all),
+      verdicts: planVerdicts(verdict, now),
     };
   }
 
@@ -385,15 +423,21 @@ export class SeoPlanService {
   // sends is kept but which one it was
   async markDone(org: string, { key }: MarkSeoPlanDoneDto) {
     this._seoService.assertEnabled(org);
-    const evidence = await this.evidence(await this.read(org));
-    const item = planCandidates(evidence, new Date()).find(
-      (p) => p.key === key
+    const read = await this.read(org);
+    const all = await this.evidence(read);
+    const { evidence: own } = await this.about(read, all);
+    // the step under an answer, else any advice of the plan
+    const [found] = [own, all].flatMap((evidence) =>
+      planCandidates(evidence, new Date())
+        .filter((p) => p.key === key)
+        .map((item) => ({ item, evidence }))
     );
-    if (!item) {
+    if (!found) {
       throw new HttpException(NOT_THERE, 404);
     }
 
-    const { key: _key, source: _source, ...action } = item;
+    const { evidence } = found;
+    const { key: _key, source: _source, ...action } = found.item;
     // advice still given is read from what still covers it
     const reading = measured(action, evidence);
     const before = typeof reading === 'string' ? null : reading;
