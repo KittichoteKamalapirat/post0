@@ -38,6 +38,7 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import { TrackService } from '@post0/nestjs-libraries/track/track.service';
+import { MilestonesService } from '@post0/nestjs-libraries/database/prisma/milestones/milestones.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { applyTrackCookies } from '@post0/nestjs-libraries/track/track.cookies';
 import {
@@ -259,6 +260,7 @@ export class UsersController {
       seoInAnyWorkspace: orgs.some(
         (org) => !org.users[0].disabled && SeoService.enabledFor(org.id)
       ),
+      milestonesEnabled: MilestonesService.enabled(),
     };
   }
 

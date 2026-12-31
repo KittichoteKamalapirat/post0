@@ -14,6 +14,7 @@ import { HealthController } from '@post0/orchestrator/health.controller';
 import { ListeningActivity } from '@post0/orchestrator/activities/listening.activity';
 import { SeoActivity } from '@post0/orchestrator/activities/seo.activity';
 import { SeoAuditActivity } from '@post0/orchestrator/activities/seo.audit.activity';
+import { MilestonesActivity } from '@post0/orchestrator/activities/milestones.activity';
 
 const activities = [
   PostActivity,
@@ -27,6 +28,7 @@ const activities = [
   ListeningActivity,
   SeoActivity,
   SeoAuditActivity,
+  MilestonesActivity,
 ];
 @Module({
   imports: [

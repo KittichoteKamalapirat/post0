@@ -1,4 +1,4 @@
-import { emailLayout, emailPostCard } from './email.templates';
+import { emailLayout, emailMilestone, emailPostCard } from './email.templates';
 
 describe('email templates', () => {
   const card = (caption: string) =>
@@ -51,5 +51,40 @@ describe('email templates', () => {
     // the email switches are on My profile, /settings has none
     expect(html).toContain('https://post0.ai/profile');
     expect(html).toContain('<p>Body</p>');
+  });
+
+  describe('a post that passed a mark', () => {
+    const milestone = (post: object = {}) =>
+      emailMilestone({
+        mark: 1000,
+        views: 1240,
+        usual: 410,
+        video: true,
+        platformName: 'TikTok',
+        platformIcon: 'https://post0.ai/icons/platforms/tiktok.png',
+        channelName: '<b>chef</b>',
+        caption: '<script>alert(1)</script>',
+        postUrl: 'https://www.tiktok.com/@chef/video/1?a=1&b=2',
+        ...post,
+      });
+
+    it('shows the views next to the usual, and escapes what users wrote', () => {
+      const { subject, html } = milestone();
+      expect(subject).toBe('Your video just hit 1,000 views, your best yet!');
+      expect(html).toContain('1,240 views');
+      expect(html).toContain('410 views');
+      expect(html).toContain('/launches?newPost=true');
+      expect(html).toContain('video/1?a=1&amp;b=2');
+      expect(html).not.toContain('<script>');
+      expect(html).not.toContain('<b>');
+    });
+
+    it('claims no more than what was compared', () => {
+      const { subject, html } = milestone({ bestOf: 100, video: false });
+      expect(subject).toBe(
+        'Your post just hit 1,000 views, your best in 100 posts!'
+      );
+      expect(html).toContain('More than any of your last 100 posts on TikTok.');
+    });
   });
 });

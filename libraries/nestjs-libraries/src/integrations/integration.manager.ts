@@ -212,6 +212,11 @@ export class IntegrationManager {
       ),
     ];
   }
+  getViewMilestoneProviders() {
+    return socialIntegrationList
+      .filter((p) => !!p.viewMilestones && !this.isHiddenProvider(p.identifier))
+      .map((p) => p.identifier);
+  }
   getChannelInformationProviders() {
     return socialIntegrationList
       .filter((p) => !!p.channelInformation)

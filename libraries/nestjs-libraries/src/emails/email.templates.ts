@@ -107,6 +107,56 @@ export const emailPostCard = (post: {
 </table>`;
 };
 
+const viewsRow = (label: string, views: number, width: number, color: string) => `
+  <tr>
+    <td width="76" style="padding:5px 0;font-size:13px;color:${colors.muted};text-align:left;white-space:nowrap">${label}</td>
+    <td style="padding:5px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td width="${width}%" style="height:14px;line-height:14px;font-size:0;background:${color};border-radius:7px">&nbsp;</td>
+      <td style="padding-left:8px;font-size:13px;font-weight:600;color:${colors.ink};text-align:left;white-space:nowrap">${views.toLocaleString('en-US')} views</td>
+    </tr></table></td>
+  </tr>`;
+
+// A post that passed a mark of views and is the best of its channel, with one
+// button to schedule the next one
+export const emailMilestone = (post: {
+  mark: number;
+  views: number;
+  usual: number;
+  // set when only this many of the newest posts were compared
+  bestOf?: number;
+  video: boolean;
+  platformName: string;
+  platformIcon: string;
+  channelName: string;
+  caption: string;
+  thumbnail?: string;
+  postUrl: string;
+}) => {
+  const kind = post.video ? 'video' : 'post';
+  const best = post.bestOf ? `your best in ${post.bestOf} posts` : 'your best yet';
+  const compared = post.bestOf
+    ? `More than any of your last ${post.bestOf} posts on ${post.platformName}.`
+    : `More than anything else you've posted to ${post.platformName} with Post0.`;
+  // leaves room for the number beside the longest bar
+  const widest = 60;
+  const caption = post.caption.length > 160 ? `${post.caption.slice(0, 157).trim()}…` : post.caption;
+
+  return {
+    subject: `Your ${kind} just hit ${post.mark.toLocaleString('en-US')} views, ${best}!`,
+    html: `
+<p style="margin:0 0 22px;color:${colors.muted}">${escapeHtml(compared)}</p>
+${post.thumbnail ? `<img src="${escapeHtml(post.thumbnail)}" width="200" height="250" alt="" style="display:block;margin:0 auto 14px;width:200px;height:250px;object-fit:cover;border-radius:16px;background:${colors.fill};border:0" />` : ''}
+<p style="margin:0 0 6px;font-size:14px;font-weight:600"><img src="${escapeHtml(post.platformIcon)}" width="20" height="20" alt="${escapeHtml(post.platformName)}" style="vertical-align:-5px;border-radius:5px;margin-right:6px;border:0" />${escapeHtml(post.channelName)} <span style="font-weight:400;color:${colors.muted}">on ${escapeHtml(post.platformName)}</span></p>
+${caption ? `<p style="margin:0">${escapeHtml(caption)}</p>` : ''}
+<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:360px;margin:22px auto 0">
+  ${viewsRow(`This ${kind}`, post.views, widest, colors.green)}
+  ${viewsRow('Your usual', post.usual, Math.max(3, Math.round((post.usual / post.views) * widest)), colors.line)}
+</table>
+${emailButton('Schedule the next one', `${siteUrl()}/launches?newPost=true`)}
+${post.postUrl ? `<p style="margin:4px 0 0;font-size:13px"><a href="${escapeHtml(post.postUrl)}" target="_blank" style="color:${colors.muted};text-decoration:underline">View on ${escapeHtml(post.platformName)}</a></p>` : ''}`,
+  };
+};
+
 // The page around every email: logo, a white card with the title and body,
 // and a footer that says why the email was sent
 export const emailLayout = ({

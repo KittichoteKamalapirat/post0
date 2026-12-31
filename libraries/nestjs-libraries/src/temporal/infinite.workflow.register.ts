@@ -1,6 +1,7 @@
 import { Global, Injectable, Module, OnModuleInit } from '@nestjs/common';
 import { TemporalService } from 'nestjs-temporal-core';
 import { ListenerService } from '@post0/nestjs-libraries/database/prisma/listeners/listener.service';
+import { MilestonesService } from '@post0/nestjs-libraries/database/prisma/milestones/milestones.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 
 @Injectable()
@@ -44,6 +45,17 @@ export class InfiniteWorkflowRegister implements OnModuleInit {
             ?.getRawClient()
             ?.workflow?.start('seoSweepWorkflow', {
               workflowId: 'seo-sweep-workflow',
+              taskQueue: 'main',
+            });
+        } catch (err) {}
+      }
+
+      if (MilestonesService.enabled()) {
+        try {
+          await this._temporalService.client
+            ?.getRawClient()
+            ?.workflow?.start('milestonesSweepWorkflow', {
+              workflowId: 'milestones-sweep-workflow',
               taskQueue: 'main',
             });
         } catch (err) {}

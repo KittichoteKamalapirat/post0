@@ -120,6 +120,7 @@ describe('whether any of the workspaces of a person has SEO', () => {
     await expect(settings(...orgs)).resolves.toEqual({
       ...saved,
       seoInAnyWorkspace,
+      milestonesEnabled: false,
     });
   });
 
@@ -129,6 +130,7 @@ describe('whether any of the workspaces of a person has SEO', () => {
     await expect(settings(member('theirs'))).resolves.toEqual({
       ...saved,
       seoInAnyWorkspace: true,
+      milestonesEnabled: false,
     });
   });
 
@@ -138,6 +140,7 @@ describe('whether any of the workspaces of a person has SEO', () => {
     await expect(settings(member('ours'))).resolves.toEqual({
       ...saved,
       seoInAnyWorkspace: false,
+      milestonesEnabled: false,
     });
   });
 });

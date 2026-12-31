@@ -110,7 +110,7 @@ const SUBJECTS = [
   },
   { key: 'shares', label: /^(recent )?shares$/i, steps: [1, 0.5, 0.25, 0.1] },
 ] as const;
-const VIEWS = /^views$/i;
+export const VIEWS = /^views$/i;
 const SHARES = /^shares$/i;
 // Fewer views than this say nothing yet
 const VIEWS_TO_GRADE = 100;
@@ -134,7 +134,7 @@ const NEW_HOOK = { timesUsual: 1.5, shares: 5 };
 // How long the kind that works is remembered for the next score
 const LESSON_KEPT = 30 * 24 * 3600;
 
-const median = (values: number[]) => {
+export const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2
@@ -147,7 +147,7 @@ const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 const perThousand = (shares: number, views: number) =>
   views ? (shares / views) * 1000 : 0;
 
-const total = (analytics: AnalyticsData[], label: RegExp) => {
+export const total = (analytics: AnalyticsData[], label: RegExp) => {
   const found = analytics.find((metric) => label.test(metric.label));
   return found
     ? found.data.reduce((sum, point) => sum + (Number(point.total) || 0), 0)
