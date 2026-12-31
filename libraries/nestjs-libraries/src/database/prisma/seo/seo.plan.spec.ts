@@ -1306,7 +1306,8 @@ describe('the three answers', () => {
         score,
         pages: counts,
         limited: false,
-        wholeSite: false,
+        // the check found no sitemap, which is no page's fault
+        wholeSite: true,
         date,
       });
     });

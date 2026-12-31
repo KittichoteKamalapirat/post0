@@ -203,11 +203,23 @@ const useShortAnswers = () => {
             }),
             'middle',
           ];
+        case 'weak':
+          return [
+            t('seo_three_site_weak', 'Not quite, {{score}} of 100', {
+              score: verdict.score,
+            }),
+            'middle',
+          ];
         case 'no':
           return [
             t('seo_three_site_no', 'No, {{score}} of 100', {
               score: verdict.score,
             }),
+            'bad',
+          ];
+        case 'hidden':
+          return [
+            t('seo_three_site_hidden', 'No, hidden from Google'),
             'bad',
           ];
       }
@@ -531,18 +543,38 @@ export const useSentences = () => {
         ];
       }
       const { total, problem, warning } = verdict.pages;
-      return [
-        problem || warning
+      const found = () => {
+        if (problem || warning) {
+          return t(
+            'seo_three_site_found',
+            'Pages with a problem: {{problem}}. Pages with something smaller to fix: {{warning}}.',
+            { problem, warning }
+          );
+        }
+        return verdict.wholeSite
           ? t(
-              'seo_three_site_read',
-              'We read {{count}} pages. Pages with a problem: {{problem}}. Pages with something smaller to fix: {{warning}}.',
-              { count: total, problem, warning }
+              'seo_three_site_whole',
+              'No single page has anything to fix, but the website as a whole does.'
             )
-          : t(
-              'seo_three_site_clean',
-              'We read {{count}} pages. No page has anything to fix.',
+          : t('seo_three_site_no_page', 'No page has anything to fix.');
+      };
+      return [
+        verdict.limited
+          ? t(
+              'seo_three_site_limit',
+              'We read {{count}} pages, the most one check reads.',
               { count: total }
-            ),
+            )
+          : t('seo_three_site_pages', 'We read {{count}} pages.', {
+              count: total,
+            }),
+        verdict.kind === 'hidden'
+          ? t(
+              'seo_three_site_noindex',
+              'Every page we read asks Google to leave it out.'
+            )
+          : '',
+        found(),
         from(verdict.date),
         missed(verdict),
       ];

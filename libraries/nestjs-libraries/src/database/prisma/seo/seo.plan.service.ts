@@ -251,8 +251,10 @@ export class SeoPlanService {
         domain,
         date: createdAt,
         issues: report.issues,
+        total: report.pages?.total,
         score,
         pages: report.pages,
+        limited: report.limit === 'pages',
         whole:
           score !== null && report.limit !== 'busy' && report.limit !== 'time',
       };

@@ -297,6 +297,8 @@ const ANSWERS: SeoVerdicts = {
   },
   site: {
     kind: 'yes',
+    limited: false,
+    wholeSite: false,
     score: 87,
     pages: { total: 50, problem: 0, warning: 8, fine: 42 },
     date: '2026-12-20T06:00:00.000Z',
@@ -1265,6 +1267,8 @@ describe('the three answers', () => {
     date: '2026-12-22T09:00:00.000Z',
   };
   const scored = {
+    limited: false,
+    wholeSite: false,
     pages: { total: 50, problem: 1, warning: 0, fine: 49 },
     date: '2026-12-20T06:00:00.000Z',
   };

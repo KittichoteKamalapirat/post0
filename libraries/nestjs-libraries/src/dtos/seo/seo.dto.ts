@@ -470,10 +470,16 @@ export type SeoSiteVerdict =
   | { kind: 'checking' }
   // the check was cut short, so it cannot say the website is fine
   | { kind: 'partial'; pages: number; date: string; missed?: SeoMissedTry }
+  // `hidden`: every page read asks search engines to leave it out
   | {
-      kind: 'yes' | 'mostly' | 'no';
+      kind: 'yes' | 'mostly' | 'weak' | 'no' | 'hidden';
       score: number;
+      // without the pages the check was only refused
       pages: SeoAuditReport['pages'];
+      // the check stopped at the most pages one reads
+      limited: boolean;
+      // something is to fix on the website as a whole, not on a page
+      wholeSite: boolean;
       date: string;
       missed?: SeoMissedTry;
     };

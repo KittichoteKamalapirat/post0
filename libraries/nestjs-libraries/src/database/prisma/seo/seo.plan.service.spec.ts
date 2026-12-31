@@ -203,6 +203,7 @@ const stored = (data: Data) => {
     score: 80,
     createdAt: day('2026-12-12'),
     report: {
+      pages: { total: 4, problem: 1, warning: 0, fine: 3 },
       issues: [
         { kind: 'title_missing', pages: [{ url: 'https://acme.com/a' }] },
       ],
@@ -580,7 +581,7 @@ describe('the three answers of a workspace', () => {
       started: true,
       ai: { kind: 'not_yet', named: 0, answered: 2, questions: 2 },
       google: { kind: 'page', page: 2, searches: 66, market: 'gb' },
-      site: { kind: 'yes', score: 80 },
+      site: { kind: 'mostly', score: 80 },
     });
   });
 

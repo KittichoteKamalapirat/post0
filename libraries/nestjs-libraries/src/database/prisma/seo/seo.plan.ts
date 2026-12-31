@@ -2,7 +2,15 @@
 // has stored. Nothing here asks a provider or a model, so both are tested on
 // their own
 import dayjs from 'dayjs';
-import { findLast, intersection, orderBy, uniq, uniqBy } from 'lodash';
+import {
+  difference,
+  findLast,
+  intersection,
+  orderBy,
+  uniq,
+  uniqBy,
+} from 'lodash';
+import { SCORE_BANDS } from '@post0/helpers/utils/score.bands';
 import { brandKey } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
   bare,
@@ -52,9 +60,6 @@ const PAGE_THREE = 30;
 const FALL = 3;
 // searches a month from which a keyword is too big to start with
 const BIG_SEARCH = 1000;
-// website check scores from which a website is healthy, and mostly so
-const HEALTHY = 80;
-const MOSTLY_HEALTHY = 50;
 // pages the website check could not read, which says nothing to fix
 const NOT_A_FIX = ['busy', 'not_checked', 'closed'];
 
@@ -110,8 +115,13 @@ type Answer = Pick<ReadAnswer, 'question' | 'status' | 'brands' | 'others'> & {
 // what an AI score was made of when it was marked done
 type PlanBasis = { brand: string; answers: Omit<Answer, 'others'>[] };
 
-// a website check that finished
-type SiteCheck = { domain: string; date: Date; issues: SeoAuditIssue[] };
+// a website check that finished, with the pages it read
+type SiteCheck = {
+  domain: string;
+  date: Date;
+  issues: SeoAuditIssue[];
+  total?: number;
+};
 
 // the searches of a website by where they are on Google, when last counted
 type Counts = Omit<SeoWebsiteNumbers, 'visits'> & { measuredAt: Date };
@@ -377,19 +387,40 @@ const googleActions = (
   return actions;
 };
 
-// problems first, then the ones on the most pages
-const problemsOf = (issues: SeoAuditIssue[]) =>
-  orderBy(
+// pages the check read and was refused, which have nothing to fix
+const refusedOf = (issues: SeoAuditIssue[]) => {
+  const urls = (some: SeoAuditIssue[]) =>
+    some.flatMap((p) => p.pages.map(({ url }) => url));
+  const fixable = urls(issues.filter((p) => !NOT_A_FIX.includes(p.kind)));
+  return difference(urls(issues.filter((p) => p.kind === 'closed')), fixable)
+    .length;
+};
+
+// every page read asks search engines to leave it out
+const isHidden = (issues: SeoAuditIssue[], total = 0) => {
+  const hidden = issues.find((p) => p.kind === 'noindex')?.pages.length ?? 0;
+  return hidden > 0 && total > 0 && hidden >= total - refusedOf(issues);
+};
+
+// what hides the whole website first, then problems, then the ones on the most
+// pages
+const problemsOf = ({ issues, total }: SiteCheck) => {
+  const hidden = (kind: SeoAuditIssue['kind']) =>
+    kind === 'noindex' && isHidden(issues, total);
+  return orderBy(
     issues
       .filter((p) => !NOT_A_FIX.includes(p.kind))
       .map(({ kind, pages }) => ({
         issue: kind,
-        severity: SEO_AUDIT_KINDS[kind].severity,
+        severity: hidden(kind)
+          ? ('problem' as const)
+          : SEO_AUDIT_KINDS[kind].severity,
         pages: pages.length,
       })),
-    [(p) => p.severity === 'problem', 'pages'],
-    ['desc', 'desc']
+    [(p) => hidden(p.issue), (p) => p.severity === 'problem', 'pages'],
+    ['desc', 'desc', 'desc']
   );
+};
 
 const siteActions = ({
   audit,
@@ -398,7 +429,7 @@ const siteActions = ({
   if (!audit) {
     return auditRunning ? [] : [{ kind: 'start_audit' }];
   }
-  return problemsOf(audit.issues)
+  return problemsOf(audit)
     .slice(0, 3)
     .map((p) => ({
       kind: 'fix_site',
@@ -749,7 +780,7 @@ export const planDetail = ({
       ? {
           domain: audit.domain,
           checkedAt: audit.date.toISOString(),
-          issues: problemsOf(audit.issues),
+          issues: problemsOf(audit),
         }
       : null,
   };
@@ -785,6 +816,8 @@ export type CheckedSite = SiteCheck & {
   pages: SeoAuditReport['pages'];
   // it read all it set out to
   whole: boolean;
+  // and stopped at the most pages one check reads
+  limited?: boolean;
 };
 
 type Miss = { date: Date; reason: string | null };
@@ -984,7 +1017,8 @@ const siteVerdict = (
       ? { kind: 'stale', date: last.date.toISOString() }
       : { kind: 'unchecked' };
   }
-  const { score, pages, whole } = read;
+  const { score, pages, whole, issues } = read;
+  const refused = refusedOf(issues);
   const date = read.date.toISOString();
   const newer = after
     ? missed(after)
@@ -1001,10 +1035,25 @@ const siteVerdict = (
     return { kind: 'partial', pages: pages.total, date, ...newer };
   }
   return {
-    kind:
-      score! >= HEALTHY ? 'yes' : score! >= MOSTLY_HEALTHY ? 'mostly' : 'no',
+    kind: isHidden(issues, pages.total)
+      ? 'hidden'
+      : score! >= SCORE_BANDS.good
+      ? 'yes'
+      : score! >= SCORE_BANDS.fair
+      ? 'mostly'
+      : score! >= SCORE_BANDS.weak
+      ? 'weak'
+      : 'no',
     score: score!,
-    pages,
+    pages: {
+      ...pages,
+      total: pages.total - refused,
+      warning: pages.warning - refused,
+    },
+    limited: !!read.limited,
+    wholeSite: issues.some(
+      (p) => !NOT_A_FIX.includes(p.kind) && !p.pages.length
+    ),
     date,
     ...newer,
   };
