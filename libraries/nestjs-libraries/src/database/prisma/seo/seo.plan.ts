@@ -113,6 +113,9 @@ type PlanBasis = { brand: string; answers: Omit<Answer, 'others'>[] };
 // a website check that finished
 type SiteCheck = { domain: string; date: Date; issues: SeoAuditIssue[] };
 
+// the searches of a website by where they are on Google, when last counted
+type Counts = Omit<SeoWebsiteNumbers, 'visits'> & { measuredAt: Date };
+
 export type PlanEvidence = {
   ai: {
     // a weekly check runs
@@ -137,8 +140,9 @@ export type PlanEvidence = {
   website: {
     domain: string;
     market: SeoMarket;
-    // when its numbers were read
+    // when its numbers were read, and what they counted
     measuredAt?: Date | null;
+    numbers?: Counts | null;
     listedAt: Date | null;
     searches: SeoWebsiteSearch[];
   } | null;
@@ -404,6 +408,30 @@ const siteActions = ({
     }));
 };
 
+const countOf = (position: number) =>
+  position <= 3
+    ? 'top3'
+    : position <= PAGE_ONE
+    ? 'from4To10'
+    : position <= 20
+    ? 'from11To20'
+    : 'from21To100';
+
+// A load whose list failed keeps the older one. A search it has in a place the
+// newer counts say is empty is no longer there
+const stillListed = ({
+  searches,
+  listedAt,
+  numbers,
+}: {
+  searches: SeoWebsiteSearch[];
+  listedAt: Date | null;
+  numbers?: Counts | null;
+}) =>
+  !numbers || !listedAt || numbers.measuredAt < listedAt
+    ? searches
+    : searches.filter((p) => numbers[countOf(p.position)] !== 0);
+
 // what was measured before this is too old to speak of the customer
 const freshSince = (now: Date) =>
   dayjs(now).subtract(FRESH_WEEKS, 'week').toDate();
@@ -428,10 +456,10 @@ const speaking = (evidence: PlanEvidence, now: Date): PlanEvidence => {
         ? { ...ai, run: { ...ai.run, answers: [] } }
         : ai,
     ranks: foreign || stale(ranks.checkedAt) ? { ...ranks, rows: [] } : ranks,
-    website:
-      website && stale(website.listedAt)
-        ? { ...website, searches: [] }
-        : website,
+    website: website && {
+      ...website,
+      searches: stale(website.listedAt) ? [] : stillListed(website),
+    },
     audit:
       audit && stale(audit.date)
         ? cut && !stale(cut.date)
@@ -711,7 +739,7 @@ export const planDetail = ({
       ? {
           listedAt: website.listedAt.toISOString(),
           rows: orderBy(
-            website.searches.filter((p) => p.position > PAGE_ONE),
+            stillListed(website).filter((p) => p.position > PAGE_ONE),
             ['position', 'volume'],
             ['asc', 'desc']
           ),
@@ -741,7 +769,7 @@ export type VerdictEvidence = {
   ranks: PlanEvidence['ranks'] | null;
   website: {
     market: SeoMarket;
-    numbers: (Omit<SeoWebsiteNumbers, 'visits'> & { measuredAt: Date }) | null;
+    numbers: Counts | null;
     listedAt: Date | null;
     searches: SeoWebsiteSearch[];
   } | null;
@@ -831,16 +859,10 @@ const pageVerdict = (
   }
 
   const { listedAt } = website;
-  const fresh =
-    listedAt && listedAt >= since
-      ? orderBy(website.searches, ['position', 'volume'], ['asc', 'desc'])
-      : [];
-  // a list with a search on page 1 that the counts know nothing of is from
-  // before them
   const listed =
-    top3 === 0 && from4To10 === 0 && fresh[0]?.position <= PAGE_ONE
-      ? []
-      : fresh;
+    listedAt && listedAt >= since
+      ? orderBy(stillListed(website), ['position', 'volume'], ['asc', 'desc'])
+      : [];
   // said with the list, an answer is only as new as the older of the two
   const withList = () => ({
     ...facts,
