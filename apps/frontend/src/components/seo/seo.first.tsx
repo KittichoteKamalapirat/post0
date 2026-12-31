@@ -134,7 +134,13 @@ export const useSeoFirstRun = (
       );
       on('setup');
       const setup = await post<SeoSetup>('/seo/setup', { domain }, failed);
-      let problem = setup.problem;
+      // its refusals are about the form it fills in, which is not on this screen
+      let problem =
+        setup.problem &&
+        t(
+          'seo_first_no_questions',
+          'We could not get questions from your website, so we did not ask AI.'
+        );
       if (setup.data) {
         const { brand, questions, competitors } = setup.data;
         if (!brand || !questions.length) {

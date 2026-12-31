@@ -1398,6 +1398,7 @@
   "seo_first_site_failed": "We could not check your website. Try it in Site check.",
   "seo_first_ai_failed": "We could not ask AI. Try it in AI search.",
   "seo_first_no_brand": "We could not tell your brand and questions from your website. Start the check in AI search.",
+  "seo_first_no_questions": "We could not get questions from your website, so we did not ask AI.",
   "seo_first_step_site": "Checking your website",
   "seo_first_step_setup": "Reading your website",
   "seo_first_step_ai": "Asking AI your questions",
