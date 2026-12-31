@@ -163,9 +163,12 @@ integration('the launch site in PostgreSQL', () => {
     await service.launch(a.org, body('later'));
   });
 
-  it('emails the maker once, when it is live', async () => {
+  it('emails the maker once at each step', async () => {
     const { org, email } = await person();
     const { id } = await service.launch(org, body('told'));
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0][0]).toBe(email);
+    sendEmail.mockClear();
     await service.sendLiveEmails();
     expect(sendEmail).not.toHaveBeenCalled();
 
@@ -173,6 +176,24 @@ integration('the launch site in PostgreSQL', () => {
     await service.sendLiveEmails();
     await service.sendLiveEmails();
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(sendEmail.mock.calls[0][0]).toBe(email);
+    expect(sendEmail.mock.calls[0][1]).toBe('told is live on Launchcoco');
+
+    // the week is over
+    sendEmail.mockClear();
+    await service.sendResultEmails();
+    expect(sendEmail).not.toHaveBeenCalled();
+    await db.launchpadProduct.update({
+      where: { id },
+      data: {
+        week: dayjs
+          .utc()
+          .subtract(((dayjs.utc().day() + 6) % 7) + 7, 'day')
+          .format('YYYY-MM-DD'),
+      },
+    });
+    await service.sendResultEmails();
+    await service.sendResultEmails();
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0][1]).toBe('The launch week of told is over');
   });
 });

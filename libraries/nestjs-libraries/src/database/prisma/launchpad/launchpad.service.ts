@@ -14,6 +14,7 @@ import {
   LaunchpadMine,
   LaunchpadProductView,
   LaunchpadWeek,
+  launchpadPost,
   launchpadUrl,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import {
@@ -22,8 +23,11 @@ import {
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.dto';
 import {
   emailButton,
+  emailLink,
   emailParagraph,
+  emailQuote,
   escapeHtml,
+  siteUrl,
 } from '@post0/nestjs-libraries/emails/email.templates';
 import { isHostOn } from '@post0/nestjs-libraries/integrations/social/public-link';
 import { isSafePublicHttpsUrl } from '@post0/nestjs-libraries/dtos/webhooks/webhook.url.validator';
@@ -40,6 +44,8 @@ import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 dayjs.extend(utc);
 
 const DAY = 'YYYY-MM-DD';
+// As a person reads it
+const LONG_DAY = 'dddd D MMMM';
 // Launches a workspace can have waiting for their Monday
 const MAX_WAITING = 3;
 // Pages a model describes in a UTC day, for everyone together. The words of the
@@ -59,6 +65,8 @@ const CATEGORY_WORDS: [LaunchpadCategory, RegExp][] = [
   ['Games', /\b(games?|puzzles?)\b/i],
   ['Productivity', /\b(productivity|tasks?|notes?|calendar|to-?dos?)\b/i],
 ];
+
+type LaunchpadEmail = { subject: string; html: string[] };
 
 type Product = NonNullable<
   Awaited<ReturnType<LaunchpadRepository['getBySlug']>>
@@ -269,29 +277,29 @@ export class LaunchpadService {
       this.keepPicture(organizationId, body.picture),
     ]);
     try {
-      return view(
-        // field by field: the body can carry more than its DTO names
-        await this._launchpadRepository.create({
-          name: body.name,
-          tagline: body.tagline,
-          description: body.description,
-          categories: body.categories,
-          price: body.price,
-          makerName: body.makerName,
-          makerX: body.makerX,
-          storeUrl: body.storeUrl,
-          videoUrl: body.videoUrl,
-          offer: body.offer,
-          story: body.story,
-          organizationId,
-          url: url.href,
-          site,
-          slug: await this.freeSlug(body.name, url),
-          logo,
-          picture,
-          week: monday.add(7, 'day').format(DAY),
-        })
-      );
+      // field by field: the body can carry more than its DTO names
+      const product = await this._launchpadRepository.create({
+        name: body.name,
+        tagline: body.tagline,
+        description: body.description,
+        categories: body.categories,
+        price: body.price,
+        makerName: body.makerName,
+        makerX: body.makerX,
+        storeUrl: body.storeUrl,
+        videoUrl: body.videoUrl,
+        offer: body.offer,
+        story: body.story,
+        organizationId,
+        url: url.href,
+        site,
+        slug: await this.freeSlug(body.name, url),
+        logo,
+        picture,
+        week: monday.add(7, 'day').format(DAY),
+      });
+      await this.sendWaitingEmail(product);
+      return view(product);
     } catch (err) {
       // the same product sent twice at once
       if (
@@ -447,34 +455,155 @@ export class LaunchpadService {
 
   // Each maker hears once that the product is live
   async sendLiveEmails() {
+    const monday = mondayOf(dayjs.utc());
+    const lastDay = monday.add(6, 'day').format(LONG_DAY);
+    await this.tellMakers(monday, 'liveEmailAt', (product) => {
+      const page = `${launchpadUrl()}/${product.slug}`;
+      const post = launchpadPost(product, page);
+      return {
+        subject: `${product.name} is live on ${LAUNCHPAD_NAME}`,
+        html: [
+          emailParagraph(
+            `People can vote for it until the end of ${lastDay} (UTC). ${emailLink(
+              'See your page',
+              page
+            )}.`
+          ),
+          emailParagraph('Tell people about it today. Here is a post to use:'),
+          emailQuote(post),
+          emailButton(
+            'Schedule it with Post0',
+            `${siteUrl()}/launches?newPost=true&text=${encodeURIComponent(
+              post
+            )}`
+          ),
+          emailParagraph(
+            `Post0 is the social media scheduler that made ${LAUNCHPAD_NAME}. Connect your channels once, pick a time, and it posts for you.`
+          ),
+        ],
+      };
+    });
+  }
+
+  // And once how it did, when the week is over
+  async sendResultEmails() {
+    const monday = mondayOf(dayjs.utc()).subtract(7, 'day');
+    const week = monday.format(DAY);
+    // the same order as on the site
+    let ranked: { id: string; votes: number }[] | undefined;
+    await this.tellMakers(
+      monday,
+      'resultEmailAt',
+      async ({ id, name, slug }) => {
+        ranked ??= (await this._launchpadRepository.getWeek(week)).map(view);
+        const place = ranked.findIndex((product) => product.id === id) + 1;
+        const votes = ranked[place - 1]?.votes ?? 0;
+        return {
+          subject:
+            votes && ranked.length > 1
+              ? `${name} finished number ${place} on ${LAUNCHPAD_NAME}`
+              : `The launch week of ${name} is over`,
+          html: [
+            emailParagraph(
+              `${
+                votes
+                  ? `It got ${votes} ${votes === 1 ? 'vote' : 'votes'}${
+                      ranked.length > 1
+                        ? `, among ${ranked.length} products that week`
+                        : ''
+                    }.`
+                  : 'Voting is closed now.'
+              } ${emailLink(
+                'See the whole week',
+                `${launchpadUrl()}/?week=${week}`
+              )}.`
+            ),
+            emailParagraph(
+              `Your page stays up, so you can keep sharing it: ${emailLink(
+                `${launchpadUrl()}/${slug}`,
+                `${launchpadUrl()}/${slug}`
+              )}`
+            ),
+            emailParagraph(
+              `What comes next? With Post0, the social media scheduler that made ${LAUNCHPAD_NAME}, you can plan the next posts about ${escapeHtml(
+                name
+              )} in one sitting.`
+            ),
+            emailButton(
+              'Plan your next post',
+              `${siteUrl()}/launches?newPost=true`
+            ),
+          ],
+        };
+      }
+    );
+  }
+
+  private async tellMakers(
+    monday: dayjs.Dayjs,
+    kind: Parameters<LaunchpadRepository['getUntold']>[1],
+    write: (
+      product: Awaited<ReturnType<LaunchpadRepository['getUntold']>>[number]
+    ) => LaunchpadEmail | Promise<LaunchpadEmail>
+  ) {
     // the workflow keeps running after the switch is turned off
     if (!LaunchpadService.enabled()) {
       return;
     }
     const products = await this._launchpadRepository.getUntold(
-      mondayOf(dayjs.utc()).format(DAY)
+      monday.format(DAY),
+      kind
     );
-    for (const { id, name, slug, organization } of products) {
-      const email = organization.users[0]?.user.email;
+    for (const product of products) {
+      const email = product.organization.users[0]?.user.email;
       if (!email) {
         continue;
       }
       // one email failing never stops the rest
       try {
-        if (await this._launchpadRepository.claimLiveEmail(id)) {
+        const { subject, html } = await write(product);
+        if (await this._launchpadRepository.claimEmail(product.id, kind)) {
           await this._notificationService.sendEmail(
             email,
-            `${name} is live on ${LAUNCHPAD_NAME}`,
-            `${emailParagraph(
-              `People can vote for ${escapeHtml(
-                name
-              )} until Sunday night (UTC). Share your page with the people who would like it.`
-            )}${emailButton('See your page', `${launchpadUrl()}/${slug}`)}`
+            subject,
+            html.join('')
           );
         }
       } catch (err) {
-        console.error(`Launch email of ${id} could not start:`, err);
+        console.error(`Launch email of ${product.id} could not start:`, err);
       }
+    }
+  }
+
+  // Says when it goes live. The launch stands also when this cannot be sent
+  private async sendWaitingEmail({ id, name, slug, week }: Product) {
+    try {
+      const maker = await this._launchpadRepository.getMaker(id);
+      const email = maker?.organization.users[0]?.user.email;
+      if (!email) {
+        return;
+      }
+      const monday = dayjs.utc(week);
+      await this._notificationService.sendEmail(
+        email,
+        `${name} launches on ${monday.format(LONG_DAY)}`,
+        [
+          emailParagraph(
+            `It goes live on ${LAUNCHPAD_NAME} at 00:00 UTC that day, and people can vote for it until the end of ${monday
+              .add(6, 'day')
+              .format(LONG_DAY)}. We email you when it is live.`
+          ),
+          emailParagraph(
+            `Until then, get your launch day posts ready. We wrote one each for X, LinkedIn and Threads. Change any words you like, and plan them with Post0, the social media scheduler that made ${LAUNCHPAD_NAME}.`
+          ),
+          emailButton('See your posts', `${launchpadUrl()}/mine?new=${slug}`),
+          emailParagraph(
+            'Something wrong in it? Take it off on the same page before it is live, and launch it again.'
+          ),
+        ].join('')
+      );
+    } catch (err) {
+      console.error(`Launch email of ${id} could not start:`, err);
     }
   }
 }

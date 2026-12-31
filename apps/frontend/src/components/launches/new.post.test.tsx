@@ -9,11 +9,13 @@ const state = vi.hoisted(() => ({
     setsLoading: true,
   },
   openModal: vi.fn(),
+  compose: vi.fn(),
+  search: 'newPost=true',
 }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams('newPost=true'),
+  useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => async () => ({
@@ -30,6 +32,10 @@ vi.mock('@post0/frontend/components/launches/calendar.context', () => ({
   useCalendar: () => state.calendar,
   usePostsListHead: vi.fn(),
 }));
+vi.mock(
+  '@post0/frontend/components/launches/helpers/use.open.composer',
+  () => ({ useOpenComposer: () => state.compose })
+);
 vi.mock('@post0/frontend/components/new-launch/add.edit.modal', () => ({
   AddEditModal: vi.fn(),
 }));
@@ -54,4 +60,15 @@ it('waits for the sets, then asks which one to start from', async () => {
 
   await waitFor(() => expect(state.openModal).toHaveBeenCalledTimes(1));
   expect(state.openModal.mock.calls[0][0].title).toBe('Select a Set');
+});
+
+it('opens with the text of the link, as text and not as HTML', async () => {
+  state.search = `newPost=true&text=${encodeURIComponent('<b>Hi\nthere')}`;
+  state.calendar = { ...state.calendar, setsLoading: false };
+  render(<OpenNewPost />);
+
+  await waitFor(() => expect(state.compose).toHaveBeenCalledTimes(1));
+  expect(state.compose.mock.calls[0][0]).toEqual([
+    { content: '<p>&lt;b&gt;Hi</p><p>there</p>' },
+  ]);
 });

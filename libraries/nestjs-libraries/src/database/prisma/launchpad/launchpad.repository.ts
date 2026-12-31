@@ -24,6 +24,26 @@ const productSelect = {
   _count: { select: { votes: true } },
 } satisfies Prisma.LaunchpadProductSelect;
 
+// Whom the emails about a product go to: the owner of its workspace
+const makerSelect = {
+  select: {
+    users: {
+      where: {
+        role: 'SUPERADMIN',
+        disabled: false,
+        user: {
+          activated: true,
+          deletedAt: null as Date | null,
+          email: { not: { endsWith: '.invalid' } },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 1,
+      select: { user: { select: { email: true } } },
+    },
+  },
+} satisfies Prisma.OrganizationDefaultArgs;
+
 // Off the site at once when an admin hides it or its workspace is deleted
 const onShow: Prisma.LaunchpadProductWhereInput = {
   hiddenAt: null,
@@ -155,42 +175,33 @@ export class LaunchpadRepository {
     });
   }
 
-  // The products of a week whose maker was not told yet, with the owner
-  getUntold(week: string) {
+  getMaker(id: string) {
+    return this._launchpadProduct.model.launchpadProduct.findUnique({
+      where: { id },
+      select: { organization: makerSelect },
+    });
+  }
+
+  // The products of a week whose maker did not get this email yet
+  getUntold(week: string, email: 'liveEmailAt' | 'resultEmailAt') {
     return this._launchpadProduct.model.launchpadProduct.findMany({
-      where: { ...onShow, week, liveEmailAt: null },
+      where: { ...onShow, week, [email]: null },
       select: {
         id: true,
         name: true,
+        tagline: true,
         slug: true,
-        organization: {
-          select: {
-            users: {
-              where: {
-                role: 'SUPERADMIN',
-                disabled: false,
-                user: {
-                  activated: true,
-                  deletedAt: null,
-                  email: { not: { endsWith: '.invalid' } },
-                },
-              },
-              orderBy: { createdAt: 'asc' },
-              take: 1,
-              select: { user: { select: { email: true } } },
-            },
-          },
-        },
+        organization: makerSelect,
       },
     });
   }
 
-  // False when the maker was already told
-  async claimLiveEmail(id: string) {
+  // False when the maker already got this email
+  async claimEmail(id: string, email: 'liveEmailAt' | 'resultEmailAt') {
     const { count } =
       await this._launchpadProduct.model.launchpadProduct.updateMany({
-        where: { id, liveEmailAt: null },
-        data: { liveEmailAt: new Date() },
+        where: { id, [email]: null },
+        data: { [email]: new Date() },
       });
     return count > 0;
   }
