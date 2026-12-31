@@ -1,4 +1,4 @@
-import { Agent } from 'undici';
+import { Agent, buildConnector } from 'undici';
 import axios, { AxiosInstance } from 'axios';
 import dns from 'node:dns';
 import net from 'node:net';
@@ -45,18 +45,58 @@ function ssrfSafeLookup(
   });
 }
 
+// An address written as a number never reaches `lookup`, so it is checked
+// where the socket is opened. Covers every hop of a followed redirect.
+function isBlockedLiteral(host?: string | null) {
+  const literal = (host || '').replace(/^\[|\]$/g, '');
+  return !!net.isIP(literal) && isBlockedIp(literal);
+}
+
+const connector = buildConnector({ lookup: ssrfSafeLookup });
+
 export const ssrfSafeDispatcher = new Agent({
-  connect: {
-    lookup: ssrfSafeLookup,
+  connect: (options, callback) => {
+    if (isBlockedLiteral(options.hostname)) {
+      return callback(new Error('Blocked IP'), null);
+    }
+    return connector(options, callback);
   },
 });
+
+class SsrfSafeHttpAgent extends http.Agent {
+  createConnection(options: any, callback: any) {
+    if (isBlockedLiteral(options.host)) {
+      throw new Error('Blocked IP');
+    }
+    return (http.Agent.prototype as any).createConnection.call(
+      this,
+      options,
+      callback
+    );
+  }
+}
+
+class SsrfSafeHttpsAgent extends https.Agent {
+  createConnection(options: any, callback: any) {
+    if (isBlockedLiteral(options.host)) {
+      throw new Error('Blocked IP');
+    }
+    return (https.Agent.prototype as any).createConnection.call(
+      this,
+      options,
+      callback
+    );
+  }
+}
 
 // axios can't use an undici dispatcher, but Node's http(s) agents accept the
 // same `lookup` hook, so axios requests (providers that need form-data /
 // stream uploads) get the identical pinned-DNS guard as `this.fetch`.
 const ssrfSafeAxios = axios.create({
-  httpAgent: new http.Agent({ lookup: ssrfSafeLookup } as http.AgentOptions),
-  httpsAgent: new https.Agent({
+  httpAgent: new SsrfSafeHttpAgent({
+    lookup: ssrfSafeLookup,
+  } as http.AgentOptions),
+  httpsAgent: new SsrfSafeHttpsAgent({
     lookup: ssrfSafeLookup,
   } as https.AgentOptions),
 });
