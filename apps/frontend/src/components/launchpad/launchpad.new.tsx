@@ -14,7 +14,6 @@ import {
 } from '@post0/frontend/components/launchpad/use.launchpad';
 import { Post0CopyButton } from '@post0/frontend/components/post0-site/post0-copy-button';
 import { getMcpUrl } from '@post0/frontend/components/public-api/public.component';
-import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   LAUNCHPAD_CATEGORIES,
   LAUNCHPAD_LENGTHS,
@@ -190,9 +189,8 @@ const Picture: FC<{
   </div>
 );
 
-const AskAi: FC = () => {
-  const { backendUrl, mcpUrl } = useVariables();
-  const address = getMcpUrl(mcpUrl || backendUrl);
+const AskAi: FC<{ mcpBase: string }> = ({ mcpBase }) => {
+  const address = getMcpUrl(mcpBase);
   const ask = `Launch my product on ${LAUNCHPAD_NAME}: https://`;
   return (
     <ol className="list-decimal space-y-[24px] ps-[22px] text-[17px] leading-[1.5]">
@@ -224,7 +222,10 @@ const AskAi: FC = () => {
   );
 };
 
-export const LaunchpadNew: FC<{ signedIn: boolean }> = ({ signedIn }) => {
+export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
+  signedIn,
+  mcpBase,
+}) => {
   const { read, launch, upload } = useLaunchpadActions();
   const [way, setWay] = useState<Way>('link');
   const [form, setForm] = useState(EMPTY);
@@ -253,7 +254,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean }> = ({ signedIn }) => {
 
   const signIn = () => {
     localStorage.setItem(DRAFT, JSON.stringify({ form, filled }));
-    signInFor('/launchpad/new');
+    signInFor('/new');
   };
 
   const readLink = async (event: FormEvent) => {
@@ -320,7 +321,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean }> = ({ signedIn }) => {
     const answer = await launch(form);
     if ('data' in answer) {
       localStorage.removeItem(DRAFT);
-      window.location.href = `/launchpad/mine?new=${answer.data.slug}`;
+      window.location.href = `/mine?new=${answer.data.slug}`;
       return;
     }
     setBusy(undefined);
@@ -389,7 +390,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean }> = ({ signedIn }) => {
         ))}
       </div>
 
-      {way === 'ai' && <AskAi />}
+      {way === 'ai' && <AskAi mcpBase={mcpBase} />}
 
       {way === 'link' && !filled && (
         <form onSubmit={readLink} className="space-y-[20px]">

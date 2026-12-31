@@ -646,6 +646,39 @@ export class AuthService {
     );
   }
 
+  // The launch site has its own address, where the session cookie of the app
+  // does not reach. This is good for a minute, and only in the browser that
+  // asked for it, which keeps the state in a cookie.
+  launchpadPass(id: string, organizationId: string, state: string) {
+    return AuthChecker.signPurposeJWT(
+      'launchpad',
+      { id, organizationId, state },
+      '60s'
+    );
+  }
+
+  async launchpadSession(pass: string, state?: string) {
+    const payload = AuthChecker.verifyPurposeJWT<{
+      id: string;
+      organizationId: string;
+      state: string;
+    }>(pass, 'launchpad');
+    if (!payload || !state || payload.state !== state) {
+      return null;
+    }
+    const user = await this._userService.getUserById(payload.id);
+    if (
+      !user?.activated ||
+      AuthChecker.issuedBefore(payload, user.sessionsValidAfter)
+    ) {
+      return null;
+    }
+    return {
+      jwt: await this.jwt(user),
+      organizationId: payload.organizationId,
+    };
+  }
+
   private async jwt(user: User, post0Native = false) {
     if (user.password) {
       delete user.password;

@@ -1,6 +1,20 @@
 // What the launch site is called, wherever a person reads it
 export const LAUNCHPAD_NAME = 'Launchcoco';
 
+// The launch site has its own address, on the same servers as the app. Empty
+// while the site is switched off. Only the server knows it
+export const launchpadUrl = () => {
+  const url = process.env.POST0_LAUNCHPAD_URL || '';
+  return URL.canParse(url) ? new URL(url).origin : '';
+};
+
+// Whether a request, by its Host header, is for the launch site. The port is
+// left out, as nginx does not pass it on
+export const isLaunchpadHost = (host?: string | null) =>
+  !!host &&
+  !!launchpadUrl() &&
+  host.replace(/:\d+$/, '') === new URL(launchpadUrl()).hostname;
+
 export const LAUNCHPAD_CATEGORIES = [
   'Productivity',
   'AI',

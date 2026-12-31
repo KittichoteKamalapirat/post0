@@ -43,9 +43,9 @@ export const LaunchpadWeekList: FC<{
     </p>
     <nav aria-label="Choose a week" className="mb-[12px] flex gap-[8px]">
       {[
-        { href: '/launchpad', label: 'This week', on: week === thisWeek },
+        { href: '/', label: 'This week', on: week === thisWeek },
         {
-          href: `/launchpad?week=${lastWeek}`,
+          href: `/?week=${lastWeek}`,
           label: 'Last week',
           on: week === lastWeek,
         },
@@ -74,7 +74,7 @@ export const LaunchpadWeekList: FC<{
               {index + 1}
             </span>
             <Link
-              href={`/launchpad/${product.slug}`}
+              href={`/${product.slug}`}
               className="flex min-w-0 flex-1 items-center gap-[14px] rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
             >
               <LaunchpadLogo
@@ -99,7 +99,7 @@ export const LaunchpadWeekList: FC<{
                 product={product}
                 voted={voted.includes(product.id)}
                 signedIn={signedIn}
-                path="/launchpad"
+                path="/"
               />
             ) : (
               <span className="w-[58px] shrink-0 text-center text-[16px] font-[700] tabular-nums">
@@ -124,7 +124,7 @@ export const LaunchpadWeekList: FC<{
               {launchpadDay(week, 7)}.
             </p>
             <Link
-              href="/launchpad/new"
+              href="/new"
               className={`mt-[20px] inline-flex h-[48px] px-[24px] text-[16px] ${pillPrimaryClassName}`}
             >
               Launch your product

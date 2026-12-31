@@ -16,6 +16,7 @@ describe('auth routes that anyone can call', () => {
     ['register', 10, HOUR],
     ['activate', 20, MINUTES_15],
     ['forgotReturn', 10, MINUTES_15],
+    ['launchpadFinish', 60, MINUTES_15],
     ['forgot', 5, HOUR],
     ['resendActivation', 5, HOUR],
   ];

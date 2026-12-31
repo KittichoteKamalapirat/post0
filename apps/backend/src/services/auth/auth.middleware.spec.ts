@@ -85,6 +85,18 @@ describe('session requests', () => {
     expect(isTrustedSessionRequest(req)).toBe(allowed);
   });
 
+  it('trusts the launch site for a write to itself only', () => {
+    process.env.POST0_LAUNCHPAD_URL = 'https://launch.test';
+    const origin = 'https://launch.test';
+    expect(
+      isTrustedSessionRequest(request('POST', { origin, host: 'launch.test' }))
+    ).toBe(true);
+    expect(
+      isTrustedSessionRequest(request('POST', { origin, host: 'post0.ai' }))
+    ).toBe(false);
+    delete process.env.POST0_LAUNCHPAD_URL;
+  });
+
   const middleware = (user: unknown) =>
     new AuthMiddleware(
       { getOrgsByUserId: jest.fn().mockResolvedValue([{ id: 'org', apiKey: 'k', users: [{ disabled: false }] }]) } as any,

@@ -71,7 +71,7 @@ export const LaunchpadProduct: FC<{
   return (
     <div className="mx-auto max-w-[760px] px-[20px] pb-[72px] pt-[12px] [overflow-wrap:anywhere]">
       <Link
-        href={product.open ? '/launchpad' : `/launchpad?week=${product.week}`}
+        href={product.open ? '/' : `/?week=${product.week}`}
         className="inline-flex min-h-[44px] items-center text-[16px] font-[600]"
       >
         ‹ {product.open ? 'This week' : `Week of ${launchpadDay(product.week)}`}
@@ -90,7 +90,7 @@ export const LaunchpadProduct: FC<{
             product={product}
             voted={voted}
             signedIn={signedIn}
-            path={`/launchpad/${product.slug}`}
+            path={`/${product.slug}`}
             wide
           />
         ) : (

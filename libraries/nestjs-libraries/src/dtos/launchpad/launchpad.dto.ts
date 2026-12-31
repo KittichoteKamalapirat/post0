@@ -161,3 +161,10 @@ export class ReviewLaunchDto {
   @IsBoolean()
   now?: boolean;
 }
+
+export class LaunchpadPassDto {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(100)
+  state: string;
+}
