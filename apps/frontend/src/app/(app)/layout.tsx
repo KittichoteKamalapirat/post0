@@ -24,6 +24,7 @@ import Script from 'next/script';
 import { ChangeDirClient } from '@post0/frontend/components/new-layout/change.dir.client';
 import {
   isLaunchpadHost,
+  LAUNCHPAD_MODE,
   launchpadUrl,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { CUSTOMER_BRAND_DOMAIN } from '@post0/helpers/configuration/brand.config';
@@ -33,14 +34,22 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const language = cookieStore.get(cookieName)?.value || fallbackLng;
   // The launch site has its own address and its own session cookie there, so
   // its pages call the API on that address
-  const backendUrl = isLaunchpadHost((await headers()).get('host'))
+  const launchpad = isLaunchpadHost((await headers()).get('host'));
+  const launchpadMode = cookieStore.get(LAUNCHPAD_MODE)?.value;
+  const backendUrl = launchpad
     ? `${launchpadUrl()}/api`
     : process.env.NEXT_PUBLIC_BACKEND_URL!;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
     ? PlausibleProvider
     : Fragment;
   return (
-    <html>
+    <html
+      // the launch site also has its own look (launchpad.scss)
+      {...(launchpad && {
+        className: 'launchpad',
+        'data-mode': ['light', 'dark'].find((mode) => mode === launchpadMode),
+      })}
+    >
       <head>
         <link rel="icon" href="/favicon.png" sizes="any" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

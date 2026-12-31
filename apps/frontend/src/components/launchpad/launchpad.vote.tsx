@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import {
   signInFor,
   useLaunchpadActions,
+  useLaunchpadVotes,
 } from '@post0/frontend/components/launchpad/use.launchpad';
 
 // The product somebody wanted to vote for before signing in. Kept in this tab
@@ -20,7 +21,7 @@ export const LaunchpadVote: FC<{
 }> = ({ product, voted: votedBefore, signedIn, path, wide }) => {
   const { vote } = useLaunchpadActions();
   const [voted, setVoted] = useState(votedBefore);
-  const [votes, setVotes] = useState(product.votes);
+  const { votes, setVotes } = useLaunchpadVotes(product);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -29,18 +30,18 @@ export const LaunchpadVote: FC<{
       setBusy(true);
       setProblem('');
       setVoted(next);
-      setVotes((now) => now + (next ? 1 : -1));
+      setVotes(votes + (next ? 1 : -1));
       const answer = await vote(product.id, next);
       if ('data' in answer) {
         setVotes(answer.data.votes);
       } else {
         setVoted(!next);
-        setVotes((now) => now + (next ? -1 : 1));
+        setVotes(votes);
         setProblem(answer.error);
       }
       setBusy(false);
     },
-    [product.id]
+    [product.id, votes]
   );
 
   useEffect(() => {
@@ -73,16 +74,22 @@ export const LaunchpadVote: FC<{
           product.name
         }, ${votes} ${votes === 1 ? 'vote' : 'votes'}`}
         className={clsx(
-          'flex items-center justify-center gap-[6px] whitespace-nowrap border text-[16px] font-[700] tabular-nums text-post0-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2',
+          'flex items-center justify-center gap-[6px] whitespace-nowrap rounded-[2px] border font-[700] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2 focus-visible:ring-offset-post0-canvas',
           wide
-            ? 'h-[48px] w-full min-w-[150px] rounded-full px-[16px]'
-            : 'h-[62px] w-[58px] flex-col rounded-[16px]',
+            ? 'h-[52px] w-full min-w-[150px] px-[16px] text-[16px]'
+            : 'h-[60px] w-[54px] flex-col text-[18px] sm:h-[66px] sm:w-[60px]',
           voted
-            ? 'border-[#ff8a5c] bg-[#ff8a5c]'
-            : 'border-post0-hair-strong bg-white hover:border-post0-ink'
+            ? 'border-[color:var(--launchpad-orange)] bg-[color:var(--launchpad-orange)] text-black'
+            : 'border-post0-hair-strong bg-post0-canvas text-post0-ink hover:border-post0-ink'
         )}
       >
-        <svg width="16" height="13" viewBox="0 0 16 13" aria-hidden="true">
+        <svg
+          width="16"
+          height="13"
+          viewBox="0 0 16 13"
+          aria-hidden="true"
+          className={clsx(!voted && 'text-[color:var(--launchpad-arrow)]')}
+        >
           <path
             d="M8 1.5L15 12H1z"
             fill="currentColor"
@@ -98,7 +105,7 @@ export const LaunchpadVote: FC<{
         className={clsx(
           'text-[13px] text-post0-accent',
           problem &&
-            'absolute end-0 top-full z-10 mt-[4px] w-max max-w-[240px] rounded-[8px] border border-post0-line bg-white px-[10px] py-[6px]'
+            'absolute end-0 top-full z-10 mt-[4px] w-max max-w-[240px] rounded-[2px] border border-post0-line bg-post0-canvas px-[10px] py-[6px]'
         )}
       >
         {problem}

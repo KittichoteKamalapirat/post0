@@ -4,12 +4,11 @@ import { FC, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-  pillOutlineClassName,
-  pillPrimaryClassName,
-} from '@post0/frontend/components/design/primitives';
-import {
   LaunchpadLogo,
+  launchpadButtonClassName,
+  launchpadChosenClassName,
   launchpadDay,
+  launchpadOutlineClassName,
   launchpadTitleClassName,
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
 import {
@@ -27,7 +26,7 @@ import {
 
 type Launched = LaunchpadMine['products'][number];
 
-const smallButton = `inline-flex h-[40px] px-[16px] text-[14px] ${pillOutlineClassName}`;
+const smallButton = `inline-flex h-[40px] px-[16px] text-[14px] ${launchpadOutlineClassName}`;
 
 const statusOf = ({ state, week, votes }: Launched) => {
   const count = `${votes} ${votes === 1 ? 'vote' : 'votes'}`;
@@ -61,18 +60,15 @@ const postsFor = ({ name, tagline, description }: Launched, link: string) => ({
 });
 
 const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
-  const posts = postsFor(
-    product,
-    `${window.location.origin}/${product.slug}`
-  );
+  const posts = postsFor(product, `${window.location.origin}/${product.slug}`);
   const { frontEndUrl } = useVariables();
   const [shown, setShown] = useState<keyof typeof posts>('x');
   const [edits, setEdits] = useState<Record<string, string>>({});
   const text = edits[shown] ?? posts[shown].text;
 
   return (
-    <section className="rounded-[24px] bg-post0-fill-strong p-[18px] sm:p-[28px]">
-      <h2 className="text-[24px] font-[700] leading-[1.15] tracking-[-0.015em]">
+    <section className="border border-post0-line bg-post0-fill p-[18px] sm:p-[28px]">
+      <h2 className="text-[24px] font-[800] leading-[1.15] tracking-[-0.03em]">
         Your launch posts are ready
       </h2>
       <p className="mb-[20px] mt-[8px] text-[16px] leading-[1.45]">
@@ -93,7 +89,9 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
             aria-pressed={shown === key}
             onClick={() => setShown(key as keyof typeof posts)}
             className={`inline-flex h-[48px] gap-[8px] pe-[18px] ps-[10px] text-[16px] ${
-              shown === key ? pillPrimaryClassName : pillOutlineClassName
+              shown === key
+                ? launchpadChosenClassName
+                : launchpadOutlineClassName
             }`}
           >
             <span aria-hidden="true">
@@ -110,18 +108,18 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
         onChange={(event) =>
           setEdits({ ...edits, [shown]: event.target.value })
         }
-        className="w-full rounded-[14px] border border-post0-chevron bg-white px-[16px] py-[12px] text-[16px] leading-[1.5] outline-none focus-visible:border-post0-ink"
+        className="w-full rounded-[2px] border border-post0-chevron bg-post0-canvas px-[16px] py-[12px] text-[16px] leading-[1.5] outline-none focus-visible:border-post0-ink"
       />
       <div className="mt-[12px] flex flex-wrap items-center gap-[12px]">
         <Post0CopyButton
           text={text}
           label="Copy post"
-          className="border-post0-line bg-white hover:bg-post0-hover"
+          className="!rounded-[2px] border-post0-hair-strong bg-post0-canvas hover:bg-post0-hover"
         />
         <Link
           href={`${frontEndUrl}/launches?newPost=true`}
           target="_blank"
-          className={`inline-flex h-9 px-4 text-sm ${pillPrimaryClassName}`}
+          className={`inline-flex h-9 px-4 text-sm ${launchpadButtonClassName}`}
         >
           Schedule in Post0
         </Link>
@@ -160,10 +158,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
       key={product.id}
       className="flex flex-wrap items-center gap-[14px] border-b border-post0-line py-[16px]"
     >
-      <LaunchpadLogo
-        product={product}
-        className="h-[52px] w-[52px] rounded-[13px]"
-      />
+      <LaunchpadLogo product={product} className="h-[52px] w-[52px]" />
       <span className="min-w-[160px] flex-1 [overflow-wrap:anywhere]">
         <span className="block text-[17px] font-[700]">
           {product.state === 'live' || product.state === 'over' ? (
@@ -186,7 +181,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
   );
 
   return (
-    <div className="mx-auto max-w-[680px] space-y-[32px] px-[20px] pb-[72px] pt-[36px]">
+    <div className="mx-auto max-w-[680px] space-y-[32px] px-[16px] pb-[72px] pt-[36px]">
       <div>
         <h1 className={launchpadTitleClassName}>
           {fresh && fresh.state === 'waiting'
@@ -247,7 +242,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
           <p className="text-[18px]">You have not launched anything yet.</p>
           <Link
             href="/new"
-            className={`mt-[20px] inline-flex h-[48px] px-[24px] text-[16px] ${pillPrimaryClassName}`}
+            className={`mt-[20px] inline-flex h-[48px] px-[24px] text-[16px] ${launchpadButtonClassName}`}
           >
             Launch your product
           </Link>
@@ -256,7 +251,9 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
 
       {!!all.data && (
         <section>
-          <h2 className="text-[24px] font-[700]">Everything coming up</h2>
+          <h2 className="text-[24px] font-[800] tracking-[-0.03em]">
+            Everything coming up
+          </h2>
           <p className="mt-[6px] text-[15px] text-post0-muted">
             Only admins see this. Hide spam, or put a product on this week’s
             list right away.
