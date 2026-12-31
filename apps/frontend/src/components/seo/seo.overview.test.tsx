@@ -927,6 +927,12 @@ describe('the first run', () => {
   it('holds the load button while it is to load the numbers itself', async () => {
     let finish: (value: unknown) => void;
     state.setup = () => new Promise((resolve) => (finish = resolve));
+    // the free check is in, so the answers stay once the run is over
+    meanwhile({
+      ai: { kind: 'unchecked' },
+      google: { kind: 'unchecked' },
+      site: { kind: 'checking' },
+    });
     show();
     await begin();
 

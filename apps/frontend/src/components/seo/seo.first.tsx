@@ -1,13 +1,23 @@
 'use client';
 
 import 'reflect-metadata';
-import { Dispatch, FC, FormEvent, SetStateAction, useState } from 'react';
+import {
+  Dispatch,
+  FC,
+  FormEvent,
+  RefObject,
+  SetStateAction,
+  useState,
+} from 'react';
+import { plainToInstance } from 'class-transformer';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Input } from '@post0/react/form/input';
 import { pillPrimaryClassName } from '@post0/frontend/components/design/primitives';
 import {
+  LoadSeoWebsiteDto,
   SeoMarket,
+  SeoPlan,
   SeoSetup,
   SeoTrends,
   SeoVerdicts,
@@ -19,7 +29,10 @@ import {
   serverMessage,
 } from '@post0/frontend/components/seo/seo.form';
 import { SeoOverview } from '@post0/frontend/components/seo/seo.types';
-import { useSentences } from '@post0/frontend/components/seo/seo.answers';
+import {
+  UNANSWERED,
+  useSentences,
+} from '@post0/frontend/components/seo/seo.answers';
 import {
   MarketSelect,
   MARKETS,
@@ -72,10 +85,11 @@ const firstPrice = (
 
 // The first checks of a website, one request after the other to the endpoints
 // the tools use, so each charges and refuses as it always does. One that fails
-// says why and the others go on
+// says why and the others go on. It stops when the page is left
 export const useSeoFirstRun = (
   setRun: Dispatch<SetStateAction<SeoFirstRun | null>>,
-  refresh: () => Promise<unknown>
+  refresh: () => Promise<unknown>,
+  mounted: RefObject<boolean>
 ) => {
   const fetch = useFetch();
   const t = useT();
@@ -92,6 +106,40 @@ export const useSeoFirstRun = (
     } catch {
       return { problem: failed };
     }
+  };
+
+  // whether this question is answered or being answered, by another tab or by
+  // this page before it was left. Undefined when that cannot be seen
+  const made = async (question: SeoQuestion, domain: string) => {
+    try {
+      const response = await fetch('/seo/plan');
+      if (!response.ok) {
+        return undefined;
+      }
+      const { verdicts }: SeoPlan = await response.json();
+      return (
+        verdicts.domain ===
+          plainToInstance(LoadSeoWebsiteDto, { domain }).domain &&
+        !UNANSWERED.includes(verdicts[question].kind)
+      );
+    } catch {
+      return undefined;
+    }
+  };
+
+  // what comes before a paid request, and it: looked at just before, and left
+  // out where it is made already. Gives why there is no answer, if so
+  const unless = async (
+    question: SeoQuestion,
+    domain: string,
+    unseen: string,
+    start: () => Promise<string | undefined>
+  ) => {
+    const found = mounted.current ? await made(question, domain) : true;
+    if (found === undefined) {
+      return unseen;
+    }
+    return found || !mounted.current ? undefined : start();
   };
 
   const on = (step: SeoFirstRun['step']) =>
@@ -134,29 +182,35 @@ export const useSeoFirstRun = (
     await over('site', site.problem);
 
     if (price.questions) {
-      const failed = t(
-        'seo_first_ai_failed',
-        'We could not ask AI. Try it in AI search.'
+      const unseen = t(
+        'seo_first_unseen_ai',
+        'We could not see what you already have, so we did not ask AI. Try it in AI search.'
       );
-      on('setup');
-      const setup = await post<SeoSetup>('/seo/setup', { domain }, failed);
-      // its refusals are about the form it fills in, which is not on this screen
-      let problem =
-        setup.problem &&
-        t(
-          'seo_first_no_questions',
-          'We could not get questions from your website, so we did not ask AI.'
+      const problem = await unless('ai', domain, unseen, async () => {
+        const failed = t(
+          'seo_first_ai_failed',
+          'We could not ask AI. Try it in AI search.'
         );
-      if (setup.data) {
+        on('setup');
+        const setup = await post<SeoSetup>('/seo/setup', { domain }, failed);
+        if (!setup.data) {
+          // its refusals are about the form it fills in, which is not on this
+          // screen
+          return t(
+            'seo_first_no_questions',
+            'We could not get questions from your website, so we did not ask AI.'
+          );
+        }
         const { brand, questions, competitors } = setup.data;
         if (!brand || !questions.length) {
-          problem = t(
+          return t(
             'seo_first_no_brand',
             'We could not tell your brand and questions from your website. Start the check in AI search.'
           );
-        } else {
+        }
+        return unless('ai', domain, unseen, async () => {
           on('ai');
-          ({ problem } = await post(
+          const check = await post(
             '/seo/checks',
             {
               brand,
@@ -166,23 +220,31 @@ export const useSeoFirstRun = (
               engines,
             },
             failed
-          ));
-        }
-      }
+          );
+          return check.problem;
+        });
+      });
       await over('ai', problem);
     }
 
     if (price.numbers) {
-      on('google');
-      const load = await post(
-        '/seo/overview/site',
-        { domain, market },
-        t(
-          'seo_overview_load_numbers_failed',
-          'We could not load your website numbers. Try again.'
-        )
+      const unseen = t(
+        'seo_first_unseen_google',
+        'We could not see what you already have, so we did not load your Google numbers.'
       );
-      await over('google', load.problem);
+      const problem = await unless('google', domain, unseen, async () => {
+        on('google');
+        const load = await post(
+          '/seo/overview/site',
+          { domain, market },
+          t(
+            'seo_overview_load_numbers_failed',
+            'We could not load your website numbers. Try again.'
+          )
+        );
+        return load.problem;
+      });
+      await over('google', problem);
     }
     on(null);
   };

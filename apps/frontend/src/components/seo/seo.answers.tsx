@@ -29,7 +29,7 @@ import {
 
 const QUESTIONS: SeoQuestion[] = ['ai', 'google', 'site'];
 // answers that hold no result, so that asking again is still to come
-const UNANSWERED = ['unchecked', 'stale', 'failed', 'unanswered'];
+export const UNANSWERED = ['unchecked', 'stale', 'failed', 'unanswered'];
 const TONES = {
   bad: 'text-post0-accent',
   middle: 'text-post0-amber-ink',

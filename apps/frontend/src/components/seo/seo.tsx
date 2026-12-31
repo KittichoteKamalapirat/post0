@@ -15,7 +15,10 @@ import {
   Folds,
   foldTextClassName,
 } from '@post0/frontend/components/design/result';
-import { useSeoOverview } from '@post0/frontend/components/seo/use.seo';
+import {
+  useMounted,
+  useSeoOverview,
+} from '@post0/frontend/components/seo/use.seo';
 import { SeoTrendCards } from '@post0/frontend/components/seo/seo.overview';
 import { SeoFirstRun } from '@post0/frontend/components/seo/seo.first';
 import {
@@ -204,6 +207,8 @@ export const Seo: FC = () => {
   const [siteDraft, setSiteDraft] = useState<SeoSiteDraft>(emptySiteDraft);
   // and so is a first run, which goes on while another tab is open
   const [firstRun, setFirstRun] = useState<SeoFirstRun | null>(null);
+  // until the page is left, when it makes no more requests
+  const mounted = useMounted();
   const names: Record<Tab, string> = {
     overview: t('seo_tab_overview', 'Overview'),
     ai: t('seo_tab_ai', 'AI search'),
@@ -247,7 +252,11 @@ export const Seo: FC = () => {
         )}
         {!!bought && <PackReturn session={bought} />}
         {tab === 'overview' && (
-          <SeoTrendCards run={firstRun} setRun={setFirstRun} />
+          <SeoTrendCards
+            run={firstRun}
+            setRun={setFirstRun}
+            mounted={mounted}
+          />
         )}
         {tab === 'ai' && (
           <AiSearch

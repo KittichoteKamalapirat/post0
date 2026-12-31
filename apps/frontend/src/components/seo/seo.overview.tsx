@@ -3,6 +3,7 @@
 import 'reflect-metadata';
 import {
   Dispatch,
+  RefObject,
   FC,
   FormEvent,
   ReactNode,
@@ -709,11 +710,20 @@ const Short: FC<{ cost: number; credits: SeoTrends['credits'] }> = ({
 const LoadForm: FC<{
   website: SeoTrends['website'];
   credits: SeoTrends['credits'];
+  busy: boolean;
   onChanged: () => unknown;
   onUnread: (unread: SeoWebsiteLoaded['unread']) => void;
   onLoaded: () => void;
   onCancel?: () => void;
-}> = ({ website, credits, onChanged, onUnread, onLoaded, onCancel }) => {
+}> = ({
+  website,
+  credits,
+  busy,
+  onChanged,
+  onUnread,
+  onLoaded,
+  onCancel,
+}) => {
   const t = useT();
   const { load, loading, error } = useLoadWebsite(onChanged, onUnread);
   const [typed, setTyped] = useState<string | null>(null);
@@ -729,7 +739,11 @@ const LoadForm: FC<{
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (loading || invalidFields(LoadSeoWebsiteDto, { ...request }).size) {
+    if (
+      loading ||
+      busy ||
+      invalidFields(LoadSeoWebsiteDto, { ...request }).size
+    ) {
       return;
     }
     if (await load(domain, market)) {
@@ -766,7 +780,7 @@ const LoadForm: FC<{
           type="submit"
           className="font-[600]"
           loading={loading}
-          disabled={credits.left < prices.load}
+          disabled={busy || credits.left < prices.load}
         >
           {t('seo_overview_load', 'Load my numbers for {{count}} credits', {
             count: prices.load,
@@ -779,7 +793,15 @@ const LoadForm: FC<{
         )}
       </div>
       <p className="text-[13px] text-post0-muted">
-        {t('seo_overview_free_none', 'You pay nothing if we find no numbers.')}
+        {busy
+          ? t(
+              'seo_overview_load_waiting',
+              'The first check is loading these numbers. Wait for it.'
+            )
+          : t(
+              'seo_overview_free_none',
+              'You pay nothing if we find no numbers.'
+            )}
       </p>
       <Loading loading={loading} />
       <Short cost={prices.load} credits={credits} />
@@ -1001,8 +1023,18 @@ const WebsiteCard: FC<{
   asked: number;
   // counts the times a step asked to look in another country
   country: number;
+  // the first run is to load these, so no press here pays for them too
+  busy: boolean;
   onChanged: () => unknown;
-}> = ({ website, credits, searches: closest, asked, country, onChanged }) => {
+}> = ({
+  website,
+  credits,
+  searches: closest,
+  asked,
+  country,
+  busy,
+  onChanged,
+}) => {
   const t = useT();
   const searches = useSearchesText();
   const visits = useVisitsText();
@@ -1116,6 +1148,7 @@ const WebsiteCard: FC<{
         <LoadForm
           website={website}
           credits={credits}
+          busy={busy}
           onChanged={onChanged}
           onUnread={setUnread}
           onLoaded={() => setChanging(false)}
@@ -1311,7 +1344,9 @@ const NOT_ASKED = { ai: 0, ranks: 0, website: 0, country: 0 };
 export const SeoTrendCards: FC<{
   run: SeoFirstRun | null;
   setRun: Dispatch<SetStateAction<SeoFirstRun | null>>;
-}> = ({ run, setRun }) => {
+  // false once the whole page is left, not just this tab of it
+  mounted: RefObject<boolean>;
+}> = ({ run, setRun, mounted }) => {
   const t = useT();
   const { data, error, mutate } = useSeoTrends();
   const { data: plan, error: planError, mutate: mutatePlan } = useSeoPlan();
@@ -1337,8 +1372,10 @@ export const SeoTrendCards: FC<{
       void mutatePlan();
     }
   }, [collected, listed, mutatePlan]);
-  const begin = useSeoFirstRun(setRun, () =>
-    Promise.all([mutatePlan(), mutate(), mutateChecks()])
+  const begin = useSeoFirstRun(
+    setRun,
+    () => Promise.all([mutatePlan(), mutate(), mutateChecks()]),
+    mounted
   );
   // what finished shows in the numbers too
   const state =
@@ -1482,6 +1519,7 @@ export const SeoTrendCards: FC<{
               searches={plan?.detail.searches}
               asked={asked.website}
               country={asked.country}
+              busy={!!run?.waiting.includes('google')}
               onChanged={() => Promise.all([mutate(), mutatePlan()])}
             />
             <AuditCard audit={data.audit} problems={plan?.detail.audit} />
