@@ -6,6 +6,7 @@ import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.r
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import { POST0_MCP_SEO_TOOLS } from '@post0/frontend/components/post0-site/post0-assistants';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
 
 const mockCounts = new Map<string, number>();
@@ -459,6 +460,23 @@ describe('SEO MCP tools', () => {
       delete process.env.POST0_SEO_ENABLED;
 
       expect(on).toEqual([...Object.keys(toolsFor(null)), ...SEO_TOOLS]);
+    });
+
+    // the list /mcp shows once SEO is open to everyone
+    it('are the ones the website lists, marking the ones that spend credits', () => {
+      const server = toolsFor(null);
+      delete process.env.POST0_SEO_ENABLED;
+      const without = Object.keys(toolsFor(null));
+
+      expect(POST0_MCP_SEO_TOOLS.map((tool) => tool.name)).toEqual(
+        Object.keys(server).filter((name) => !without.includes(name))
+      );
+      for (const { name, description } of POST0_MCP_SEO_TOOLS) {
+        expect([name, description.includes('Uses SEO credits')]).toEqual([
+          name,
+          /\bCosts \d+ credits?\b/.test(server[name].description),
+        ]);
+      }
     });
 
     it('leaves what the reviewed ChatGPT app is told exactly as it was', () => {

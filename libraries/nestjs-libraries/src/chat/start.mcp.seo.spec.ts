@@ -203,3 +203,63 @@ describe('the public MCP URL and the list of workspaces', () => {
     expect(await listed(call, 'theirs')).not.toContain('getPost0SeoScore');
   });
 });
+
+// what the public URL told every assistant before SEO, to the letter
+const POSTING_INSTRUCTIONS =
+  'Post0 schedules social media posts. For images or videos the user attaches in the chat, call uploadPost0Files with the files if this app can send attached files to tools. Otherwise call uploadWidgetTool, ask the user to drop the same files into the upload box and to say where and when to post, then on their next message use the uploaded paths (from context or uploadWidgetStatusTool) as download_url. Create posts as drafts unless the user asks to schedule or publish.';
+
+const instructions = async (
+  call: Awaited<ReturnType<typeof start>>,
+  org: string
+): Promise<string> =>
+  (
+    await call(org, 'initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1.0.0' },
+    })
+  ).instructions;
+
+describe('what the public MCP URL tells an assistant', () => {
+  beforeEach(() => {
+    process.env.POST0_SEO_ENABLED = 'true';
+    process.env.POST0_SEO_MCP_ENABLED = 'true';
+    delete process.env.POST0_SEO_ORGS;
+  });
+
+  it('adds what SEO does, what it costs and whose results it reads', async () => {
+    const call = await start();
+
+    const told = await instructions(call, 'ours');
+
+    expect(told.startsWith(`${POSTING_INSTRUCTIONS} `)).toBe(true);
+    for (const fact of [
+      'AI answers',
+      'Google',
+      'website',
+      'SEO credits',
+      'free',
+      'own Post0 workspace',
+    ]) {
+      expect(told).toContain(fact);
+    }
+  });
+
+  it('says nothing new to a workspace that is not served the SEO tools', async () => {
+    process.env.POST0_SEO_ORGS = 'ours';
+    const call = await start();
+
+    expect(await instructions(call, 'ours')).toContain('SEO credits');
+    expect(await instructions(call, 'theirs')).toBe(POSTING_INSTRUCTIONS);
+  });
+
+  it.each(['POST0_SEO_ENABLED', 'POST0_SEO_MCP_ENABLED'])(
+    'says exactly what it said before while %s is off',
+    async (name) => {
+      process.env[name] = 'false';
+      const call = await start();
+
+      expect(await instructions(call, 'ours')).toBe(POSTING_INSTRUCTIONS);
+    }
+  );
+});
