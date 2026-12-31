@@ -880,6 +880,78 @@ describe('an answer there is none of, or an old one', () => {
   });
 });
 
+describe('the Google answer with no numbers of the website', () => {
+  // the weekly rank tracking and AI check, and no website followed
+  const tracked = (data: Data) => {
+    stored(data);
+    data.seoWebsite.length = 0;
+    data.seoSiteSnapshot.length = 0;
+  };
+
+  it('is read from the searches tracked', async () => {
+    const { db, service } = setup();
+    tracked(db.data);
+
+    const { verdicts } = await service.get('org');
+
+    expect(verdicts.google).toEqual({
+      kind: 'tracked',
+      weekly: true,
+      market: 'gb',
+      checked: 1,
+      top10: 1,
+      best: { keyword: 'social planner', position: 9 },
+      date: day('2026-12-14').toISOString(),
+    });
+  });
+
+  it('is read from the searches last checked by hand', async () => {
+    const { db, service } = setup();
+    tracked(db.data);
+    db.data.seoRankTracker.length = 0;
+    db.data.seoLookup.length = 0;
+    rankLookup(db.data, 'hand', [['social planner', 14]], day('2026-12-14'));
+
+    const { verdicts } = await service.get('org');
+
+    expect(verdicts.google).toMatchObject({
+      kind: 'tracked',
+      weekly: false,
+      checked: 1,
+      top10: 0,
+      best: { keyword: 'social planner', position: 14 },
+    });
+  });
+
+  it('is not taken from a rank check that may be of another website', async () => {
+    const { db, service } = setup();
+    rankLookup(db.data, 'hand', [['social planner', 14]], day('2026-12-14'));
+
+    const { verdicts, steps } = await service.get('org');
+
+    expect(verdicts.google).toEqual({ kind: 'unchecked' });
+    expect(steps.google).toMatchObject({ kind: 'load_website' });
+  });
+
+  it('is not nothing where a tracked search shows the website', async () => {
+    const { db, service } = setup();
+    tracked(db.data);
+    db.data.seoLookup.push({
+      id: 'empty',
+      organizationId: 'org',
+      kind: 'website',
+      status: 'failed',
+      input: JSON.stringify({ domain: 'acme.com', market: 'gb' }),
+      error: NO_WEBSITE_NUMBERS,
+      createdAt: day('2026-12-14'),
+    });
+
+    expect((await service.get('org')).verdicts.google).toMatchObject({
+      kind: 'tracked',
+    });
+  });
+});
+
 describe('a website check that was cut short', () => {
   const fix = { key: 'fix_site:acme.com:title_missing' };
   const checkedSite = (

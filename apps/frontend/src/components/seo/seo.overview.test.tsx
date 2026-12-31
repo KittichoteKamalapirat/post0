@@ -1171,6 +1171,54 @@ describe('the three answers', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    [
+      { top10: 2, best: { keyword: 'longer shorts', position: 4 } },
+      'Yes, on page 1 for 2 of 5 searches',
+      'You are on page 1 for 2 of them.',
+    ],
+    [
+      { top10: 0, best: { keyword: 'longer shorts', position: 14 } },
+      'Only on page 2',
+      'The closest is "longer shorts" at position 14.',
+    ],
+    [
+      { top10: 0, best: null },
+      'Not yet',
+      'We did not find your website for any of them.',
+    ],
+  ])(
+    'answers Google from the searches tracked, %j',
+    async (found, short, sentence) => {
+      servePlan({
+        verdicts: answers({
+          google: {
+            kind: 'tracked',
+            weekly: true,
+            market: 'gb',
+            checked: 5,
+            date: '2026-12-27T09:00:00.000Z',
+            ...found,
+          },
+        }),
+      });
+      show();
+
+      const block = await answer(GOOGLE);
+
+      expect(
+        block.getByRole('button', { name: `${GOOGLE} ${short}` })
+      ).toBeTruthy();
+      expect(
+        block.getByText(
+          'Google, United Kingdom (English): we looked at the 5 searches you track.',
+          { exact: false }
+        )
+      ).toBeTruthy();
+      expect(block.getByText(sentence, { exact: false })).toBeTruthy();
+    }
+  );
+
   const ai = ANSWERS.ai as Extract<SeoVerdicts['ai'], { brand: string }>;
   const facts = {
     market: 'gb' as const,
