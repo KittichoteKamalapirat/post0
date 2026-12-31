@@ -110,6 +110,7 @@ import { howToScheduleInstagramStories } from '@post0/frontend/components/post0-
 import { findEditScheduledInstagramPosts } from '@post0/frontend/components/post0-site/blog/posts/find-edit-scheduled-posts-on-instagram';
 import { instagramStorySize } from '@post0/frontend/components/post0-site/blog/posts/instagram-story-size';
 import { howManyPhotosOnInstagram } from '@post0/frontend/components/post0-site/blog/posts/how-many-photos-can-you-post-on-instagram';
+import { findEditScheduledFacebookPosts } from '@post0/frontend/components/post0-site/blog/posts/find-edit-scheduled-posts-on-facebook';
 
 export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   howLongCanYoutubeShortsBe,
@@ -161,6 +162,7 @@ export const POST0_BLOG_POSTS: Post0BlogPost[] = [
   findEditScheduledInstagramPosts,
   instagramStorySize,
   howManyPhotosOnInstagram,
+  findEditScheduledFacebookPosts,
   podcastClipsForSocialMedia,
   founderLedVideoMarketing,
   socialMediaForFreelancers,
