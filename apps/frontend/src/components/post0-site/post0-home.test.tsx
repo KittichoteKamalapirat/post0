@@ -20,6 +20,7 @@ const renderHome = async () => {
 describe('Public homepage', () => {
   it('keeps the homepage available with dashboard and profile links', async () => {
     vi.mocked(getSiteAccount).mockResolvedValue({
+      admin: false,
       initial: 'S',
       dashboard: '/launches',
     });

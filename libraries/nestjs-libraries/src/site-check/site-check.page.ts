@@ -40,6 +40,10 @@ export type SitePage = {
   robots: string;
   // the address the page names as its official one, as it is written
   canonical: string;
+  // the name, picture and icon the page gives itself, as they are written
+  siteName: string | null;
+  image: string;
+  icon: string;
   headings: string[];
   types: string[];
   scripts: number;
@@ -122,6 +126,10 @@ export const readPage = (
   let description = '';
   let robots = '';
   let canonical = '';
+  let siteName = '';
+  let image = '';
+  let icon = '';
+  let touchIcon = '';
   let heading = '';
   let jsonLd: string | undefined;
   let scripts = 0;
@@ -152,9 +160,19 @@ export const readPage = (
         } else if (['robots', 'googlebot', 'bingbot'].includes(name)) {
           robots += `,${attribute('content')}`;
         }
+        const property = (attribute('property') || name).toLowerCase();
+        if (property === 'og:site_name') {
+          siteName ||= attribute('content');
+        } else if (property === 'og:image') {
+          image ||= attribute('content');
+        }
       } else if (tag === 'link') {
         if (/(^|\s)canonical(\s|$)/i.test(attribute('rel'))) {
           canonical ||= attribute('href');
+        } else if (/^apple-touch-icon/i.test(attribute('rel'))) {
+          touchIcon ||= attribute('href');
+        } else if (/(^|\s)icon(\s|$)/i.test(attribute('rel'))) {
+          icon ||= attribute('href');
         }
       }
       if (!INLINE_TAGS.test(tag)) {
@@ -210,6 +228,9 @@ export const readPage = (
     description: asText(description) ?? null,
     robots,
     canonical,
+    siteName: asText(siteName) ?? null,
+    image,
+    icon: touchIcon || icon,
     headings: headings.filter(Boolean),
     types: [...types],
     scripts,

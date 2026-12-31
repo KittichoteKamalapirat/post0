@@ -27,3 +27,4 @@ export * from './listening.workflow';
 export * from './seo.workflow';
 export * from './seo.audit.workflow';
 export * from './milestones.workflow';
+export * from './launchpad.workflow';

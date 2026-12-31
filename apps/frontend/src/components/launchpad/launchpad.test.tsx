@@ -1,0 +1,285 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { SWRConfig } from 'swr';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { LaunchpadMine } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
+import { LaunchpadMineList } from './launchpad.mine';
+import { LaunchpadNew } from './launchpad.new';
+import { LaunchpadProduct } from './launchpad.product';
+import { LaunchpadVote } from './launchpad.vote';
+import { LaunchpadWeekList } from './launchpad.week';
+
+const request = vi.hoisted(() => vi.fn());
+vi.mock('@post0/helpers/utils/custom.fetch', () => ({
+  useFetch: () => request,
+}));
+vi.mock('@post0/frontend/components/public-api/public.component', () => ({
+  getMcpUrl: (base: string) => `${base}/mcp`,
+}));
+vi.mock('next/navigation', () => ({
+  notFound: vi.fn(),
+  useSearchParams: () => new URLSearchParams('new=tidemark'),
+}));
+
+const PRODUCT = {
+  id: 'p1',
+  slug: 'tidemark',
+  url: 'https://tidemark.app/',
+  name: 'Tidemark',
+  tagline: 'Tells surfers the best hour to go out',
+  description: 'You pick your beaches once.',
+  logo: null as string | null,
+  picture: null as string | null,
+  categories: ['Health'],
+  price: 'freemium',
+  makerName: 'Mara Lind',
+  makerX: 'mara',
+  storeUrl: null as string | null,
+  videoUrl: null as string | null,
+  offer: null as string | null,
+  story: null as string | null,
+  week: '2031-01-06',
+  votes: 3,
+};
+const WEEK = {
+  week: '2031-01-06',
+  thisWeek: '2031-01-06',
+  lastWeek: '2030-12-30',
+  open: true,
+  products: [PRODUCT],
+};
+
+const answer = (body: object, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+const goTo = vi.fn();
+
+beforeEach(() => {
+  request.mockReset();
+  goTo.mockReset();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.stubGlobal('location', {
+    origin: 'https://post0.test',
+    set href(value: string) {
+      goTo(value);
+    },
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const vote = (props: object = {}) =>
+  render(
+    <LaunchpadVote
+      product={PRODUCT}
+      voted={false}
+      signedIn
+      path="/launchpad"
+      {...props}
+    />
+  );
+const button = (name: RegExp) => screen.getByRole('button', { name });
+
+it('turns an upvote on and off', async () => {
+  request.mockImplementation(async (_, { method }) =>
+    answer({ votes: method === 'POST' ? 5 : 4 })
+  );
+  vote();
+  fireEvent.click(button(/^Upvote Tidemark, 3 votes/));
+  await waitFor(() => button(/^Remove your upvote from Tidemark, 5 votes/));
+  fireEvent.click(button(/^Remove/));
+  await waitFor(() => button(/^Upvote Tidemark, 4 votes/));
+  expect(request.mock.calls.map(([, { method }]) => method)).toEqual([
+    'POST',
+    'DELETE',
+  ]);
+});
+
+it('takes the vote back when the server says no', async () => {
+  request.mockResolvedValue(
+    answer({ message: 'Voting for this week is over.' }, 400)
+  );
+  vote();
+  fireEvent.click(button(/^Upvote/));
+  await screen.findByText('Voting for this week is over.');
+  button(/^Upvote Tidemark, 3 votes/);
+});
+
+it('asks to sign in first, and counts the vote on the way back', async () => {
+  vote({ signedIn: false });
+  fireEvent.click(button(/^Upvote/));
+  expect(goTo).toHaveBeenCalledWith(
+    '/auth?returnUrl=https%3A%2F%2Fpost0.test%2Flaunchpad'
+  );
+  expect(request).not.toHaveBeenCalled();
+  cleanup();
+
+  request.mockResolvedValue(answer({ votes: 4 }));
+  vote();
+  await waitFor(() => button(/^Remove your upvote from Tidemark, 4 votes/));
+  cleanup();
+  vote();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('shows a week, open or over', () => {
+  render(<LaunchpadWeekList shown={WEEK} voted={['p1']} signedIn />);
+  screen.getByRole('heading', { name: 'Launching this week' });
+  screen.getByText(/Voting ends on Sunday 12 January/);
+  screen.getByText('Health · Free plan');
+  expect(button(/^Remove/).getAttribute('aria-pressed')).toBe('true');
+  cleanup();
+
+  render(
+    <LaunchpadWeekList
+      shown={{ ...WEEK, week: '2030-12-30', open: false }}
+      voted={[]}
+      signedIn
+    />
+  );
+  screen.getByRole('heading', { name: 'Last week' });
+  expect(screen.queryByRole('button')).toBeNull();
+  cleanup();
+
+  render(
+    <LaunchpadWeekList
+      shown={{ ...WEEK, products: [] }}
+      voted={[]}
+      signedIn={false}
+    />
+  );
+  screen.getByText(/The next one is 13 January/);
+});
+
+it('marks the links a maker wrote', () => {
+  render(
+    <LaunchpadProduct
+      product={{ ...PRODUCT, open: true }}
+      voted={false}
+      signedIn
+    />
+  );
+  for (const name of ['Visit site', 'Mara Lind']) {
+    expect(screen.getByRole('link', { name }).getAttribute('rel')).toBe(
+      'ugc noopener'
+    );
+  }
+});
+
+it('fills in the form from a link and launches it', async () => {
+  request.mockResolvedValueOnce(
+    answer({
+      url: 'https://tidemark.app/',
+      name: 'Tidemark',
+      tagline: 'Tells surfers the best hour',
+      description: 'You pick your beaches once.',
+      logo: 'https://tidemark.app/touch.png',
+      picture: null,
+      categories: [],
+    })
+  );
+  render(<LaunchpadNew signedIn />);
+  fireEvent.change(screen.getByLabelText('Your website or store link'), {
+    target: { value: 'tidemark.app' },
+  });
+  fireEvent.click(button(/^Fill in the form/));
+  await screen.findByText(/We filled this in from/);
+  expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
+    'Tidemark'
+  );
+
+  fireEvent.click(button(/^Launch next Monday/));
+  screen.getByText('Pick a category.');
+  for (const name of ['AI', 'Design', 'Money', 'Food']) {
+    fireEvent.click(screen.getByRole('button', { name }));
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Free' }));
+  request.mockResolvedValueOnce(answer({ slug: 'tidemark' }));
+  fireEvent.click(button(/^Launch next Monday/));
+  await waitFor(() =>
+    expect(goTo).toHaveBeenCalledWith('/launchpad/mine?new=tidemark')
+  );
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
+    name: 'Tidemark',
+    logo: 'https://tidemark.app/touch.png',
+    categories: ['AI', 'Design', 'Food'],
+    price: 'free',
+  });
+});
+
+it('keeps the form while the person signs in, and says what is wrong', async () => {
+  render(<LaunchpadNew signedIn={false} />);
+  fireEvent.click(screen.getByRole('button', { name: 'By hand' }));
+  for (const [label, value] of [
+    ['Website or store link', 'tidemark.app'],
+    ['Name', 'Tidemark'],
+    ['What it does, in one line', 'Tells surfers the best hour'],
+    ['Description', 'Too short'],
+  ]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'AI' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Paid' }));
+  fireEvent.click(button(/^Sign in to launch/));
+  expect(goTo).toHaveBeenCalledWith(
+    '/auth?returnUrl=https%3A%2F%2Fpost0.test%2Flaunchpad%2Fnew'
+  );
+  cleanup();
+
+  request.mockResolvedValue(
+    answer({ message: ['Say a little more in the description'] }, 400)
+  );
+  render(<LaunchpadNew signedIn />);
+  fireEvent.click(button(/^Launch next Monday/));
+  await screen.findByText('Say a little more in the description');
+});
+
+it('shows the launch, its posts and, to an admin, everything coming up', async () => {
+  const mine: LaunchpadMine = {
+    products: [{ ...PRODUCT, state: 'waiting' }],
+  };
+  request.mockImplementation(async () => answer(mine));
+  const list = (admin: boolean) =>
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <LaunchpadMineList admin={admin} />
+      </SWRConfig>
+    );
+  list(false);
+  await screen.findByRole('heading', {
+    name: 'Tidemark launches on 6 January',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Threads' }));
+  expect(
+    screen.getByLabelText<HTMLTextAreaElement>('Threads post').value
+  ).toContain('https://post0.test/launchpad/tidemark');
+  expect(screen.queryByText('Everything coming up')).toBeNull();
+
+  // taking it down needs a second press
+  fireEvent.click(screen.getByRole('button', { name: 'Take down' }));
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, take it down' }));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith('/launchpad/products/p1', {
+      method: 'DELETE',
+    })
+  );
+  cleanup();
+
+  list(true);
+  await screen.findByText('Everything coming up');
+  fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith('/launchpad/products/p1/review', {
+      method: 'PUT',
+      body: '{"hidden":true}',
+    })
+  );
+});
