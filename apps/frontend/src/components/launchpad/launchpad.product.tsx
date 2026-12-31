@@ -3,10 +3,10 @@ import Link from 'next/link';
 import {
   LaunchpadLogo,
   launchpadDay,
+  launchpadOutlineClassName,
   launchpadTitleClassName,
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
 import { LaunchpadVote } from '@post0/frontend/components/launchpad/launchpad.vote';
-import { pillPrimaryClassName } from '@post0/frontend/components/design/primitives';
 import {
   LAUNCHPAD_PRICES,
   LaunchpadPrice,
@@ -69,7 +69,7 @@ export const LaunchpadProduct: FC<{
   ].filter(({ value }) => value);
 
   return (
-    <div className="mx-auto max-w-[760px] px-[20px] pb-[72px] pt-[12px] [overflow-wrap:anywhere]">
+    <div className="mx-auto max-w-[760px] px-[16px] pb-[72px] pt-[12px] [overflow-wrap:anywhere]">
       <Link
         href={product.open ? '/' : `/?week=${product.week}`}
         className="inline-flex min-h-[44px] items-center text-[16px] font-[600]"
@@ -79,11 +79,11 @@ export const LaunchpadProduct: FC<{
       <div className="mt-[12px] flex items-center gap-[16px]">
         <LaunchpadLogo
           product={product}
-          className="h-[72px] w-[72px] rounded-[18px]"
+          className="h-[76px] w-[76px] sm:h-[92px] sm:w-[92px]"
         />
         <h1 className={`min-w-0 ${launchpadTitleClassName}`}>{product.name}</h1>
       </div>
-      <p className="mt-[18px] text-[21px] leading-[1.35]">{product.tagline}</p>
+      <p className="mt-[16px] text-[19px] leading-[1.35]">{product.tagline}</p>
       <div className="mt-[22px] flex flex-wrap items-center gap-[12px] sm:max-w-[440px]">
         {product.open ? (
           <LaunchpadVote
@@ -100,7 +100,7 @@ export const LaunchpadProduct: FC<{
         )}
         <a
           href={product.url}
-          className={`flex h-[48px] min-w-[150px] flex-1 px-[24px] text-[16px] ${pillPrimaryClassName}`}
+          className={`flex h-[52px] min-w-[150px] flex-1 px-[24px] text-[16px] ${launchpadOutlineClassName}`}
           {...linkProps}
         >
           Visit site
@@ -121,12 +121,14 @@ export const LaunchpadProduct: FC<{
         <img
           src={product.picture}
           alt={`${product.name} in a picture`}
-          className="mt-[32px] w-full rounded-[24px] border border-post0-line"
+          className="mt-[32px] w-full rounded-[2px] border border-post0-line"
         />
       )}
       {!!product.story && (
         <section className="mt-[32px]">
-          <h2 className="text-[20px] font-[700]">Why it was made</h2>
+          <h2 className="text-[20px] font-[800] tracking-[-0.02em]">
+            Why it was made
+          </h2>
           <p className="mt-[8px] max-w-[60ch] whitespace-pre-line text-[17px] leading-[1.55]">
             {product.story}
           </p>

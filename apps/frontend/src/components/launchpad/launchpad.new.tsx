@@ -3,10 +3,11 @@
 import { FC, FormEvent, ReactNode, useEffect, useId, useState } from 'react';
 import clsx from 'clsx';
 import {
-  pillOutlineClassName,
-  pillPrimaryClassName,
-} from '@post0/frontend/components/design/primitives';
-import { launchpadTitleClassName } from '@post0/frontend/components/launchpad/launchpad.chrome';
+  launchpadButtonClassName,
+  launchpadChosenClassName,
+  launchpadOutlineClassName,
+  launchpadTitleClassName,
+} from '@post0/frontend/components/launchpad/launchpad.chrome';
 import {
   LaunchpadForm,
   signInFor,
@@ -54,7 +55,7 @@ const WAYS = { link: 'From a link', hand: 'By hand', ai: 'Ask your AI' };
 type Way = keyof typeof WAYS;
 
 const inputClassName =
-  'w-full rounded-[14px] border border-post0-chevron bg-white px-[16px] py-[12px] text-[16px] text-post0-ink outline-none placeholder:text-post0-placeholder focus-visible:border-post0-ink focus-visible:ring-1 focus-visible:ring-post0-ink';
+  'w-full rounded-[2px] border border-post0-chevron bg-post0-canvas px-[16px] py-[12px] text-[16px] text-post0-ink placeholder:text-post0-placeholder focus-visible:border-post0-ink focus-visible:ring-1 focus-visible:ring-post0-ink';
 
 const Field: FC<{
   label: string;
@@ -125,7 +126,7 @@ const Choice: FC<{ on: boolean; onClick: () => void; children: ReactNode }> = ({
     aria-pressed={on}
     onClick={onClick}
     className={`inline-flex h-[44px] px-[16px] text-[15px] ${
-      on ? pillPrimaryClassName : pillOutlineClassName
+      on ? launchpadChosenClassName : launchpadOutlineClassName
     }`}
   >
     {children}
@@ -144,7 +145,7 @@ const Picture: FC<{
   <div className="flex flex-col items-start gap-[4px]">
     <label
       className={clsx(
-        'flex h-[96px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[16px] bg-white text-[14px] focus-within:ring-2 focus-within:ring-post0-ink',
+        'flex h-[96px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[2px] bg-post0-canvas text-[14px] focus-within:ring-2 focus-within:ring-post0-ink',
         path
           ? 'border border-post0-line'
           : 'border-2 border-dashed border-post0-chevron',
@@ -204,12 +205,12 @@ const AskAi: FC<{ mcpBase: string }> = ({ mcpBase }) => {
         <li key={code}>
           {text}
           <span className="mt-[8px] flex items-center gap-[8px]">
-            <code className="flex min-h-[48px] min-w-0 flex-1 items-center rounded-[14px] border border-post0-line bg-white px-[12px] text-[14px] [overflow-wrap:anywhere]">
+            <code className="flex min-h-[48px] min-w-0 flex-1 items-center rounded-[2px] border border-post0-line bg-post0-fill px-[12px] text-[14px] [overflow-wrap:anywhere]">
               {code}
             </code>
             <Post0CopyButton
               text={code}
-              className="border-post0-line bg-white hover:bg-post0-hover"
+              className="!rounded-[2px] border-post0-hair-strong bg-post0-canvas hover:bg-post0-hover"
             />
           </span>
         </li>
@@ -364,12 +365,12 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
   );
 
   return (
-    <div className="mx-auto max-w-[640px] px-[20px] pb-[72px] pt-[36px]">
+    <div className="mx-auto max-w-[640px] px-[16px] pb-[72px] pt-[36px]">
       <h1 className={launchpadTitleClassName}>Launch your product</h1>
       <div
         role="group"
         aria-label="How to fill in the form"
-        className="mb-[28px] mt-[22px] flex gap-[4px] rounded-full bg-post0-fill-strong p-[4px]"
+        className="mb-[28px] mt-[22px] flex gap-[4px] rounded-[2px] bg-post0-fill-strong p-[4px]"
       >
         {Object.entries(WAYS).map(([key, label]) => (
           <button
@@ -381,8 +382,10 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
               setProblem('');
             }}
             className={clsx(
-              'h-[46px] flex-1 rounded-full px-[6px] text-[15px] font-[600] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink',
-              way === key ? 'bg-white' : 'text-post0-muted hover:text-post0-ink'
+              'h-[46px] flex-1 rounded-[2px] px-[6px] text-[15px] font-[600] focus-visible:ring-2 focus-visible:ring-post0-ink',
+              way === key
+                ? 'bg-post0-ink text-post0-canvas'
+                : 'text-post0-muted hover:text-post0-ink'
             )}
           >
             {label}
@@ -406,7 +409,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
           <button
             type="submit"
             disabled={busy === 'read'}
-            className={`flex h-[48px] w-full text-[16px] ${pillPrimaryClassName}`}
+            className={`flex h-[48px] w-full text-[16px] ${launchpadButtonClassName}`}
           >
             {busy === 'read' ? 'Reading your page…' : 'Fill in the form'}
           </button>
@@ -418,7 +421,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
           {way === 'link' ? (
             <p
               role="status"
-              className="rounded-[16px] bg-post0-fill-strong px-[16px] py-[14px] text-[16px] leading-[1.45]"
+              className="rounded-[2px] bg-post0-fill-strong px-[16px] py-[14px] text-[16px] leading-[1.45]"
             >
               We filled this in from <strong>{filled}</strong>. Please check it.{' '}
               <button
@@ -476,7 +479,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
             ))}
           </Group>
           <details className="group border-y border-post0-line">
-            <summary className="flex min-h-[56px] cursor-pointer items-center justify-between text-[16px] font-[600] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink">
+            <summary className="flex min-h-[56px] cursor-pointer items-center justify-between text-[16px] font-[600] focus-visible:ring-2 focus-visible:ring-post0-ink">
               Add more, if you like
               <span
                 aria-hidden="true"
@@ -520,7 +523,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
           <button
             type="submit"
             disabled={!!busy}
-            className={`flex h-[52px] w-full text-[16px] ${pillPrimaryClassName}`}
+            className={`flex h-[52px] w-full text-[16px] ${launchpadButtonClassName}`}
           >
             {busy === 'launch'
               ? 'Sending…'

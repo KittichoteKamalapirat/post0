@@ -59,6 +59,23 @@ export const useLaunchpadReview = (admin: boolean) => {
   return useSWR<LaunchpadMine>(admin ? '/launchpad/review' : null, load);
 };
 
+// One number for a product, wherever it is on the page. A new count from the
+// server starts again from that count
+export const useLaunchpadVotes = ({
+  id,
+  votes,
+}: Pick<LaunchpadProductView, 'id' | 'votes'>) => {
+  const { data = votes, mutate } = useSWR<number>(
+    `launchpad-votes-${id}-${votes}`,
+    null
+  );
+  const setVotes = useCallback(
+    (next: number) => mutate(next, { revalidate: false }),
+    [mutate]
+  );
+  return { votes: data, setVotes };
+};
+
 export const useLaunchpadActions = () => {
   const fetch = useFetch();
 
