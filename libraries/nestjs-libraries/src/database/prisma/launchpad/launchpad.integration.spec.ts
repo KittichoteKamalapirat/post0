@@ -42,7 +42,8 @@ integration('the launch site in PostgreSQL', () => {
       new LaunchpadRepository(table, table),
       new SiteCheckService(),
       {} as any,
-      { sendEmail } as any
+      { sendEmail } as any,
+      {} as any
     );
   });
   afterAll(async () => {
