@@ -233,6 +233,19 @@ const usePlanText = () => {
                 'Ask AI assistants the questions your buyers ask and see who they name.'
               ),
             };
+      case 'update_website':
+        return {
+          title: t('seo_plan_update_title', 'Update your Google numbers'),
+          why: t(
+            'seo_plan_update_why',
+            'Your numbers for {{domain}} are from {{date}}. Update them to see where you stand now.',
+            {
+              domain: item.domain,
+              date: seoDate(item.measuredAt),
+              interpolation: plain,
+            }
+          ),
+        };
       case 'load_website':
         return {
           title: t(
@@ -362,6 +375,8 @@ const Start: FC<{
             `/seo?result=${encodeURIComponent(item.checkId)}`
           )
         : link(t('seo_plan_check_ai', 'Check AI search'), '/seo?tab=ai');
+    case 'update_website':
+      return button(t('seo_plan_update', 'Update my numbers'), onShowWebsite);
     case 'load_website':
       return button(t('seo_plan_load', 'Load my numbers'), onShowWebsite);
     case 'start_ranks':

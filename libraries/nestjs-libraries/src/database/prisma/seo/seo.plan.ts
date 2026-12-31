@@ -69,6 +69,7 @@ const SCORES: Record<SeoPlanAction['kind'], number> = {
   answer: 65,
   easier: 50,
   start_ai: 40,
+  update_website: 35,
   load_website: 35,
   start_ranks: 30,
   start_audit: 25,
@@ -84,6 +85,7 @@ const SOURCES: Record<SeoPlanAction['kind'], SeoPlanSource> = {
   rank_low: 'google',
   page_two: 'google',
   easier: 'google',
+  update_website: 'google',
   load_website: 'google',
   start_ranks: 'google',
   fix_site: 'site',
@@ -135,11 +137,16 @@ export type PlanEvidence = {
   website: {
     domain: string;
     market: SeoMarket;
+    // when its numbers were read
+    measuredAt?: Date | null;
     listedAt: Date | null;
     searches: SeoWebsiteSearch[];
   } | null;
   // the website check the advice is read from, null before one finished
   audit: SiteCheck | null;
+  // the newest cut short check of that website since it, which is all there is
+  // once it is too old
+  cut?: SiteCheck | null;
   // the newest check of each website that read all it set out to. Only those
   // can say a problem is gone
   wholeAudits: SiteCheck[];
@@ -211,16 +218,16 @@ const addUp = (brand: string, answers: Answer[]) =>
   );
 
 const aiActions = ({ tracking, elsewhere, run }: PlanEvidence['ai']) => {
-  // with no weekly check to start, only a check by hand is still to suggest
-  const actions: SeoPlanAction[] =
-    tracking || (elsewhere && run)
-      ? []
-      : [
-          {
-            kind: 'start_ai',
-            checkId: elsewhere ? null : run?.checkId ?? null,
-          },
-        ];
+  const heard = !!run?.answers.some((p) => p.status === 'answered');
+  // a check nobody answered is not one to repeat every week
+  const unheard = !!run?.answers.length && !heard;
+  // where no weekly check is to start, a check by hand still is while nothing
+  // was heard lately
+  const actions: SeoPlanAction[] = !(tracking || elsewhere)
+    ? [{ kind: 'start_ai', checkId: unheard ? null : run?.checkId ?? null }]
+    : heard
+    ? []
+    : [{ kind: 'start_ai', checkId: null }];
   if (!run) {
     return actions;
   }
@@ -257,7 +264,10 @@ const aiActions = ({ tracking, elsewhere, run }: PlanEvidence['ai']) => {
   return actions;
 };
 
-const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
+const googleActions = (
+  { ranks, website, volumes }: PlanEvidence,
+  since: Date
+) => {
   const actions: SeoPlanAction[] = [];
   const domain = ranks.domain!;
   const market = ranks.market!;
@@ -350,6 +360,12 @@ const googleActions = ({ ranks, website, volumes }: PlanEvidence) => {
 
   if (!website) {
     actions.push({ kind: 'load_website' });
+  } else if (website.measuredAt && website.measuredAt < since) {
+    actions.push({
+      kind: 'update_website',
+      domain: website.domain,
+      measuredAt: website.measuredAt.toISOString(),
+    });
   }
   if (!ranks.tracking) {
     actions.push({ kind: 'start_ranks' });
@@ -398,7 +414,7 @@ const freshSince = (now: Date) =>
 const speaking = (evidence: PlanEvidence, now: Date): PlanEvidence => {
   const since = freshSince(now);
   const stale = (date?: Date | null) => !date || date < since;
-  const { ai, ranks, website, audit } = evidence;
+  const { ai, ranks, website, audit, cut } = evidence;
   const foreign =
     !ranks.tracking &&
     !!website &&
@@ -407,7 +423,6 @@ const speaking = (evidence: PlanEvidence, now: Date): PlanEvidence => {
 
   return {
     ...evidence,
-    // the check stays, the weekly one can still be started from it
     ai:
       ai.run && stale(ai.run.date)
         ? { ...ai, run: { ...ai.run, answers: [] } }
@@ -417,7 +432,12 @@ const speaking = (evidence: PlanEvidence, now: Date): PlanEvidence => {
       website && stale(website.listedAt)
         ? { ...website, searches: [] }
         : website,
-    audit: audit && stale(audit.date) ? null : audit,
+    audit:
+      audit && stale(audit.date)
+        ? cut && !stale(cut.date)
+          ? cut
+          : null
+        : audit,
   };
 };
 
@@ -427,7 +447,7 @@ export const planCandidates = (evidence: PlanEvidence, now: Date) => {
   const items = orderBy(
     [
       ...aiActions(current.ai),
-      ...googleActions(current),
+      ...googleActions(current, freshSince(now)),
       ...siteActions(current),
     ].map(itemOf),
     scoreFor,
@@ -723,26 +743,56 @@ export type VerdictEvidence = {
     listedAt: Date | null;
     searches: SeoWebsiteSearch[];
   } | null;
-  audit:
-    | (SiteCheck & {
-        score: number | null;
-        pages: SeoAuditReport['pages'];
-        // it read all it set out to
-        whole: boolean;
-      })
-    | null;
+  audit: CheckedSite | null;
+  // the newest cut short check since a whole one
+  cut: CheckedSite | null;
+  // the newest try of each that did not work
+  failed: Partial<Record<SeoPlanSource, Miss>>;
 };
 
+export type CheckedSite = SiteCheck & {
+  score: number | null;
+  pages: SeoAuditReport['pages'];
+  // it read all it set out to
+  whole: boolean;
+};
+
+type Miss = { date: Date; reason: string | null };
+
+// a try as it is said
+const said = ({ date, reason }: Miss) => ({
+  date: date.toISOString(),
+  reason,
+});
+
+// the try that failed after `date`, what was last measured
+const failedSince = (miss: Miss | undefined, date: Date | undefined) =>
+  miss && (!date || miss.date > date) ? miss : null;
+
+const missed = (miss: Miss | null) =>
+  miss ? { missed: { kind: 'failed' as const, ...said(miss) } } : {};
+
 const aiVerdict = (
-  { asking, run }: VerdictEvidence,
+  { asking, run, failed }: VerdictEvidence,
   since: Date
 ): SeoAiVerdict => {
   if (asking) {
     return { kind: 'checking', checkId: asking };
   }
-  const heard = run?.answers.filter((p) => p.status === 'answered') ?? [];
-  if (!run || run.date < since || !heard.length) {
-    return { kind: 'unchecked' };
+  const after = failedSince(failed.ai, run?.date);
+  if (!run || run.date < since) {
+    if (after) {
+      return { kind: 'failed', ...said(after) };
+    }
+    return run
+      ? { kind: 'stale', date: run.date.toISOString() }
+      : { kind: 'unchecked' };
+  }
+  const heard = run.answers.filter((p) => p.status === 'answered');
+  if (!heard.length) {
+    return after
+      ? { kind: 'failed', ...said(after) }
+      : { kind: 'unanswered', date: run.date.toISOString() };
   }
   const { answered, named } = tally(heard);
   const rival = addUp(run.brand, heard).brands.find(
@@ -756,20 +806,18 @@ const aiVerdict = (
     questions: uniq(heard.map((p) => p.question)).length,
     rival: rival ? { name: rival.name, count: rival.count } : null,
     date: run.date.toISOString(),
+    ...missed(after),
   };
 };
 
 const pageOf = (position: number) => Math.ceil(position / PAGE_ONE);
 
 // the page of Google is read from the counts and the list, never guessed
-const googleVerdict = (
-  { website, loading }: VerdictEvidence,
+const pageVerdict = (
+  website: NonNullable<VerdictEvidence['website']>,
+  numbers: NonNullable<NonNullable<VerdictEvidence['website']>['numbers']>,
   since: Date
 ): SeoGoogleVerdict => {
-  const numbers = website?.numbers;
-  if (!numbers || numbers.measuredAt < since) {
-    return { kind: loading ? 'checking' : 'unchecked' };
-  }
   const { keywords, top3, from4To10, from11To20, from21To100 } = numbers;
   const facts = {
     market: website.market,
@@ -822,20 +870,65 @@ const googleVerdict = (
   return { kind: from21To100 ? 'beyond' : 'shown', ...facts };
 };
 
+const googleVerdict = (
+  { website, loading, failed }: VerdictEvidence,
+  since: Date
+): SeoGoogleVerdict => {
+  const numbers = website?.numbers;
+  const after = failedSince(failed.google, numbers?.measuredAt);
+  if (website && numbers && numbers.measuredAt >= since) {
+    return { ...pageVerdict(website, numbers, since), ...missed(after) };
+  }
+  if (loading) {
+    return { kind: 'checking' };
+  }
+  if (after) {
+    return { kind: 'failed', ...said(after) };
+  }
+  return website && numbers
+    ? {
+        kind: 'stale',
+        date: numbers.measuredAt.toISOString(),
+        market: website.market,
+      }
+    : { kind: 'unchecked' };
+};
+
 const siteVerdict = (
-  { audit, auditing }: VerdictEvidence,
+  { audit, cut, auditing, failed }: VerdictEvidence,
   since: Date
 ): SeoSiteVerdict => {
   if (auditing) {
     return { kind: 'checking' };
   }
-  if (!audit || audit.date < since) {
-    return { kind: 'unchecked' };
+  const last = cut ?? audit;
+  const after = failedSince(failed.site, last?.date);
+  // the newest check that read all it set out to still answers, else the newest
+  // cut short
+  const read = [audit, cut].find((p) => p && p.date >= since);
+  if (!read) {
+    if (after) {
+      return { kind: 'failed', ...said(after) };
+    }
+    return last
+      ? { kind: 'stale', date: last.date.toISOString() }
+      : { kind: 'unchecked' };
   }
-  const { score, pages, whole } = audit;
-  const date = audit.date.toISOString();
+  const { score, pages, whole } = read;
+  const date = read.date.toISOString();
+  const newer = after
+    ? missed(after)
+    : cut && cut !== read
+    ? {
+        missed: {
+          kind: 'partial' as const,
+          date: cut.date.toISOString(),
+          reason: null,
+        },
+      }
+    : {};
   if (!whole) {
-    return { kind: 'partial', pages: pages.total, date };
+    return { kind: 'partial', pages: pages.total, date, ...newer };
   }
   return {
     kind:
@@ -843,6 +936,7 @@ const siteVerdict = (
     score: score!,
     pages,
     date,
+    ...newer,
   };
 };
 

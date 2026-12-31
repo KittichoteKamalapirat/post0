@@ -655,11 +655,12 @@ export class SeoRepository {
   }
 
   // the latest lookups of a kind that ended for this reason
-  getFailedLookups(org: string, kind: SeoChargeKind, error: string) {
+  // the last loads of a website's numbers, to say how the newest one went
+  getWebsiteLoads(org: string) {
     return this._seoLookup.model.seoLookup.findMany({
-      where: { organizationId: org, kind, status: 'failed', error },
+      where: { organizationId: org, kind: 'website' },
       orderBy: { createdAt: 'desc' },
-      select: { input: true, createdAt: true },
+      select: { input: true, status: true, error: true, createdAt: true },
       take: 20,
     });
   }

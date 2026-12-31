@@ -10,6 +10,7 @@ import {
   SeoMarket,
   SeoSetup,
   SeoTrends,
+  SeoVerdicts,
   SeoWebsiteDto,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
@@ -18,6 +19,7 @@ import {
   serverMessage,
 } from '@post0/frontend/components/seo/seo.form';
 import { SeoOverview } from '@post0/frontend/components/seo/seo.types';
+import { useSentences } from '@post0/frontend/components/seo/seo.answers';
 
 // the questions of the first AI check, fewer when the credits are short
 const FIRST_QUESTIONS = 2;
@@ -185,17 +187,26 @@ export const useSeoFirstRun = (
 // Only the website, and what checking it costs
 export const SeoFirstVisit: FC<{
   data: SeoTrends;
+  // what is stored, which may say that all that was tried failed
+  verdicts: SeoVerdicts;
   // the price of an AI answer and who is asked, undefined while it is read
   checks: SeoOverview | undefined;
   // why a run just pressed started nothing
   problems: SeoFirstRun['skipped'] | undefined;
   onStart: (start: Start) => void;
-}> = ({ data, checks, problems, onStart }) => {
+}> = ({ data, verdicts, checks, problems, onStart }) => {
   const t = useT();
+  const sentences = useSentences();
+  // this page is all there is then, so it says why
+  const failures = [
+    verdicts.ai.kind === 'failed' && sentences.ai(verdicts.ai),
+    verdicts.google.kind === 'failed' && sentences.google(verdicts.google),
+    verdicts.site.kind === 'failed' && sentences.site(verdicts.site),
+  ].flatMap((said) => (said ? [said.join(' ')] : []));
   const [typed, setTyped] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const { suggested } = data.website;
-  const domain = typed ?? suggested?.domain ?? '';
+  const domain = typed ?? verdicts.domain ?? suggested?.domain ?? '';
   const invalid = tried && !!invalidFields(SeoWebsiteDto, { domain }).size;
   const price = checks && firstPrice(data, checks);
   const { left, monthly, extra } = data.credits;
@@ -323,8 +334,8 @@ export const SeoFirstVisit: FC<{
             ))}
         </div>
       )}
-      {Object.entries(problems ?? {}).map(([question, why]) => (
-        <Problem key={question} text={why} />
+      {(problems ? Object.values(problems) : failures).map((why) => (
+        <Problem key={why} text={why} />
       ))}
     </div>
   );

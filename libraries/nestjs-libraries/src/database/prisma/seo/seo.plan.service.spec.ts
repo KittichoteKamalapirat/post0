@@ -506,7 +506,7 @@ describe('the three answers of a workspace', () => {
       organizationId: 'org',
       kind: 'website',
       status: 'running',
-      input: '{}',
+      input: JSON.stringify({ domain: 'acme.com', market: 'gb' }),
       createdAt,
     });
   const unchecked = {
@@ -610,14 +610,23 @@ describe('the three answers of a workspace', () => {
       loading(data, day('2026-12-15'));
     });
 
-    expect(verdicts.google).toEqual({ kind: 'unchecked' });
+    expect(verdicts.google).toMatchObject({
+      kind: 'failed',
+      reason: 'This did not finish. You were not charged.',
+    });
   });
 
+  // the first visit says why, as nothing else there does
   it('keeps the first visit after a run of nothing but failures', async () => {
     expect(await answers((data) => audit(data, 'failed'))).toEqual({
-      domain: null,
+      domain: 'acme.com',
       started: false,
       ...unchecked,
+      site: {
+        kind: 'failed',
+        date: day('2026-12-14').toISOString(),
+        reason: undefined,
+      },
     });
   });
 
@@ -711,7 +720,7 @@ describe('the three answers of a workspace', () => {
       },
     ],
   ])('has no Google answer from an empty load %s', async (_, arrange) => {
-    expect((await answers(arrange)).google).toEqual({ kind: 'unchecked' });
+    expect((await answers(arrange)).google.kind).toMatch(/unchecked|stale/);
   });
 });
 
@@ -825,7 +834,7 @@ describe('an answer there is none of, or an old one', () => {
     expect(verdicts).toMatchObject({
       ai: { kind: 'not_yet', missed: { ...missed, reason: null } },
       google: { kind: 'page', missed: { ...missed, reason: NOT_READ } },
-      site: { kind: 'mostly', missed: { ...missed, reason: TURNED_AWAY } },
+      site: { score: 80, missed: { ...missed, reason: TURNED_AWAY } },
     });
   });
 

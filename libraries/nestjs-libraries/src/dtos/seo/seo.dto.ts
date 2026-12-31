@@ -325,7 +325,9 @@ export type SeoPlanAction =
     }
   // `checkId` is the check whose page can start the weekly one
   | { kind: 'start_ai'; checkId: string | null }
-  | { kind: 'load_website' | 'start_ranks' | 'start_audit' };
+  | { kind: 'load_website' | 'start_ranks' | 'start_audit' }
+  // the numbers of the website followed are too old to speak of it
+  | { kind: 'update_website'; domain: string; measuredAt: string };
 
 // `key` names what is advised and about what
 export type SeoPlanItem = SeoPlanAction & {
@@ -393,9 +395,28 @@ export type SeoPlanDetail = {
 
 // The three questions at the top of the Overview, answered from what is stored
 // about one website. `date` is when what stands behind an answer was measured
-export type SeoAiVerdict =
+// a try newer than the answer that did not work, or a website check that was
+// cut short. `reason` is what the try said, when it said anything
+export type SeoMissedTry = {
+  kind: 'failed' | 'partial';
+  date: string;
+  reason: string | null;
+};
+
+// why a question has no answer
+export type SeoNoAnswer =
+  // nothing was tried
   | { kind: 'unchecked' }
+  // what there is was measured too long ago to answer from
+  | { kind: 'stale'; date: string }
+  // the last try did not work
+  | { kind: 'failed'; date: string; reason: string | null };
+
+export type SeoAiVerdict =
+  | SeoNoAnswer
   | { kind: 'checking'; checkId: string }
+  // asked, and no assistant gave an answer
+  | { kind: 'unanswered'; date: string }
   | {
       kind: 'not_yet' | 'sometimes' | 'yes';
       brand: string;
@@ -406,12 +427,19 @@ export type SeoAiVerdict =
       // the other brand named most, null when no other was named
       rival: { name: string; count: number } | null;
       date: string;
+      missed?: SeoMissedTry;
     };
 
-type SeoGoogleFacts = { market: SeoMarket; searches: number; date: string };
+type SeoGoogleFacts = {
+  market: SeoMarket;
+  searches: number;
+  date: string;
+  missed?: SeoMissedTry;
+};
 
 export type SeoGoogleVerdict =
-  | { kind: 'unchecked' }
+  | Exclude<SeoNoAnswer, { kind: 'stale' }>
+  | { kind: 'stale'; date: string; market: SeoMarket }
   | { kind: 'checking' }
   // not_yet: shown for nothing. beyond: nothing on pages 1 and 2. shown: how
   // far down is not known
@@ -425,15 +453,16 @@ export type SeoGoogleVerdict =
     } & SeoGoogleFacts);
 
 export type SeoSiteVerdict =
-  | { kind: 'unchecked' }
+  | SeoNoAnswer
   | { kind: 'checking' }
   // the check was cut short, so it cannot say the website is fine
-  | { kind: 'partial'; pages: number; date: string }
+  | { kind: 'partial'; pages: number; date: string; missed?: SeoMissedTry }
   | {
       kind: 'yes' | 'mostly' | 'no';
       score: number;
       pages: SeoAuditReport['pages'];
       date: string;
+      missed?: SeoMissedTry;
     };
 
 export type SeoVerdicts = {

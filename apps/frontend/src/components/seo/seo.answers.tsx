@@ -17,11 +17,14 @@ import {
   SeoQuestion,
 } from '@post0/frontend/components/seo/seo.first';
 import {
+  SeoMissedTry,
   SeoPlan,
   SeoVerdicts,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
 const QUESTIONS: SeoQuestion[] = ['ai', 'google', 'site'];
+// answers that hold no result, so that asking again is still to come
+const UNANSWERED = ['unchecked', 'stale', 'failed', 'unanswered'];
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const TONES = {
   bad: 'text-post0-accent',
@@ -60,6 +63,11 @@ const useShortAnswers = () => {
     'unknown',
   ];
   const checking: Said = [t('seo_three_checking', 'Still checking'), 'unknown'];
+  const stale: Said = [t('seo_three_stale', 'Out of date'), 'unknown'];
+  const failed: Said = [
+    t('seo_three_failed', 'The last try failed'),
+    'unknown',
+  ];
   const notYet: Said = [t('seo_three_not_yet', 'Not yet'), 'bad'];
 
   return {
@@ -68,6 +76,15 @@ const useShortAnswers = () => {
       switch (verdict.kind) {
         case 'unchecked':
           return unchecked;
+        case 'stale':
+          return stale;
+        case 'failed':
+          return failed;
+        case 'unanswered':
+          return [
+            t('seo_three_ai_unanswered', 'No answer came back'),
+            'unknown',
+          ];
         case 'checking':
           return checking;
         case 'not_yet':
@@ -95,6 +112,10 @@ const useShortAnswers = () => {
       switch (verdict.kind) {
         case 'unchecked':
           return unchecked;
+        case 'stale':
+          return stale;
+        case 'failed':
+          return failed;
         case 'checking':
           return checking;
         case 'not_yet':
@@ -137,6 +158,10 @@ const useShortAnswers = () => {
       switch (verdict.kind) {
         case 'unchecked':
           return unchecked;
+        case 'stale':
+          return stale;
+        case 'failed':
+          return failed;
         case 'checking':
           return checking;
         case 'partial':
@@ -168,8 +193,35 @@ const useShortAnswers = () => {
 };
 
 // the numbers behind each answer, in one or two sentences
-const useSentences = () => {
+export const useSentences = () => {
   const t = useT();
+  const said = (date: string) => ({
+    date: seoDate(date),
+    interpolation: plain,
+  });
+  // why a try gave nothing is said by what tried it
+  const failed = (text: string, reason: string | null) =>
+    [text, reason].filter(Boolean).join(' ');
+  // a newer try than the answer, that did not work or did not read it all
+  const missed = ({ missed }: { missed?: SeoMissedTry }) => {
+    if (!missed) {
+      return '';
+    }
+    return missed.kind === 'partial'
+      ? t(
+          'seo_three_missed_partial',
+          'A newer check on {{date}} was cut short.',
+          said(missed.date)
+        )
+      : failed(
+          t(
+            'seo_three_missed',
+            'A newer try on {{date}} did not work.',
+            said(missed.date)
+          ),
+          missed.reason
+        );
+  };
   // numbers older than a week say when they are from
   const from = (date: string) =>
     Date.now() - Date.parse(date) > WEEK
@@ -194,6 +246,33 @@ const useSentences = () => {
           t(
             'seo_three_ai_checking',
             'We are asking AI your questions. This can take a few minutes.'
+          ),
+        ];
+      }
+      if (verdict.kind === 'stale') {
+        return [
+          t(
+            'seo_three_ai_stale',
+            'We last asked AI on {{date}}. That is too long ago to answer from.',
+            said(verdict.date)
+          ),
+        ];
+      }
+      if (verdict.kind === 'failed') {
+        return [
+          t(
+            'seo_three_ai_failed',
+            'We asked AI on {{date}}, but no assistant could answer. You were not charged.',
+            said(verdict.date)
+          ),
+        ];
+      }
+      if (verdict.kind === 'unanswered') {
+        return [
+          t(
+            'seo_three_ai_silent',
+            'We asked AI on {{date}}, but no assistant gave an answer.',
+            said(verdict.date)
           ),
         ];
       }
@@ -222,6 +301,7 @@ const useSentences = () => {
               { brand, named, count: answered, interpolation: plain }
             ),
         from(date),
+        missed(verdict),
       ];
     },
     google: (verdict: SeoVerdicts['google']) => {
@@ -238,6 +318,27 @@ const useSentences = () => {
           t(
             'seo_three_google_checking',
             'We are loading your Google numbers. This can take up to a minute.'
+          ),
+        ];
+      }
+      if (verdict.kind === 'stale') {
+        return [
+          t(
+            'seo_three_google_stale',
+            'Your Google numbers are from {{date}}. That is too long ago to answer from.',
+            said(verdict.date)
+          ),
+        ];
+      }
+      if (verdict.kind === 'failed') {
+        return [
+          failed(
+            t(
+              'seo_three_google_failed',
+              'We could not load your Google numbers on {{date}}.',
+              said(verdict.date)
+            ),
+            verdict.reason
           ),
         ];
       }
@@ -308,6 +409,7 @@ const useSentences = () => {
               )
           : '',
         from(verdict.date),
+        missed(verdict),
       ];
     },
     site: (verdict: SeoVerdicts['site']) => {
@@ -324,6 +426,27 @@ const useSentences = () => {
           ),
         ];
       }
+      if (verdict.kind === 'stale') {
+        return [
+          t(
+            'seo_three_site_stale',
+            'We last checked your website on {{date}}. That is too long ago to answer from.',
+            said(verdict.date)
+          ),
+        ];
+      }
+      if (verdict.kind === 'failed') {
+        return [
+          failed(
+            t(
+              'seo_three_site_failed',
+              'We could not check your website on {{date}}.',
+              said(verdict.date)
+            ),
+            verdict.reason
+          ),
+        ];
+      }
       if (verdict.kind === 'partial') {
         return [
           verdict.pages
@@ -337,6 +460,7 @@ const useSentences = () => {
                 'The last check could not read your website.'
               ),
           from(verdict.date),
+          missed(verdict),
         ];
       }
       const { total, problem, warning } = verdict.pages;
@@ -353,6 +477,7 @@ const useSentences = () => {
               { count: total }
             ),
         from(verdict.date),
+        missed(verdict),
       ];
     },
   };
@@ -439,17 +564,17 @@ export const SeoAnswers: FC<{
   };
   const dates = QUESTIONS.flatMap((question) => {
     const verdict = verdicts[question];
-    return 'date' in verdict ? [verdict.date] : [];
+    return 'date' in verdict && verdict.kind !== 'failed' ? [verdict.date] : [];
   }).sort();
   const newest = dates[dates.length - 1];
   // only why a question has no answer: a load that found nothing is one
   const skipped = (
     Object.entries(run?.skipped ?? {}) as [SeoQuestion, string][]
   ).filter(([question]) => verdicts[question].kind === 'unchecked');
-  // a question whose check is about to start says so, when it has nothing older
+  // a question whose check is about to start says so, when it has no result
   const starting = (question: SeoQuestion) =>
     !!run?.waiting.includes(question) &&
-    verdicts[question].kind === 'unchecked';
+    UNANSWERED.includes(verdicts[question].kind);
   const ai: SeoVerdicts['ai'] = starting('ai')
     ? { kind: 'checking', checkId: '' }
     : verdicts.ai;

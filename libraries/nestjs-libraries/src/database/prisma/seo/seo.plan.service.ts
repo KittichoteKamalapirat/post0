@@ -75,23 +75,24 @@ export class SeoPlanService {
   private async read(org: string) {
     // first, so that what was cut off is not read as running
     const running = await this._seoService.closeCutOffLookups(org);
-    const [tracker, checks, audits, ranks, website, volumes] =
+    const [tracker, checks, audits, ranks, website, loads, volumes] =
       await Promise.all([
         this._seoRepository.getTracker(org),
         this._seoRepository.getChecks(org),
         this._seoAuditRepository.getAudits(org),
         this.rankEvidence(org),
         this.websiteEvidence(org),
+        this.websiteLoads(org),
         this.volumes(org),
       ]);
     return {
-      org,
       running,
       tracker,
       checks,
       audits,
       ranks,
       website,
+      loads,
       volumes,
       getCheck: memoize((id: string) => this._seoRepository.getCheck(org, id)),
       getAudit: memoize((id: string) =>
@@ -186,22 +187,43 @@ export class SeoPlanService {
     };
   }
 
-  private async websiteEvidence(org: string): Promise<PlanEvidence['website']> {
+  // the website followed, with the newest counts it has
+  private async websiteEvidence(org: string) {
     const site = await this._seoRepository.getWebsite(org);
     if (!site) {
       return null;
     }
-    const listed = await this._seoRepository.getSiteSearches(
-      org,
-      site.domain,
-      site.market
-    );
+    const [points, listed] = await Promise.all([
+      this._seoRepository.getSiteSnapshots(org, site.domain, site.market),
+      this._seoRepository.getSiteSearches(org, site.domain, site.market),
+    ]);
+    const newest = points[points.length - 1];
     return {
       domain: site.domain,
       market: site.market as SeoMarket,
+      measuredAt: newest?.updatedAt ?? null,
+      numbers: newest
+        ? {
+            keywords: newest.keywords,
+            top3: newest.top3,
+            from4To10: newest.from4To10,
+            from11To20: newest.from11To20,
+            from21To100: newest.from21To100,
+            measuredAt: newest.updatedAt,
+          }
+        : null,
       listedAt: listed?.searchesAt ?? null,
       searches: JSON.parse(listed?.searches || '[]') as SeoWebsiteSearch[],
     };
+  }
+
+  private async websiteLoads(org: string) {
+    return (await this._seoRepository.getWebsiteLoads(org)).map(
+      ({ input, ...load }) => ({
+        ...(JSON.parse(input) as LoadSeoWebsiteDto & { history?: boolean }),
+        ...load,
+      })
+    );
   }
 
   // The advice is read from the website checked last, or from `of`: from the
@@ -243,6 +265,7 @@ export class SeoPlanService {
 
     return {
       audit: whole.get(latest) ?? cut,
+      cut: whole.has(latest) ? cut : null,
       wholeAudits: [...whole.values()],
       auditRunning: audits[0]?.status === 'running',
     };
@@ -283,7 +306,7 @@ export class SeoPlanService {
     read: Read,
     all: PlanEvidence
   ): Promise<{ verdict: VerdictEvidence; evidence: PlanEvidence }> {
-    const { org, tracker, checks, audits, running, ranks, website } = read;
+    const { tracker, checks, audits, running, ranks, website, loads } = read;
     const lastCheck = checks.find((p) => p.status !== 'failed');
     const lastAudit = audits.find((p) => p.status !== 'failed');
     const named =
@@ -292,73 +315,28 @@ export class SeoPlanService {
       tracker?.domain ??
       lastCheck?.domain ??
       lastAudit?.domain;
-    const domain = named ? bare(named) : null;
-    const isOf = (other: string) => bare(other) === domain;
+    // where all that was tried failed, the answers say so about that website
+    const tried =
+      named ?? audits[0]?.domain ?? checks[0]?.domain ?? loads[0]?.domain;
+    const domain = tried ? bare(tried) : null;
+    const isOf = (other?: string) => !!other && bare(other) === domain;
     const loading = running.some((p) => p.kind === 'website');
 
-    const [ai, audit, points] = await Promise.all([
+    const [ai, audit] = await Promise.all([
       domain ? this.aiEvidence(read, domain) : null,
       domain ? this.auditEvidence(read, domain) : null,
-      website
-        ? this._seoRepository.getSiteSnapshots(
-            org,
-            website.domain,
-            website.market
-          )
-        : [],
     ]);
-    const newest = points[points.length - 1];
     // a first load that found nothing keeps no numbers and follows no website
-    const empty =
-      !website && domain
-        ? (
-            await this._seoRepository.getFailedLookups(
-              org,
-              'website',
-              NO_WEBSITE_NUMBERS
-            )
-          )
-            .map(({ input, createdAt }) => ({
-              ...(JSON.parse(input) as LoadSeoWebsiteDto),
-              createdAt,
-            }))
-            .find((p) => isOf(p.domain))
-        : undefined;
-
-    const auditing = audits.some(
-      (p) => p.status === 'running' && isOf(p.domain)
-    );
-    const verdict: VerdictEvidence = {
-      domain,
-      // a rank check run by hand may be of any website, and still is a check
-      started: !!(domain || loading || ranks.rows.length),
-      asking:
-        checks.find((p) => p.status === 'running' && isOf(p.domain))?.id ??
-        null,
-      loading,
-      auditing,
-      run: ai?.run ?? null,
-      website: website
+    const empty = website
+      ? undefined
+      : loads.find((p) => p.error === NO_WEBSITE_NUMBERS && isOf(p.domain));
+    const shown =
+      website ??
+      (empty
         ? {
-            market: website.market,
-            listedAt: website.listedAt,
-            searches: website.searches,
-            numbers: newest
-              ? {
-                  keywords: newest.keywords,
-                  top3: newest.top3,
-                  from4To10: newest.from4To10,
-                  from11To20: newest.from11To20,
-                  from21To100: newest.from21To100,
-                  measuredAt: newest.updatedAt,
-                }
-              : null,
-          }
-        : empty
-        ? {
+            domain: empty.domain,
             market: empty.market,
-            listedAt: null,
-            searches: [],
+            measuredAt: empty.createdAt,
             numbers: {
               keywords: 0,
               top3: 0,
@@ -367,9 +345,58 @@ export class SeoPlanService {
               from21To100: 0,
               measuredAt: empty.createdAt,
             },
+            listedAt: null,
+            searches: [],
           }
-        : null,
+        : null);
+    const auditing = audits.some(
+      (p) => p.status === 'running' && isOf(p.domain)
+    );
+
+    const failedCheck = maxBy(
+      [
+        ...checks.filter((p) => p.status === 'failed' && isOf(p.domain)),
+        ...(tracker && isOf(tracker.domain)
+          ? tracker.checks.filter((p) => p.status === 'failed')
+          : []),
+      ],
+      'createdAt'
+    );
+    const failedLoad = loads.find(
+      (p) =>
+        p.status === 'failed' &&
+        !p.history &&
+        isOf(p.domain) &&
+        (!website || p.market === website.market)
+    );
+    const failedAudit = audits.find(
+      (p) => p.status === 'failed' && isOf(p.domain)
+    );
+
+    const verdict: VerdictEvidence = {
+      domain,
+      // a rank check run by hand may be of any website, and still is a check
+      started: !!(named || loading || ranks.rows.length),
+      asking:
+        checks.find((p) => p.status === 'running' && isOf(p.domain))?.id ??
+        null,
+      loading,
+      auditing,
+      run: ai?.run ?? null,
+      website: shown,
       audit: audit?.audit ?? null,
+      cut: audit?.cut ?? null,
+      failed: {
+        ...(failedCheck && {
+          ai: { date: failedCheck.createdAt, reason: null },
+        }),
+        ...(failedLoad && {
+          google: { date: failedLoad.createdAt, reason: failedLoad.error },
+        }),
+        ...(failedAudit && {
+          site: { date: failedAudit.createdAt, reason: failedAudit.error },
+        }),
+      },
     };
     if (!ai || !audit) {
       return { verdict, evidence: all };
@@ -385,16 +412,7 @@ export class SeoPlanService {
             ? ranks
             : { ...ranks, rows: [] },
         // a load that found nothing has been done, and is not to suggest again
-        website:
-          website ??
-          (empty
-            ? {
-                domain: empty.domain,
-                market: empty.market,
-                listedAt: null,
-                searches: [],
-              }
-            : null),
+        website: shown,
         ...audit,
         auditRunning: auditing,
       },

@@ -319,7 +319,7 @@ const answers = (patch: Partial<SeoVerdicts> = {}): SeoVerdicts => ({
 // the steps are the server's to choose. Here each is the first of its area,
 // and no load is suggested once one found nothing
 const plan = (patch: Partial<SeoPlan> = {}): SeoPlan => {
-  const made = {
+  const made: Omit<SeoPlan, 'steps'> & Partial<SeoPlan> = {
     next: [ITEMS.compare, ITEMS.pageTwo, ITEMS.fixSite],
     more: [ITEMS.answer, ITEMS.rankFell],
     done: [],
@@ -1093,7 +1093,7 @@ describe('the three answers', () => {
       google.getByRole('heading', { name: 'Update your Google numbers' })
     ).toBeTruthy();
     expect(
-      google.getByRole('button', { name: 'Update my numbers' })
+      google.getByRole('button', { name: /^Update my numbers/ })
     ).toBeTruthy();
   });
 
@@ -1150,7 +1150,7 @@ describe('the three answers', () => {
           missed: { kind: 'failed', date, reason: NOT_READ },
         },
         site: {
-          ...(ANSWERS.site as Extract<SeoVerdicts['site'], { kind: 'yes' }>),
+          ...(ANSWERS.site as Extract<SeoVerdicts['site'], { score: number }>),
           missed: { kind: 'partial', date, reason: null },
         },
       }),

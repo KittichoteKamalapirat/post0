@@ -973,6 +973,8 @@ describe('the three answers', () => {
     run: null,
     website: null,
     audit: null,
+    cut: null,
+    failed: {},
   };
   const verdicts = (patch: Partial<VerdictEvidence>) =>
     planVerdicts({ ...seen, ...patch }, NOW);
@@ -1043,14 +1045,19 @@ describe('the three answers', () => {
     });
 
     it.each([
-      ['no check', null],
+      ['unchecked', 'no check', null],
       [
+        'unanswered',
         'a check with no answer',
-        run([answer('Which tool?', [], { status: 'failed' })]),
+        run([answer('Which tool?', [], { status: 'no_answer' })]),
       ],
-      ['a check older than 5 weeks', { ...heard(true), date: old }],
-    ])('is not checked after %s', (_, stored) => {
-      expect(verdicts({ run: stored }).ai).toEqual({ kind: 'unchecked' });
+      [
+        'stale',
+        'a check older than 5 weeks',
+        { ...heard(true), date: old },
+      ],
+    ])('is %s after %s', (kind, _, stored) => {
+      expect(verdicts({ run: stored }).ai).toMatchObject({ kind });
     });
   });
 
@@ -1093,10 +1100,10 @@ describe('the three answers', () => {
       ).toMatchObject({ kind: 'page_one' });
     });
 
-    it('does not read numbers older than 5 weeks', () => {
+    it('does not answer from numbers older than 5 weeks', () => {
       expect(
         google({ website: website({ measuredAt: old }, [], old) })
-      ).toEqual({ kind: 'unchecked' });
+      ).toEqual({ kind: 'stale', date: old.toISOString(), market: 'gb' });
     });
 
     it('says not yet when Google shows the website for nothing', () => {
@@ -1255,9 +1262,10 @@ describe('the three answers', () => {
       });
     });
 
-    it('does not read a check older than 5 weeks', () => {
+    it('does not answer from a check older than 5 weeks', () => {
       expect(site({ audit: checked(92, { date: old }) })).toEqual({
-        kind: 'unchecked',
+        kind: 'stale',
+        date: old.toISOString(),
       });
     });
   });

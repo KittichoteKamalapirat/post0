@@ -1377,6 +1377,7 @@ export const SeoTrendCards: FC<{
     return (
       <SeoFirstVisit
         data={data}
+        verdicts={verdicts}
         checks={checks}
         problems={run?.skipped}
         onStart={begin}
