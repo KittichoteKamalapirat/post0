@@ -74,22 +74,16 @@ export const LaunchpadVote: FC<{
           product.name
         }, ${votes} ${votes === 1 ? 'vote' : 'votes'}`}
         className={clsx(
-          'flex items-center justify-center gap-[6px] whitespace-nowrap rounded-[2px] border font-[700] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2 focus-visible:ring-offset-post0-canvas',
+          'flex items-center justify-center gap-[6px] whitespace-nowrap border-2 font-[800] tabular-nums text-post0-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-post0-ink focus-visible:ring-offset-2',
           wide
-            ? 'h-[52px] w-full min-w-[150px] px-[16px] text-[16px]'
-            : 'h-[60px] w-[54px] flex-col text-[18px] sm:h-[66px] sm:w-[60px]',
+            ? 'h-[52px] w-full min-w-[150px] rounded-full px-[16px] text-[16px]'
+            : 'h-[60px] w-[54px] flex-col rounded-[16px] text-[16px] sm:h-[66px] sm:w-[60px]',
           voted
-            ? 'border-[color:var(--launchpad-orange)] bg-[color:var(--launchpad-orange)] text-black'
-            : 'border-post0-hair-strong bg-post0-canvas text-post0-ink hover:border-post0-ink'
+            ? 'border-[color:var(--launchpad-sun)] bg-[color:var(--launchpad-sun)]'
+            : 'border-post0-hair-strong bg-white hover:border-post0-ink'
         )}
       >
-        <svg
-          width="16"
-          height="13"
-          viewBox="0 0 16 13"
-          aria-hidden="true"
-          className={clsx(!voted && 'text-[color:var(--launchpad-arrow)]')}
-        >
+        <svg width="16" height="13" viewBox="0 0 16 13" aria-hidden="true">
           <path
             d="M8 1.5L15 12H1z"
             fill="currentColor"
@@ -105,7 +99,7 @@ export const LaunchpadVote: FC<{
         className={clsx(
           'text-[13px] text-post0-accent',
           problem &&
-            'absolute end-0 top-full z-10 mt-[4px] w-max max-w-[240px] rounded-[2px] border border-post0-line bg-post0-canvas px-[10px] py-[6px]'
+            'absolute end-0 top-full z-10 mt-[4px] w-max max-w-[240px] rounded-[12px] border border-post0-line bg-white px-[10px] py-[6px]'
         )}
       >
         {problem}

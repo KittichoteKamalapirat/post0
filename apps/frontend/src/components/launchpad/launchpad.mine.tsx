@@ -6,8 +6,10 @@ import { useSearchParams } from 'next/navigation';
 import {
   LaunchpadLogo,
   launchpadButtonClassName,
+  launchpadCardClassName,
   launchpadChosenClassName,
   launchpadDay,
+  launchpadHeadingClassName,
   launchpadOutlineClassName,
   launchpadTitleClassName,
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
@@ -67,8 +69,8 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
   const text = edits[shown] ?? posts[shown].text;
 
   return (
-    <section className="border border-post0-line bg-post0-fill p-[18px] sm:p-[28px]">
-      <h2 className="text-[24px] font-[800] leading-[1.15] tracking-[-0.03em]">
+    <section className={`p-[18px] sm:p-[28px] ${launchpadCardClassName}`}>
+      <h2 className={`text-[24px] leading-[1.15] ${launchpadHeadingClassName}`}>
         Your launch posts are ready
       </h2>
       <p className="mb-[20px] mt-[8px] text-[16px] leading-[1.45]">
@@ -108,13 +110,13 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
         onChange={(event) =>
           setEdits({ ...edits, [shown]: event.target.value })
         }
-        className="w-full rounded-[2px] border border-post0-chevron bg-post0-canvas px-[16px] py-[12px] text-[16px] leading-[1.5] outline-none focus-visible:border-post0-ink"
+        className="w-full rounded-[16px] border border-post0-chevron bg-white px-[16px] py-[12px] text-[16px] leading-[1.5] outline-none focus-visible:border-post0-ink"
       />
       <div className="mt-[12px] flex flex-wrap items-center gap-[12px]">
         <Post0CopyButton
           text={text}
           label="Copy post"
-          className="!rounded-[2px] border-post0-hair-strong bg-post0-canvas hover:bg-post0-hover"
+          className="border-post0-chevron bg-white hover:bg-post0-hover"
         />
         <Link
           href={`${frontEndUrl}/launches?newPost=true`}
@@ -156,11 +158,11 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
   const row = (product: Launched, buttons: React.ReactNode) => (
     <li
       key={product.id}
-      className="flex flex-wrap items-center gap-[14px] border-b border-post0-line py-[16px]"
+      className="flex flex-wrap items-center gap-[14px] border-b border-post0-line py-[16px] last:border-0"
     >
       <LaunchpadLogo product={product} className="h-[52px] w-[52px]" />
       <span className="min-w-[160px] flex-1 [overflow-wrap:anywhere]">
-        <span className="block text-[17px] font-[700]">
+        <span className="launchpad-display block text-[18px]">
           {product.state === 'live' || product.state === 'over' ? (
             <Link
               href={`/${product.slug}`}
@@ -181,7 +183,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
   );
 
   return (
-    <div className="mx-auto max-w-[680px] space-y-[32px] px-[16px] pb-[72px] pt-[36px]">
+    <div className="mx-auto max-w-[680px] space-y-[32px] px-[16px] pb-[48px] pt-[36px]">
       <div>
         <h1 className={launchpadTitleClassName}>
           {fresh && fresh.state === 'waiting'
@@ -216,7 +218,10 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
       {!!latest && <LaunchPosts key={latest.id} product={latest} />}
 
       {!!products.length && (
-        <ul aria-label="Your launches" className="border-t border-post0-line">
+        <ul
+          aria-label="Your launches"
+          className={`px-[16px] ${launchpadCardClassName}`}
+        >
           {products.map((product) =>
             row(
               product,
@@ -251,7 +256,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
 
       {!!all.data && (
         <section>
-          <h2 className="text-[24px] font-[800] tracking-[-0.03em]">
+          <h2 className={`text-[24px] ${launchpadHeadingClassName}`}>
             Everything coming up
           </h2>
           <p className="mt-[6px] text-[15px] text-post0-muted">
@@ -260,7 +265,7 @@ export const LaunchpadMineList: FC<{ admin: boolean }> = ({ admin }) => {
           </p>
           <ul
             aria-label="Everything coming up"
-            className="mt-[16px] border-t border-post0-line"
+            className={`mt-[16px] px-[16px] ${launchpadCardClassName}`}
           >
             {all.data.products.map((product) =>
               row(

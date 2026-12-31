@@ -24,7 +24,6 @@ import Script from 'next/script';
 import { ChangeDirClient } from '@post0/frontend/components/new-layout/change.dir.client';
 import {
   isLaunchpadHost,
-  LAUNCHPAD_MODE,
   launchpadUrl,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { CUSTOMER_BRAND_DOMAIN } from '@post0/helpers/configuration/brand.config';
@@ -35,7 +34,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // The launch site has its own address and its own session cookie there, so
   // its pages call the API on that address
   const launchpad = isLaunchpadHost((await headers()).get('host'));
-  const launchpadMode = cookieStore.get(LAUNCHPAD_MODE)?.value;
   const backendUrl = launchpad
     ? `${launchpadUrl()}/api`
     : process.env.NEXT_PUBLIC_BACKEND_URL!;
@@ -45,10 +43,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <html
       // the launch site also has its own look (launchpad.scss)
-      {...(launchpad && {
-        className: 'launchpad',
-        'data-mode': ['light', 'dark'].find((mode) => mode === launchpadMode),
-      })}
+      className={launchpad ? 'launchpad' : undefined}
     >
       <head>
         <link rel="icon" href="/favicon.png" sizes="any" />

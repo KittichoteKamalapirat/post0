@@ -1,9 +1,6 @@
 // What the launch site is called, wherever a person reads it
 export const LAUNCHPAD_NAME = 'Launchcoco';
 
-// The cookie that keeps light or dark, for a visitor who picked one
-export const LAUNCHPAD_MODE = 'launchpad-mode';
-
 // The launch site has its own address, on the same servers as the app. Empty
 // while the site is switched off. Only the server knows it
 export const launchpadUrl = () => {
