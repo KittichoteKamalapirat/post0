@@ -1,30 +1,18 @@
+import { LAUNCHPAD_COCO } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
+
 // The drawings of the launch site. They say nothing, so a screen reader skips
 // them
 
 export const LaunchpadCoco = () => (
-  <svg width="32" height="36" viewBox="96 84 320 356" aria-hidden="true">
-    <path
-      d="M256 96c-66 0-106 50-106 116v130h212V212c0-66-40-116-106-116Z"
-      fill="#fff"
-    />
-    <g fill="#23282D">
-      <circle cx="212" cy="206" r="15" />
-      <circle cx="300" cy="206" r="15" />
-    </g>
-    <path
-      d="M232 228h48l-24 32Z"
-      fill="#FFB02E"
-      stroke="#FFB02E"
-      strokeWidth="16"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M112 308 160 288 208 314 256 290 304 314 352 288 400 308C396 388 336 430 256 430S116 388 112 308Z"
-      fill="#6E4129"
-      stroke="#6E4129"
-      strokeWidth="14"
-      strokeLinejoin="round"
-    />
+  <svg
+    width="38"
+    height="40"
+    viewBox={LAUNCHPAD_COCO.viewBox}
+    aria-hidden="true"
+  >
+    {LAUNCHPAD_COCO.paths.map(([fill, d]) => (
+      <path key={fill} fill={fill} d={d} />
+    ))}
   </svg>
 );
 
