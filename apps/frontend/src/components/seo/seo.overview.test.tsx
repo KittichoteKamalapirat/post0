@@ -649,6 +649,25 @@ describe('the first visit', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
+  it('says why what was tried before gave nothing', async () => {
+    const reason = 'This website turned our checker away (error 403).';
+    servePlan({
+      next: [],
+      more: [],
+      verdicts: {
+        ...UNCHECKED,
+        domain: 'refused.example',
+        site: { kind: 'failed', date: '2026-12-27T09:00:00.000Z', reason },
+      },
+    });
+    show();
+
+    expect(await screen.findByText(reason, { exact: false })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('Your website').value).toBe(
+      'refused.example'
+    );
+  });
+
   it('asks for the website and nothing else', async () => {
     show();
 
