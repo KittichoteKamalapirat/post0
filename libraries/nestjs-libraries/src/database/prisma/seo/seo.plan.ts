@@ -739,10 +739,16 @@ const googleVerdict = (
   }
 
   const { listedAt } = website;
-  const listed =
+  const fresh =
     listedAt && listedAt >= since
       ? orderBy(website.searches, ['position', 'volume'], ['asc', 'desc'])
       : [];
+  // a list with a search on page 1 that the counts know nothing of is from
+  // before them
+  const listed =
+    top3 === 0 && from4To10 === 0 && fresh[0]?.position <= PAGE_ONE
+      ? []
+      : fresh;
   // said with the list, an answer is only as new as the older of the two
   const withList = () => ({
     ...facts,
