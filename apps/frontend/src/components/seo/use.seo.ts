@@ -51,10 +51,10 @@ export const useSeoOverview = () => {
   return useSWR<SeoOverview>('/seo/checks', load);
 };
 
-// every trend of the page in one read, for the overview and for where /seo lands
-export const useSeoTrends = (wanted = true) => {
+// every trend of the overview in one read
+export const useSeoTrends = () => {
   const load = useLoad();
-  return useSWR<SeoTrends>(wanted ? '/seo/overview' : null, load);
+  return useSWR<SeoTrends>('/seo/overview', load);
 };
 
 // this week's plan of the overview, and the lists behind its numbers
