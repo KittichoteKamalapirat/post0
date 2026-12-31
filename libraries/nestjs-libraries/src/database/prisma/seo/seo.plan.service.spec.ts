@@ -521,6 +521,36 @@ describe('the three answers of a workspace', () => {
     return (await service.get('org')).verdicts;
   };
 
+  it('answers from a check run by hand after the weekly one', async () => {
+    const verdicts = await answers((data) => {
+      stored(data);
+      check(data, 'org', 'hand', { own: true, createdAt: day('2026-12-15') });
+    });
+
+    expect(verdicts.ai).toMatchObject({
+      kind: 'yes',
+      named: 2,
+      answered: 2,
+      date: day('2026-12-15').toISOString(),
+    });
+  });
+
+  it.each([
+    ['run before the weekly one', { createdAt: day('2026-12-10') }, 'acme.com'],
+    ['of another website', { createdAt: day('2026-12-15') }, 'other.example'],
+  ])('keeps the weekly answer over a check %s', async (_, made, domain) => {
+    const verdicts = await answers((data) => {
+      stored(data);
+      check(data, 'org', 'hand', { own: true, ...made });
+      data.seoCheck[data.seoCheck.length - 1].domain = domain;
+    });
+
+    expect(verdicts.ai).toMatchObject({
+      kind: 'not_yet',
+      date: day('2026-12-14').toISOString(),
+    });
+  });
+
   it('has nothing for a new workspace', async () => {
     expect(await answers(() => null)).toEqual({
       domain: null,
