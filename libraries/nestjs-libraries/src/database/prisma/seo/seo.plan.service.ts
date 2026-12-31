@@ -14,6 +14,8 @@ import {
   planDetail,
   PlanEvidence,
   planResults,
+  planVerdicts,
+  VerdictEvidence,
 } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan';
 import {
   bare,
@@ -62,10 +64,14 @@ export class SeoPlanService {
     private _seoService: SeoService
   ) {}
 
-  // the weekly AI check when there is one, else the last check run by hand
-  private async aiEvidence(org: string): Promise<PlanEvidence['ai']> {
+  // the weekly AI check when there is one, else the last check run by hand.
+  // `of` keeps to the checks of one website
+  private async aiEvidence(
+    org: string,
+    of?: string
+  ): Promise<PlanEvidence['ai']> {
     const tracker = await this._seoRepository.getTracker(org);
-    if (tracker) {
+    if (tracker && (!of || bare(tracker.domain) === of)) {
       const run = tracker.checks.find((p) => p.status === 'done');
       return {
         tracking: true,
@@ -83,7 +89,7 @@ export class SeoPlanService {
     }
 
     const last = (await this._seoRepository.getChecks(org)).find(
-      (p) => p.status === 'done'
+      (p) => p.status === 'done' && (!of || bare(p.domain) === of)
     );
     const check = last && (await this._seoRepository.getCheck(org, last.id));
     return {
@@ -159,15 +165,15 @@ export class SeoPlanService {
     };
   }
 
-  // The advice is read from the website checked last: from the newest check that
-  // read all it set out to, else from the newest cut short. What a cut short one
-  // did not find may still be there
-  private async auditEvidence(org: string) {
+  // The advice is read from the website checked last, or from `of`: from the
+  // newest check that read all it set out to, else from the newest cut short.
+  // What a cut short one did not find may still be there
+  private async auditEvidence(org: string, of?: string) {
     const audits = await this._seoAuditRepository.getAudits(org);
     const done = audits.filter((p) => p.status === 'done');
-    const latest = done[0] ? bare(done[0].domain) : '';
-    const whole = new Map<string, NonNullable<PlanEvidence['audit']>>();
-    let cut: PlanEvidence['audit'] = null;
+    const latest = of ?? (done[0] ? bare(done[0].domain) : '');
+    const whole = new Map<string, NonNullable<VerdictEvidence['audit']>>();
+    let cut: VerdictEvidence['audit'] = null;
 
     for (const { id, domain, score, createdAt } of done) {
       const site = bare(domain);
@@ -179,12 +185,18 @@ export class SeoPlanService {
       if (!report) {
         continue;
       }
-      const check = { domain, date: createdAt, issues: report.issues };
-      if (
-        score !== null &&
-        report.limit !== 'busy' &&
-        report.limit !== 'time'
-      ) {
+      const check = {
+        domain,
+        date: createdAt,
+        issues: report.issues,
+        score,
+        pages: report.pages,
+        whole:
+          score !== null &&
+          report.limit !== 'busy' &&
+          report.limit !== 'time',
+      };
+      if (check.whole) {
         whole.set(site, check);
       } else if (site === latest) {
         cut ??= check;
@@ -228,6 +240,72 @@ export class SeoPlanService {
     return { ai, ranks, website, ...audits, volumes };
   }
 
+  // The three answers are about one website: the one followed, else the one
+  // tracked or checked last
+  private async verdictEvidence(
+    org: string,
+    { ranks, website }: PlanEvidence
+  ): Promise<VerdictEvidence> {
+    const [tracker, checks, audits, lookups] = await Promise.all([
+      this._seoRepository.getTracker(org),
+      this._seoRepository.getChecks(org),
+      this._seoAuditRepository.getAudits(org),
+      this._seoService.closeCutOffLookups(org),
+    ]);
+    const lastCheck = checks.find((p) => p.status !== 'failed');
+    const lastAudit = audits.find((p) => p.status !== 'failed');
+    const named =
+      website?.domain ??
+      (ranks.tracking ? ranks.domain : null) ??
+      tracker?.domain ??
+      lastCheck?.domain ??
+      lastAudit?.domain;
+    const domain = named ? bare(named) : null;
+    const isOf = (other: string) => bare(other) === domain;
+    const loading = lookups.some((p) => p.kind === 'website');
+
+    const [ai, audit, points] = await Promise.all([
+      domain ? this.aiEvidence(org, domain) : null,
+      domain ? this.auditEvidence(org, domain) : null,
+      website
+        ? this._seoRepository.getSiteSnapshots(
+            org,
+            website.domain,
+            website.market
+          )
+        : [],
+    ]);
+    const newest = points[points.length - 1];
+
+    return {
+      domain,
+      // a rank check run by hand may be of any website, and still is a check
+      started: !!(domain || loading || ranks.rows.length),
+      asking:
+        checks.find((p) => p.status === 'running' && isOf(p.domain))?.id ??
+        null,
+      loading,
+      auditing: audits.some((p) => p.status === 'running' && isOf(p.domain)),
+      run: ai?.run ?? null,
+      website: website && {
+        market: website.market,
+        listedAt: website.listedAt,
+        searches: website.searches,
+        numbers: newest
+          ? {
+              keywords: newest.keywords,
+              top3: newest.top3,
+              from4To10: newest.from4To10,
+              from11To20: newest.from11To20,
+              from21To100: newest.from21To100,
+              measuredAt: newest.updatedAt,
+            }
+          : null,
+      },
+      audit: audit?.audit ?? null,
+    };
+  }
+
   async get(org: string): Promise<SeoPlan> {
     this._seoService.assertEnabled(org);
     const now = new Date();
@@ -243,6 +321,7 @@ export class SeoPlanService {
       ...pickPlan(planCandidates(evidence, now), done, now),
       done: planResults(done, evidence, now),
       detail: planDetail(evidence),
+      verdicts: planVerdicts(await this.verdictEvidence(org, evidence), now),
     };
   }
 

@@ -15,7 +15,10 @@ import {
 import {
   SEO_AUDIT_KINDS,
   SEO_RANK_DEPTH,
+  SeoAiVerdict,
   SeoAuditIssue,
+  SeoAuditReport,
+  SeoGoogleVerdict,
   SeoMarket,
   SeoPlan,
   SeoPlanAction,
@@ -25,7 +28,10 @@ import {
   SeoPlanResult,
   SeoPlanSource,
   SeoPlanUnmeasured,
+  SeoSiteVerdict,
   SeoTrackedKeyword,
+  SeoVerdicts,
+  SeoWebsiteNumbers,
   SeoWebsiteSearch,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 
@@ -46,6 +52,9 @@ const PAGE_THREE = 30;
 const FALL = 3;
 // searches a month from which a keyword is too big to start with
 const BIG_SEARCH = 1000;
+// website check scores from which a website is healthy, and mostly so
+const HEALTHY = 80;
+const MOSTLY_HEALTHY = 50;
 // pages the website check could not read, which says nothing to fix
 const NOT_A_FIX = ['busy', 'not_checked', 'closed'];
 
@@ -370,11 +379,15 @@ const siteActions = ({
     }));
 };
 
+// what was measured before this is too old to speak of the customer
+const freshSince = (now: Date) =>
+  dayjs(now).subtract(FRESH_WEEKS, 'week').toDate();
+
 // Advice speaks of the customer now. It is read only from what was measured
 // lately, and from a rank check run by hand only when it is of the website
 // followed
 const speaking = (evidence: PlanEvidence, now: Date): PlanEvidence => {
-  const since = dayjs(now).subtract(FRESH_WEEKS, 'week').toDate();
+  const since = freshSince(now);
   const stale = (date?: Date | null) => !date || date < since;
   const { ai, ranks, website, audit } = evidence;
   const foreign =
@@ -649,5 +662,156 @@ export const planDetail = ({
           issues: problemsOf(audit.issues),
         }
       : null,
+  };
+};
+
+// what the three answers are read from, all of one website
+export type VerdictEvidence = {
+  domain: string | null;
+  started: boolean;
+  // the AI check running
+  asking: string | null;
+  // a load of the website's numbers, and a website check, are running
+  loading: boolean;
+  auditing: boolean;
+  run: PlanEvidence['ai']['run'];
+  website: {
+    market: SeoMarket;
+    numbers:
+      | (Omit<SeoWebsiteNumbers, 'visits'> & { measuredAt: Date })
+      | null;
+    listedAt: Date | null;
+    searches: SeoWebsiteSearch[];
+  } | null;
+  audit:
+    | (SiteCheck & {
+        score: number | null;
+        pages: SeoAuditReport['pages'];
+        // it read all it set out to
+        whole: boolean;
+      })
+    | null;
+};
+
+const aiVerdict = (
+  { asking, run }: VerdictEvidence,
+  since: Date
+): SeoAiVerdict => {
+  if (asking) {
+    return { kind: 'checking', checkId: asking };
+  }
+  const heard = run?.answers.filter((p) => p.status === 'answered') ?? [];
+  if (!run || run.date < since || !heard.length) {
+    return { kind: 'unchecked' };
+  }
+  const { answered, named } = tally(heard);
+  const rival = addUp(run.brand, heard).brands.find(
+    (p) => p.kind !== 'own' && p.count
+  );
+  return {
+    kind: !named ? 'not_yet' : named * 2 < answered ? 'sometimes' : 'yes',
+    brand: run.brand,
+    named,
+    answered,
+    questions: uniq(heard.map((p) => p.question)).length,
+    rival: rival ? { name: rival.name, count: rival.count } : null,
+    date: run.date.toISOString(),
+  };
+};
+
+const pageOf = (position: number) => Math.ceil(position / PAGE_ONE);
+
+// the page of Google is read from the counts and the list, never guessed
+const googleVerdict = (
+  { website, loading }: VerdictEvidence,
+  since: Date
+): SeoGoogleVerdict => {
+  const numbers = website?.numbers;
+  if (!numbers || numbers.measuredAt < since) {
+    return { kind: loading ? 'checking' : 'unchecked' };
+  }
+  const { keywords, top3, from4To10, from11To20, from21To100 } = numbers;
+  const facts = {
+    market: website.market,
+    searches: keywords,
+    date: numbers.measuredAt.toISOString(),
+  };
+  if (!keywords) {
+    return { kind: 'not_yet', ...facts };
+  }
+
+  const { listedAt } = website;
+  const listed =
+    listedAt && listedAt >= since
+      ? orderBy(website.searches, ['position', 'volume'], ['asc', 'desc'])
+      : [];
+  // said with the list, an answer is only as new as the older of the two
+  const withList = () => ({
+    ...facts,
+    date: (listedAt! < numbers.measuredAt
+      ? listedAt!
+      : numbers.measuredAt
+    ).toISOString(),
+  });
+
+  const counted = (top3 ?? 0) + (from4To10 ?? 0);
+  if (counted) {
+    return { kind: 'page_one', ...facts, top10: counted };
+  }
+  const best = listed[0];
+  if (best && best.position <= PAGE_ONE) {
+    const top10 = listed.filter((p) => p.position <= PAGE_ONE).length;
+    return { kind: 'page_one', ...withList(), top10 };
+  }
+  const page = from11To20 ? 2 : best ? pageOf(best.position) : null;
+  if (page) {
+    const closest = best && pageOf(best.position) === page ? best : null;
+    return {
+      kind: 'page',
+      ...(closest ? withList() : facts),
+      page,
+      closest,
+    };
+  }
+  return { kind: from21To100 ? 'beyond' : 'shown', ...facts };
+};
+
+const siteVerdict = (
+  { audit, auditing }: VerdictEvidence,
+  since: Date
+): SeoSiteVerdict => {
+  if (auditing) {
+    return { kind: 'checking' };
+  }
+  if (!audit || audit.date < since) {
+    return { kind: 'unchecked' };
+  }
+  const { score, pages, whole } = audit;
+  const date = audit.date.toISOString();
+  if (!whole) {
+    return { kind: 'partial', pages: pages.total, date };
+  }
+  return {
+    kind:
+      score! >= HEALTHY ? 'yes' : score! >= MOSTLY_HEALTHY ? 'mostly' : 'no',
+    score: score!,
+    pages,
+    date,
+  };
+};
+
+// Does AI recommend the website, does Google show it, and is it healthy. Each
+// is read from no older data than the advice is
+export const planVerdicts = (
+  evidence: VerdictEvidence,
+  now: Date
+): SeoVerdicts => {
+  const since = freshSince(now);
+  return {
+    domain: evidence.domain,
+    started: evidence.started,
+    ai: aiVerdict(evidence, since),
+    google: googleVerdict(evidence, since),
+    site: siteVerdict(evidence, since),
   };
 };

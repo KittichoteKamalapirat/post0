@@ -391,12 +391,66 @@ export type SeoPlanDetail = {
   } | null;
 };
 
+// The three questions at the top of the Overview, answered from what is stored
+// about one website. `date` is when what stands behind an answer was measured
+export type SeoAiVerdict =
+  | { kind: 'unchecked' }
+  | { kind: 'checking'; checkId: string }
+  | {
+      kind: 'not_yet' | 'sometimes' | 'yes';
+      brand: string;
+      // answers that named the brand, out of `answered`
+      named: number;
+      answered: number;
+      questions: number;
+      // the other brand named most, null when no other was named
+      rival: { name: string; count: number } | null;
+      date: string;
+    };
+
+type SeoGoogleFacts = { market: SeoMarket; searches: number; date: string };
+
+export type SeoGoogleVerdict =
+  | { kind: 'unchecked' | 'checking' }
+  // not_yet: shown for nothing. beyond: nothing on pages 1 and 2. shown: how
+  // far down is not known
+  | ({ kind: 'not_yet' | 'beyond' | 'shown' } & SeoGoogleFacts)
+  | ({ kind: 'page_one'; top10: number } & SeoGoogleFacts)
+  | ({
+      kind: 'page';
+      page: number;
+      // the search nearest page 1, null when the list does not have it
+      closest: SeoWebsiteSearch | null;
+    } & SeoGoogleFacts);
+
+export type SeoSiteVerdict =
+  | { kind: 'unchecked' | 'checking' }
+  // the check was cut short, so it cannot say the website is fine
+  | { kind: 'partial'; pages: number; date: string }
+  | {
+      kind: 'yes' | 'mostly' | 'no';
+      score: number;
+      pages: SeoAuditReport['pages'];
+      date: string;
+    };
+
+export type SeoVerdicts = {
+  // null before a website was checked
+  domain: string | null;
+  // anything was checked, or is being checked
+  started: boolean;
+  ai: SeoAiVerdict;
+  google: SeoGoogleVerdict;
+  site: SeoSiteVerdict;
+};
+
 export type SeoPlan = {
   // up to 3, the biggest effect first
   next: SeoPlanItem[];
   more: SeoPlanItem[];
   done: SeoPlanResult[];
   detail: SeoPlanDetail;
+  verdicts: SeoVerdicts;
 };
 
 export class MarkSeoPlanDoneDto {
