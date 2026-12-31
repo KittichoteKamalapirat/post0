@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, ReactNode, useId, useState } from 'react';
+import { FC, ReactNode, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { Chevron } from '@post0/frontend/components/design/result';
@@ -638,6 +638,15 @@ export const SeoAnswers: FC<{
   const sentences = useSentences();
   const { verdicts, done } = plan;
   const steps = answerSteps(plan, run?.waiting);
+  // the button that started a first check left with its screen, so the keyboard
+  // comes here
+  const answered = useRef<HTMLDivElement>(null);
+  const began = run?.step === 'site';
+  useEffect(() => {
+    if (began) {
+      answered.current?.focus({ preventScroll: true });
+    }
+  }, [began]);
   const questions = {
     ai: t('seo_form_title', 'Does AI recommend you?'),
     google: t('seo_three_google', 'Does Google show you?'),
@@ -728,7 +737,13 @@ export const SeoAnswers: FC<{
   };
 
   return (
-    <div className="flex flex-col gap-[14px]">
+    <div
+      ref={answered}
+      role="group"
+      tabIndex={-1}
+      aria-label={t('seo_three_answers', 'Your answers')}
+      className="flex flex-col gap-[14px] rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-post0-ink"
+    >
       {!!verdicts.domain && (
         <p className="text-[13px] text-post0-muted [overflow-wrap:anywhere]">
           {checked()}

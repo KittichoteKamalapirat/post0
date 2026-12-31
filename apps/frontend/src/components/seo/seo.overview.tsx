@@ -46,6 +46,7 @@ import {
 import {
   SeoFirstRun,
   SeoFirstVisit,
+  ToolLinks,
   useSeoFirstRun,
 } from '@post0/frontend/components/seo/seo.first';
 import {
@@ -1389,12 +1390,20 @@ export const SeoTrendCards: FC<{
     before.current = state;
   }, [state, mutate]);
 
-  if (!data || (!plan && !planError)) {
-    return error ? (
+  // the tools and the past results in them do not wait for this page
+  const failed = (retry: () => unknown) => (
+    <>
       <LoadFailed
         text={t('seo_overview_load_failed', 'Could not load the overview.')}
-        onRetry={() => mutate()}
+        onRetry={retry}
       />
+      <ToolLinks />
+    </>
+  );
+
+  if (!data || (!plan && !planError)) {
+    return error ? (
+      failed(() => mutate())
     ) : (
       <div className="flex flex-col gap-[16px]" aria-busy="true">
         <Skeleton className="h-[40px]" />
@@ -1406,19 +1415,14 @@ export const SeoTrendCards: FC<{
   if (verdicts && !verdicts.started && !run?.step) {
     // the button cannot say its price without it
     if (checksError && !checks) {
-      return (
-        <LoadFailed
-          text={t('seo_overview_load_failed', 'Could not load the overview.')}
-          onRetry={() => mutateChecks()}
-        />
-      );
+      return failed(() => mutateChecks());
     }
     return (
       <SeoFirstVisit
         data={data}
         verdicts={verdicts}
         checks={checks}
-        problems={run?.skipped}
+        run={run}
         onStart={begin}
       />
     );
@@ -1441,12 +1445,6 @@ export const SeoTrendCards: FC<{
   const ideas = plan
     ? adviceOf(plan).filter((p) => !steps!.some((step) => step?.key === p.key))
     : [];
-  const tools = [
-    ['ai', t('seo_tab_ai', 'AI search')],
-    ['keywords', t('seo_tab_keywords', 'Keyword ideas')],
-    ['ranks', t('seo_tab_ranks', 'Google rank')],
-    ['site', t('seo_tab_site', 'Site check')],
-  ];
 
   return (
     <>
@@ -1476,16 +1474,7 @@ export const SeoTrendCards: FC<{
       {open && (
         <>
           <CreditsLeft credits={data.credits} />
-          <nav
-            aria-label={t('seo_tabs', 'SEO tools')}
-            className="flex flex-wrap gap-[8px]"
-          >
-            {tools.map(([tab, name]) => (
-              <RowLink key={tab} href={`/seo?tab=${tab}`}>
-                {name}
-              </RowLink>
-            ))}
-          </nav>
+          <ToolLinks />
           {!!plan && (
             <>
               <SeoMoreIdeas
