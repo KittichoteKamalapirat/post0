@@ -621,6 +621,19 @@ const begin = async () => {
 describe('the first visit', () => {
   beforeEach(fresh);
 
+  it('says so when the price of an answer cannot be read', async () => {
+    const served = api.request.getMockImplementation()!;
+    api.request.mockImplementation((asked: string, options?: RequestInit) =>
+      asked === '/seo/checks' ? reply({}, 500) : served(asked, options)
+    );
+    show();
+
+    expect(
+      await screen.findByText('Could not load the overview.')
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
   it('asks for the website and nothing else', async () => {
     show();
 
