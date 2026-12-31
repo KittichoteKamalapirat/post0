@@ -3,6 +3,7 @@ import utc from 'dayjs/plugin/utc';
 import { readPage } from '@post0/nestjs-libraries/site-check/site-check.page';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { LaunchProductDto } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.dto';
+import { launchpadBadge } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { LaunchpadService } from './launchpad.service';
 
 let mockDescribed = 0;
@@ -274,6 +275,29 @@ describe('the launch site', () => {
     });
   });
 
+  it('gives the place once the week is over', async () => {
+    const votes = [
+      row({ id: 'a' }),
+      row({ id: 'b', _count: { votes: 1 } }),
+      row({ id: 'c', _count: { votes: 0 } }),
+    ];
+    const place = async (id: string, week: string, products = votes) =>
+      (
+        await setup({
+          getBySlug: jest.fn().mockResolvedValue(row({ id, week })),
+          getWeek: jest.fn().mockResolvedValue(products),
+        }).service.getProduct('tidemark')
+      ).place;
+    expect(await place('b', '2030-12-30')).toBe(2);
+    expect(await place('b', '2031-01-06')).toBeNull();
+    expect(await place('c', '2030-12-30')).toBeNull();
+    expect(await place('a', '2030-12-30', votes.slice(0, 1))).toBeNull();
+
+    expect(launchpadBadge(2)).toContain('#2 of the week on');
+    expect(launchpadBadge(4)).toContain('Launched on');
+    expect(launchpadBadge(null)).toContain('Launched on');
+  });
+
   it('fills in the form from the page of the product', async () => {
     const { service } = setup(
       {},
@@ -295,6 +319,7 @@ describe('the launch site', () => {
       logo: 'https://tidemark.app/touch.png',
       picture: 'https://tidemark.app/cover.png',
       categories: ['Productivity'],
+      price: '',
     });
   });
 
@@ -313,12 +338,14 @@ ${'<h1>Beach</h1>'.repeat(12)}`;
       const { draft, openai } = await read({
         tagline: ' Tells surfers when to go out. ',
         categories: ['Health', 'Health', 'Other'],
+        price: 'freemium',
       });
       expect(draft).toMatchObject({
         name: 'Tidemark',
         tagline: 'Tells surfers when to go out',
         description: 'Tidemark sends one message a day.',
         categories: ['Health'],
+        price: 'freemium',
       });
       expect(openai.describeProduct).toHaveBeenCalledWith(
         expect.objectContaining({
