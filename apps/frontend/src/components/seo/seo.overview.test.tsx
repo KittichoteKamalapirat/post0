@@ -1029,6 +1029,30 @@ describe('the three answers', () => {
     ).toBeTruthy();
   });
 
+  // the server collects the answers only when the running check is read
+  it.each([
+    ['AI check', '/seo/checks/c1', { ai: { kind: 'checking', checkId: 'c1' } }],
+    ['website check', '/seo/audits', { site: { kind: 'checking' } }],
+  ] as const)('keeps reading a running %s', async (_, path, patch) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+    const served = api.request.getMockImplementation()!;
+    api.request.mockImplementation((asked: string, options?: RequestInit) =>
+      asked === '/seo/audits'
+        ? reply({ maxPages: 50, perDay: 3, audits: [{ status: 'running' }] })
+        : served(asked, options)
+    );
+    servePlan({ verdicts: answers(patch) });
+    show();
+    const reads = () =>
+      api.request.mock.calls.filter(([asked]) => asked === path).length;
+    await vi.waitFor(() => expect(reads()).toBe(1));
+
+    await act(() => vi.advanceTimersByTimeAsync(25000));
+
+    expect(reads()).toBeGreaterThan(2);
+  });
+
   it('advises nothing about another website or brand', async () => {
     servePlan({
       next: [
