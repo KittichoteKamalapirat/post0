@@ -9,6 +9,7 @@ export class LaunchpadActivity {
 
   @ActivityMethod()
   async sendLaunchpadEmails() {
-    return this._launchpadService.sendLiveEmails();
+    await this._launchpadService.sendLiveEmails();
+    await this._launchpadService.sendResultEmails();
   }
 }

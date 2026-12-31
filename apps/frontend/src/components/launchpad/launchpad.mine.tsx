@@ -24,6 +24,7 @@ import { useVariables } from '@post0/react/helpers/variable.context';
 import {
   LAUNCHPAD_NAME,
   LaunchpadMine,
+  launchpadPost,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 
 type Launched = LaunchpadMine['products'][number];
@@ -45,9 +46,7 @@ const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 const postsFor = ({ name, tagline, description }: Launched, link: string) => ({
   x: {
     label: 'X',
-    text: `${name} is live today.\n\n${sentence(
-      tagline
-    )}\n\nIt is on ${LAUNCHPAD_NAME} this week: ${link}`,
+    text: launchpadPost({ name, tagline }, link),
   },
   linkedin: {
     label: 'LinkedIn',
@@ -119,7 +118,9 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
           className="border-post0-chevron bg-white hover:bg-post0-hover"
         />
         <Link
-          href={`${frontEndUrl}/launches?newPost=true`}
+          href={`${frontEndUrl}/launches?newPost=true&text=${encodeURIComponent(
+            text
+          )}`}
           target="_blank"
           className={`inline-flex h-9 px-4 text-sm ${launchpadButtonClassName}`}
         >
@@ -127,7 +128,8 @@ const LaunchPosts: FC<{ product: Launched }> = ({ product }) => {
         </Link>
       </div>
       <p className="mt-[10px] text-[14px] text-post0-muted">
-        Copy the post first, then paste it in Post0 and pick the time.
+        Post0 opens with this post in it, and you pick the time. No channel in
+        Post0 yet? Copy the post first, connect one, and paste it.
       </p>
     </section>
   );

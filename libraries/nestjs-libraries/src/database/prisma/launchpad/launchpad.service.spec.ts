@@ -79,6 +79,7 @@ const setup = (
     vote: jest.fn(),
     unvote: jest.fn(),
     countVotes: jest.fn().mockResolvedValue(4),
+    getMaker: jest.fn().mockResolvedValue(null),
     ...repository,
   };
   const media = {
@@ -388,34 +389,104 @@ ${'<h1>Beach</h1>'.repeat(12)}`;
     });
   });
 
-  it('tells each maker once, and goes on when one email fails', async () => {
+  describe('emails to the maker', () => {
     const product = (id: string, email?: string) => ({
       id,
       name: '<b>Tidemark',
+      tagline: 'Know the best hour',
       slug: id,
       organization: { users: email ? [{ user: { email } }] : [] },
     });
-    const { service, notifications, db } = setup({
-      getUntold: jest
-        .fn()
-        .mockResolvedValue([
-          product('a', 'a@a.test'),
-          product('b', 'b@b.test'),
-          product('c'),
-          product('d', 'd@d.test'),
-        ]),
-      claimLiveEmail: jest.fn(async (id) => id !== 'b'),
-    }) as any;
-    jest.spyOn(console, 'error').mockImplementation();
-    notifications.sendEmail.mockRejectedValueOnce(new Error());
-    await service.sendLiveEmails();
+    beforeEach(() => {
+      process.env.FRONTEND_URL = 'https://app.test';
+      jest.spyOn(console, 'error').mockImplementation();
+    });
 
-    expect(db.getUntold).toHaveBeenCalledWith('2031-01-06');
-    expect(
-      notifications.sendEmail.mock.calls.map(([email]: string[]) => email)
-    ).toEqual(['a@a.test', 'd@d.test']);
-    expect(notifications.sendEmail.mock.calls[1][2]).toContain(
-      '&lt;b&gt;Tidemark'
-    );
+    it('says when it goes live, and launches also when that fails', async () => {
+      const { service, notifications } = setup({
+        getMaker: jest.fn().mockResolvedValue(product('p1', 'a@a.test')),
+      });
+      await service.launch('o1', body);
+      const [[to, subject, html]] = notifications.sendEmail.mock.calls;
+      expect(to).toBe('a@a.test');
+      expect(subject).toBe('Tidemark launches on Monday 13 January');
+      expect(html).toContain('the end of Sunday 19 January');
+      expect(html).toContain('https://launch.test/mine?new=tidemark');
+
+      const failing = setup({
+        getMaker: jest.fn().mockRejectedValue(new Error()),
+      });
+      expect(await failing.service.launch('o1', body)).toMatchObject({
+        slug: 'tidemark',
+      });
+    });
+
+    it('tells each once that it is live, and goes on when one email fails', async () => {
+      const { service, notifications, db } = setup({
+        getUntold: jest
+          .fn()
+          .mockResolvedValue([
+            product('a', 'a@a.test'),
+            product('b', 'b@b.test'),
+            product('c'),
+            product('d', 'd@d.test'),
+          ]),
+        claimEmail: jest.fn(async (id) => id !== 'b'),
+      }) as any;
+      notifications.sendEmail.mockRejectedValueOnce(new Error());
+      await service.sendLiveEmails();
+
+      expect(db.getUntold).toHaveBeenCalledWith('2031-01-06', 'liveEmailAt');
+      expect(
+        notifications.sendEmail.mock.calls.map(([email]: string[]) => email)
+      ).toEqual(['a@a.test', 'd@d.test']);
+      const html = notifications.sendEmail.mock.calls[1][2];
+      expect(html).toContain('&lt;b&gt;Tidemark is live today.');
+      expect(html).not.toContain('<b>Tidemark');
+      const link = new URL(
+        /https:\/\/app\.test[^"]+/.exec(html)![0].replace('&amp;', '&')
+      );
+      expect(link.searchParams.get('text')).toBe(
+        '<b>Tidemark is live today.\n\nKnow the best hour.\n\nIt is on Launchcoco this week: https://launch.test/d'
+      );
+    });
+
+    it('tells each how the week went, by the order on the site', async () => {
+      const { service, notifications, db } = setup({
+        getUntold: jest
+          .fn()
+          .mockResolvedValue([
+            product('b', 'b@b.test'),
+            product('c', 'c@c.test'),
+          ]),
+        getWeek: jest
+          .fn()
+          .mockResolvedValue([
+            row({ id: 'a' }),
+            row({ id: 'b', _count: { votes: 1 } }),
+            row({ id: 'c', _count: { votes: 0 } }),
+          ]),
+        claimEmail: jest.fn().mockResolvedValue(true),
+      }) as any;
+      await service.sendResultEmails();
+
+      expect(db.getUntold).toHaveBeenCalledWith('2030-12-30', 'resultEmailAt');
+      expect(db.getWeek).toHaveBeenCalledTimes(1);
+      const [[, second, votes], [, third, none]] =
+        notifications.sendEmail.mock.calls;
+      expect(second).toBe('<b>Tidemark finished number 2 on Launchcoco');
+      expect(votes).toContain('1 vote, among 3 products that week.');
+      expect(third).toBe('The launch week of <b>Tidemark is over');
+      expect(none).toContain('Voting is closed now.');
+      expect(none).toContain('https://launch.test/?week=2030-12-30');
+    });
+
+    it('sends nothing while the site is switched off', async () => {
+      const { service, db } = setup({ getUntold: jest.fn() }) as any;
+      process.env.POST0_LAUNCHPAD_URL = '';
+      await service.sendLiveEmails();
+      await service.sendResultEmails();
+      expect(db.getUntold).not.toHaveBeenCalled();
+    });
   });
 });

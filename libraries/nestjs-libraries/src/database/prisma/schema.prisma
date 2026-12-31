@@ -1532,6 +1532,8 @@ model LaunchpadProduct {
   hiddenAt       DateTime?
   // When the maker was told that it is live
   liveEmailAt    DateTime?
+  // When the maker was told how the week went
+  resultEmailAt  DateTime?
   createdAt      DateTime        @default(now())
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   votes          LaunchpadVote[]

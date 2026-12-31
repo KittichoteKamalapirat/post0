@@ -274,7 +274,10 @@ export async function proxy(request: NextRequest) {
   const url = new URL(nextUrl).search;
   if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
     const providers = ['google', 'settings'];
-    const findIndex = providers.find((p) => nextUrl.href.indexOf(p) > -1);
+    // the text of a post, see OpenNewPost, can hold these words too
+    const asked = new URL(nextUrl.href);
+    asked.searchParams.delete('text');
+    const findIndex = providers.find((p) => asked.href.indexOf(p) > -1);
     const additional = !findIndex
       ? ''
       : (url.indexOf('?') > -1 ? '&' : '?') +

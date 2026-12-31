@@ -10,6 +10,8 @@ import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { AddEditModal } from '@post0/frontend/components/new-launch/add.edit.modal';
 import { ModalWrapperComponent } from '@post0/frontend/components/new-launch/modal.wrapper.component';
+import { captionHtml } from '@post0/frontend/components/launches/bulk.videos';
+import { useOpenComposer } from '@post0/frontend/components/launches/helpers/use.open.composer';
 import { pillOutlineClassName } from '@post0/frontend/components/design/primitives';
 
 // The sets to start a post from, or to continue without one
@@ -144,14 +146,16 @@ export const NewPost: FC = () => {
 };
 
 // Setup and the menu's + button go to /launches?newPost=true, which opens the
-// composer once
+// composer once. A link from the launch site brings the text along
 export const OpenNewPost: FC = () => {
   const search = useSearchParams();
   const router = useRouter();
   const createAPost = useNewPost();
-  const { setsLoading } = useCalendar();
+  const compose = useOpenComposer();
+  const { setsLoading, reloadCalendarView } = useCalendar();
   const opened = useRef(false);
   const wanted = search.get('newPost') === 'true';
+  const text = search.get('text');
 
   useEffect(() => {
     if (!wanted) {
@@ -164,8 +168,12 @@ export const OpenNewPost: FC = () => {
     }
     opened.current = true;
     router.replace('/launches');
+    if (text) {
+      compose([{ content: captionHtml(text) }], reloadCalendarView);
+      return;
+    }
     createAPost();
-  }, [wanted, setsLoading, router, createAPost]);
+  }, [wanted, text, setsLoading, router, createAPost, compose]);
 
   return null;
 };

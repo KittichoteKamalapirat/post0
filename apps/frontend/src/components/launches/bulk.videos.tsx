@@ -33,7 +33,7 @@ type BulkVideo = {
 };
 
 // The editor stores captions as HTML paragraphs
-const captionHtml = (caption: string) =>
+export const captionHtml = (caption: string) =>
   caption
     .split('\n')
     .map((line) =>

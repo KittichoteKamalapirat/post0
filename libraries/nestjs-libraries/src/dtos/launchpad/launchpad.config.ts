@@ -44,6 +44,15 @@ export const LAUNCHPAD_LENGTHS = {
   categories: 3,
 };
 
+// The post a maker can put on X. In the email, and on the page with all posts
+export const launchpadPost = (
+  { name, tagline }: { name: string; tagline: string },
+  link: string
+) =>
+  `${name} is live today.\n\n${
+    /[.!?]$/.test(tagline) ? tagline : `${tagline}.`
+  }\n\nIt is on ${LAUNCHPAD_NAME} this week: ${link}`;
+
 export type LaunchpadCategory = (typeof LAUNCHPAD_CATEGORIES)[number];
 export type LaunchpadPrice = keyof typeof LAUNCHPAD_PRICES;
 
