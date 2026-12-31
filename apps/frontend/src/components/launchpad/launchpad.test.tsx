@@ -185,9 +185,14 @@ it('fills in the form from a link and launches it', async () => {
       logo: 'https://tidemark.app/touch.png',
       picture: null,
       categories: [],
+      price: '',
     })
   );
   render(<LaunchpadNew signedIn mcpBase="https://post0.test/api" />);
+  // a page that names no price leaves the one the maker picked
+  fireEvent.click(screen.getByRole('button', { name: 'By hand' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Free' }));
+  fireEvent.click(screen.getByRole('button', { name: 'From a link' }));
   fireEvent.change(screen.getByLabelText('Your website or store link'), {
     target: { value: 'tidemark.app' },
   });
@@ -202,7 +207,6 @@ it('fills in the form from a link and launches it', async () => {
   for (const name of ['AI', 'Design', 'Money', 'Food']) {
     fireEvent.click(screen.getByRole('button', { name }));
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Free' }));
   request.mockResolvedValueOnce(answer({ slug: 'tidemark' }));
   fireEvent.click(button(/^Launch next Monday/));
   await waitFor(() => expect(goTo).toHaveBeenCalledWith('/mine?new=tidemark'));
@@ -282,6 +286,32 @@ it('shows the launch, its posts and, to an admin, everything coming up', async (
       method: 'PUT',
       body: '{"hidden":true}',
     })
+  );
+});
+
+it('offers a badge for a product that has a page, and not before', async () => {
+  const list = (state: LaunchpadMine['products'][number]['state']) => {
+    request.mockImplementation(async () =>
+      answer({ products: [{ ...PRODUCT, state }] })
+    );
+    return render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <LaunchpadMineList admin={false} />
+      </SWRConfig>
+    );
+  };
+  list('waiting');
+  await screen.findByText('Your launch posts are ready');
+  expect(screen.queryByText('A badge for your site')).toBeNull();
+  cleanup();
+
+  list('over');
+  await screen.findByText('A badge for your site');
+  expect(screen.queryByText('Your launch posts are ready')).toBeNull();
+  expect(
+    screen.getByLabelText<HTMLTextAreaElement>('Code of the badge').value
+  ).toBe(
+    '<a href="https://launch.test/tidemark"><img src="https://launch.test/tidemark/badge.svg" alt="Launched on Launchcoco" width="198" height="56"></a>'
   );
 });
 

@@ -14,6 +14,8 @@ import { HOOK_KINDS } from '@post0/nestjs-libraries/dtos/tools/hook.test.dto';
 import {
   LAUNCHPAD_CATEGORIES,
   LAUNCHPAD_LENGTHS,
+  LAUNCHPAD_PRICES,
+  LaunchpadPrice,
 } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { MAX_MODEL_NAMES } from '@post0/nestjs-libraries/database/prisma/seo/seo.matching';
 import {
@@ -1013,7 +1015,8 @@ Only use what the page says about this product, never invent features, numbers, 
 Write the tagline in the language of the page.
 categories: what the product is for, the closest first, at most ${
                 LAUNCHPAD_LENGTHS.categories
-              }. Give one when one is enough. AI is only for a product that is itself about AI or works by it. Give Other alone when none fits.`,
+              }. Give one when one is enough. AI is only for a product that is itself about AI or works by it. Give Other alone when none fits.
+price: free when all of it is free, freemium when a free plan or a free part comes next to something paid, paid when nobody can keep using it without paying, also after a free trial. null when the page does not make it clear.`,
             },
             { role: 'user', content: JSON.stringify(page) },
           ],
@@ -1021,6 +1024,14 @@ categories: what the product is for, the closest first, at most ${
             z.object({
               tagline: z.string(),
               categories: z.array(z.enum(LAUNCHPAD_CATEGORIES)),
+              price: z
+                .enum(
+                  Object.keys(LAUNCHPAD_PRICES) as [
+                    LaunchpadPrice,
+                    ...LaunchpadPrice[]
+                  ]
+                )
+                .nullable(),
             }),
             'launchProduct'
           ),

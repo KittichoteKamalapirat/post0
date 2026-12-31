@@ -110,8 +110,11 @@ export async function proxy(request: NextRequest) {
   // nothing of the app is. They live in src/app/(app)/launchpad.
   const launchpad = launchpadUrl();
   if (isLaunchpadHost(host)) {
-    // files the pages use
-    if (/^\/(icons|post0|uploads)\//.test(nextUrl.pathname)) {
+    // files the pages use. A product can be called Post0, and has a badge
+    if (
+      /^\/(icons|post0|uploads)\//.test(nextUrl.pathname) &&
+      !nextUrl.pathname.endsWith('/badge.svg')
+    ) {
       return topResponse;
     }
     const page = nextUrl.pathname === '/' ? '' : nextUrl.pathname;
