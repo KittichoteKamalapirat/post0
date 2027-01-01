@@ -18,5 +18,9 @@ export class EmailNotificationsDto {
   @IsOptional()
   @IsBoolean()
   sendMilestoneEmails?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  sendWeeklyResultEmails?: boolean;
 }
 

@@ -39,6 +39,7 @@ import { UserAgent } from '@post0/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@post0/nestjs-libraries/user/track.enum';
 import { TrackService } from '@post0/nestjs-libraries/track/track.service';
 import { MilestonesService } from '@post0/nestjs-libraries/database/prisma/milestones/milestones.service';
+import { WeeklyResultService } from '@post0/nestjs-libraries/database/prisma/weekly-result/weekly-result.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { applyTrackCookies } from '@post0/nestjs-libraries/track/track.cookies';
 import {
@@ -261,6 +262,7 @@ export class UsersController {
         (org) => !org.users[0].disabled && SeoService.enabledFor(org.id)
       ),
       milestonesEnabled: MilestonesService.enabled(),
+      weeklyResultEnabled: WeeklyResultService.enabled(),
     };
   }
 

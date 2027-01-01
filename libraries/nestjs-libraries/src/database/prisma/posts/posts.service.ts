@@ -77,6 +77,7 @@ import striptags from 'striptags';
 import {
   EmailStatus,
   emailMilestone,
+  emailWeeklyResult,
   emailParagraph,
   emailPostCard,
   siteUrl,
@@ -368,13 +369,8 @@ export class PostsService {
     return { media, thumbnail, caption };
   }
 
-  // The email for a post that passed a mark of views and is the best of its
-  // channel, next to the usual views of that channel
-  async milestoneEmail(
-    orgId: string,
-    postId: string,
-    numbers: { mark: number; views: number; usual: number; bestOf?: number }
-  ) {
+  // What an email about the views of a post shows of it
+  private async emailResult(orgId: string, postId: string) {
     const post = await this._postRepository.getPostForNotification(
       postId,
       orgId
@@ -385,8 +381,7 @@ export class PostsService {
 
     const { name, providerIdentifier } = post.integration;
     const { media, thumbnail, caption } = this.emailPreview(post);
-    return emailMilestone({
-      ...numbers,
+    return {
       video: hasExtension(media[0]?.path, 'mp4'),
       // some names have a second line, "(Facebook Business)"
       platformName: (
@@ -399,7 +394,28 @@ export class PostsService {
       thumbnail,
       // multi-target posts join their links with commas
       postUrl: (post.releaseURL || '').split(',')[0],
-    });
+    };
+  }
+
+  // The email for a post that passed a mark of views and is the best of its
+  // channel, next to the usual views of that channel
+  async milestoneEmail(
+    orgId: string,
+    postId: string,
+    numbers: { mark: number; views: number; usual: number; bestOf?: number }
+  ) {
+    const post = await this.emailResult(orgId, postId);
+    return post && emailMilestone({ ...numbers, ...post });
+  }
+
+  // The Monday email: what the posts of the last week got, and the best one
+  async weeklyResultEmail(
+    orgId: string,
+    postId: string,
+    numbers: { posts: number; total: number; views: number; usual?: number }
+  ) {
+    const post = await this.emailResult(orgId, postId);
+    return post && emailWeeklyResult({ ...numbers, ...post });
   }
 
   // The email for a publish or failure notification: the post as a card, with

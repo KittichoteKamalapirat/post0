@@ -36,7 +36,7 @@ const POSTS_AT_ONCE = 5;
 type Channel = Awaited<ReturnType<MilestonesRepository['getChannels']>>[number];
 type Read = { id: string; publishDate: Date; views: number };
 
-const localTime = (date: Date, timeZone: string) => {
+export const localTime = (date: Date, timeZone: string) => {
   const format = (zone: string) =>
     new Intl.DateTimeFormat('en-CA', {
       year: 'numeric',
@@ -59,6 +59,9 @@ const localTime = (date: Date, timeZone: string) => {
   };
 };
 
+export const isDaytime = (hour: number) =>
+  hour >= MORNING && hour < EVENING;
+
 // Once a day, from 9 in the morning where the owner is and never at night. The
 // first look at a channel sends nothing, so it can be at any time
 export const isCheckDue = (
@@ -72,8 +75,7 @@ export const isCheckDue = (
   const today = localTime(now, timeZone);
   const last = localTime(checkedAt, timeZone);
   return (
-    today.hour >= MORNING &&
-    today.hour < EVENING &&
+    isDaytime(today.hour) &&
     (last.day !== today.day || last.hour < MORNING)
   );
 };
@@ -250,7 +252,7 @@ export class MilestonesService {
 
   // The live views of each post, without the posts the platform gives none for.
   // They are never stored.
-  private async readViews(
+  async readViews(
     org: string,
     posts: { id: string; publishDate: Date }[]
   ) {

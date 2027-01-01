@@ -121,6 +121,7 @@ describe('whether any of the workspaces of a person has SEO', () => {
       ...saved,
       seoInAnyWorkspace,
       milestonesEnabled: false,
+      weeklyResultEnabled: false,
     });
   });
 
@@ -131,6 +132,7 @@ describe('whether any of the workspaces of a person has SEO', () => {
       ...saved,
       seoInAnyWorkspace: true,
       milestonesEnabled: false,
+      weeklyResultEnabled: false,
     });
   });
 
@@ -141,6 +143,7 @@ describe('whether any of the workspaces of a person has SEO', () => {
       ...saved,
       seoInAnyWorkspace: false,
       milestonesEnabled: false,
+      weeklyResultEnabled: false,
     });
   });
 });

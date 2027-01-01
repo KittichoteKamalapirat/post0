@@ -17,6 +17,7 @@ interface EmailNotifications {
   sendStreakEmails: boolean;
   sendWeeklyScoreEmails: boolean;
   sendMilestoneEmails: boolean;
+  sendWeeklyResultEmails: boolean;
 }
 
 export const useEmailNotifications = () => {
@@ -26,12 +27,13 @@ export const useEmailNotifications = () => {
     return (await fetch('/user/email-notifications')).json();
   }, []);
 
-  // seoInAnyWorkspace and milestonesEnabled are not settings: they say whether
-  // to offer the last two
+  // seoInAnyWorkspace, milestonesEnabled and weeklyResultEnabled are not
+  // settings: they say whether to offer the last three
   return useSWR<
     EmailNotifications & {
       seoInAnyWorkspace: boolean;
       milestonesEnabled: boolean;
+      weeklyResultEnabled: boolean;
     }
   >(
     'email-notifications',
@@ -59,6 +61,7 @@ const EmailNotificationsComponent = () => {
     sendStreakEmails: true,
     sendWeeklyScoreEmails: true,
     sendMilestoneEmails: true,
+    sendWeeklyResultEmails: true,
   });
 
   // Keep a ref to always have the latest state
@@ -71,6 +74,7 @@ const EmailNotificationsComponent = () => {
       const {
         seoInAnyWorkspace: _,
         milestonesEnabled: __,
+        weeklyResultEnabled: ___,
         ...settings
       } = data;
       setLocalSettings(settings);
@@ -154,6 +158,16 @@ const EmailNotificationsComponent = () => {
       description: t(
         'milestone_emails_description',
         'Receive an email when a post passes 1,000 views or more and is your best yet'
+      ),
+    });
+  }
+  if (data?.weeklyResultEnabled) {
+    rows.push({
+      key: 'sendWeeklyResultEmails',
+      label: t('weekly_result_emails', 'Weekly result emails'),
+      description: t(
+        'weekly_result_emails_description',
+        'Receive an email on Mondays with the views of your week and your best post'
       ),
     });
   }
