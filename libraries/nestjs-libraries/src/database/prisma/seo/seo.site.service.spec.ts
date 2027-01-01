@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import dns from 'node:dns';
+import { createServer } from 'node:http';
+import { AddressInfo } from 'node:net';
 import { plainToInstance } from 'class-transformer';
 import { SeoWebsiteDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
@@ -63,6 +65,9 @@ jest.mock('file-type', () => ({
 }));
 
 type Route = Error | (() => Response);
+
+// before any test puts the fake websites in its place
+const realFetch = global.fetch;
 
 const answer =
   (body: string, type = 'text/html', status = 200) =>
@@ -819,6 +824,98 @@ describe('the icon of a website being typed', () => {
       });
       // refused by the guard, on https and then http
       expect(refusals).toEqual(['Blocked IP', 'Blocked IP']);
+    }
+  );
+
+  // a name that points at a private network, met after the first address. Only
+  // the visit to it is real, so the guard judges it
+  const meetInside = () => {
+    jest.spyOn(dns, 'lookup').mockImplementation(((
+      _: string,
+      options: any,
+      done: any
+    ) =>
+      done(
+        null,
+        options.all ? [{ address: '10.0.0.5', family: 4 }] : '10.0.0.5',
+        4
+      )) as any);
+    const fake = jest.mocked(global.fetch).getMockImplementation()!;
+    const refused: string[] = [];
+    jest.mocked(global.fetch).mockImplementation((input, init) =>
+      String(input).includes('inside.example')
+        ? realFetch(input, init).catch((err) => {
+            refused.push(`${input} ${err.cause?.message}`);
+            throw err;
+          })
+        : fake(input, init)
+    );
+    return refused;
+  };
+
+  it('does not connect to such a name that a redirect leads to', async () => {
+    const refused = meetInside();
+    routes['https://www.acme.com/'] = redirect('https://inside.example/');
+    routes['http://acme.com/'] = redirect('http://inside.example/');
+
+    await expect(look()).resolves.toEqual({ reachable: false });
+    expect(refused).toEqual([
+      'https://inside.example/ Blocked IP',
+      'http://inside.example/ Blocked IP',
+    ]);
+  });
+
+  it('does not connect to such a name for an icon', async () => {
+    const refused = meetInside();
+    routes['https://www.acme.com/'] = withHead(
+      '<link rel="icon" href="http://inside.example/icon.png">'
+    );
+    routes['https://www.acme.com/favicon.ico'] = redirect(
+      'https://inside.example/favicon.ico'
+    );
+
+    await expect(look()).resolves.toEqual({ reachable: true, icon: null });
+    expect(refused).toEqual([
+      'http://inside.example/icon.png Blocked IP',
+      'https://inside.example/favicon.ico Blocked IP',
+    ]);
+  });
+
+  it.each([
+    ['page', '/', { reachable: false }],
+    ['icon', '/icon.png', { reachable: true, icon: null }],
+  ])(
+    'gives up on a %s that stops arriving after its headers',
+    async (_, stalls, expected) => {
+      const server = createServer((request, response) => {
+        if (request.url === stalls) {
+          response.writeHead(200, { 'content-type': 'text/html' });
+          response.write('<title>');
+          return;
+        }
+        response.writeHead(200, { 'content-type': 'text/html' });
+        response.end('<link rel="icon" href="/icon.png">');
+      });
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      const { port } = server.address() as AddressInfo;
+      const timeout = AbortSignal.timeout.bind(AbortSignal);
+      jest
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() => timeout(200));
+      // the guard refuses this machine, so these visits go to it without one
+      jest.mocked(global.fetch).mockImplementation((input, init) =>
+        realFetch(`http://127.0.0.1:${port}${new URL(String(input)).pathname}`, {
+          ...init,
+          dispatcher: undefined,
+        } as RequestInit)
+      );
+
+      try {
+        await expect(look()).resolves.toEqual(expected);
+      } finally {
+        server.closeAllConnections();
+        server.close();
+      }
     }
   );
 

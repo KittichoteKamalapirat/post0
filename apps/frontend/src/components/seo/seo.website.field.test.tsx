@@ -266,3 +266,67 @@ it('leaves the keyboard where it is when it was not on clear', async () => {
   expect(tick()).not.toBeNull();
   expect(document.activeElement).toBe(document.body);
 });
+
+it('never shows a late answer for a website that was changed since', async () => {
+  // each request waits until it is answered by hand
+  const waiting: ((body: unknown) => void)[] = [];
+  api.request.mockImplementation(
+    () =>
+      new Promise((done) => {
+        waiting.push((body) => done(reply(body)));
+      })
+  );
+  const answer = async (at: number, body: unknown) => {
+    await act(async () => waiting[at](body));
+    await wait(0);
+  };
+  const found = { reachable: true, icon: ICON };
+  const nothingSaid = () => {
+    expect(mark()).toBe('spinner');
+    expect(tick()).toBeNull();
+    expect(said()).toBe('');
+  };
+  show();
+  type('first.com');
+  await wait();
+  await answer(0, found);
+  expect(mark()).toBe(ICON);
+
+  type('second.com');
+  await wait();
+  nothingSaid();
+  type('third.com');
+  await wait();
+  expect(asked()).toEqual(['first.com', 'second.com', 'third.com']);
+
+  // the second answer arrives while the third name is being looked up
+  await answer(1, found);
+  nothingSaid();
+
+  await answer(2, { reachable: false });
+  expect(mark()).toBe('globe');
+  expect(tick()).toBeNull();
+  expect(said()).toBe(NOT_OPENED);
+});
+
+it('keeps what it said when an older answer comes in last', async () => {
+  let late!: () => void;
+  api.request.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        late = () => done(reply({ reachable: true, icon: ICON }));
+      })
+  );
+  show();
+  type('first.com');
+  await wait();
+  answers({ reachable: false });
+  type('second.com');
+  await wait();
+
+  await act(async () => late());
+  await wait(0);
+
+  expect(tick()).toBeNull();
+  expect(said()).toBe(NOT_OPENED);
+});
