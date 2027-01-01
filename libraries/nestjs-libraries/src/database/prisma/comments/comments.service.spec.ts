@@ -54,6 +54,7 @@ const channels = [
 const setup = (list: any[] = channels) => {
   const provider = {
     replyMaxLength: 300,
+    commentsOpen: () => true,
     getComments: jest.fn(async (): Promise<any[]> => []),
     replyToComment: jest.fn(async () => said('new', 9, true)),
   };
@@ -98,6 +99,18 @@ it('does nothing while the switch is off', async () => {
     status: 404,
   });
   expect(provider.getComments).not.toHaveBeenCalled();
+  expect(provider.replyToComment).not.toHaveBeenCalled();
+});
+
+it('leaves out a platform whose comments are not open yet', async () => {
+  const { service, provider } = setup();
+  provider.commentsOpen = () => false;
+  await expect(service.getComments('org')).resolves.toMatchObject({
+    channels: [],
+  });
+  await expect(service.reply('org', body)).rejects.toMatchObject({
+    status: 404,
+  });
   expect(provider.replyToComment).not.toHaveBeenCalled();
 });
 

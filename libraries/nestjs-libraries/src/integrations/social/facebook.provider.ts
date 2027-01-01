@@ -1,6 +1,8 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  ChannelComment,
+  ChannelReply,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -11,6 +13,7 @@ import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
 import dayjs from 'dayjs';
 import {
   BadBody,
+  RefreshToken,
   SocialAbstract,
   ValidityMedia,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
@@ -30,6 +33,35 @@ import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboar
 export const META_GRAPH_API_VERSION = 'v25.0';
 // Post0's Facebook Pages app is on a newer Graph version
 const FACEBOOK_GRAPH_VERSION = 'v26.0';
+const COMMENTS_TIMEOUT = 15_000;
+
+// Reading and answering comments, the same for Facebook, Instagram and Threads
+export const metaCommentsRequest = async (
+  identifier: string,
+  url: string,
+  body?: URLSearchParams
+) => {
+  const answer = await (
+    await fetch(url, {
+      ...(body && { method: 'POST', body }),
+      signal: AbortSignal.timeout(COMMENTS_TIMEOUT),
+    })
+  ).json();
+  if (!answer?.error) {
+    return answer;
+  }
+  const error = JSON.stringify(answer.error);
+  // Code 190 is a token that ran out or was taken back
+  if (answer.error.code === 190) {
+    throw new RefreshToken(identifier, error, '{}');
+  }
+  throw new BadBody(
+    identifier,
+    error,
+    '{}',
+    answer.error.error_user_msg || 'Unknown Error'
+  );
+};
 
 @Rules(
   "Facebook posts can be text only, or include photos or a video. If it's a story, it must have at least one attachment (photo or video), and each media is published as a separate story. Video posts (not stories) can carry an optional title."
@@ -44,6 +76,11 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     'pages_read_engagement',
     'read_insights',
   ];
+  override commentScopes = [
+    'pages_read_user_content',
+    'pages_manage_engagement',
+  ];
+  replyMaxLength = 8000;
   override maxConcurrentJob = 500; // Facebook has reasonable rate limits
   editor = 'normal' as const;
   maxLength() {
@@ -310,7 +347,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         `?client_id=${process.env.FACEBOOK_APP_ID}` +
         `&redirect_uri=${encodeURIComponent(post0CallbackUrl('facebook'))}` +
         `&state=${state}` +
-        `&scope=${this.scopes.join(',')}`,
+        `&scope=${this.connectScopes(this.scopes).join(',')}`,
       codeVerifier: makeSecureId(10),
       state,
     };
@@ -1050,6 +1087,69 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         status: 'success',
       },
     ];
+  }
+
+  private toReply(comment: any, pageId: string): ChannelReply {
+    return {
+      id: String(comment.id),
+      text: comment.message || '',
+      author: comment.from?.name || '',
+      own: String(comment.from?.id) === pageId,
+      createdAt: comment.created_time,
+    };
+  }
+
+  // One request reads the newest posts with their comments and the answers
+  async getComments(
+    token: string,
+    internalId: string
+  ): Promise<ChannelComment[]> {
+    const comment = 'id,message,from,created_time';
+    const newest = 'order(reverse_chronological).limit(25)';
+    const { data } = await metaCommentsRequest(
+      this.identifier,
+      `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/${internalId}/published_posts?${new URLSearchParams(
+        {
+          limit: '25',
+          fields: `id,message,permalink_url,comments.${newest}{${comment},comments.${newest}{${comment}}}`,
+          access_token: token,
+        }
+      )}`
+    );
+    return (data || []).flatMap((post: any) =>
+      (post.comments?.data || []).map((item: any) => ({
+        ...this.toReply(item, internalId),
+        post: {
+          id: String(post.id),
+          text: post.message || '',
+          url: post.permalink_url || '',
+        },
+        replies: (item.comments?.data || []).map((reply: any) =>
+          this.toReply(reply, internalId)
+        ),
+      }))
+    );
+  }
+
+  async replyToComment(
+    token: string,
+    commentId: string,
+    message: string
+  ): Promise<ChannelReply> {
+    const { id } = await metaCommentsRequest(
+      this.identifier,
+      `https://graph.facebook.com/${FACEBOOK_GRAPH_VERSION}/${encodeURIComponent(
+        commentId
+      )}/comments`,
+      new URLSearchParams({ message, access_token: token })
+    );
+    return {
+      id: String(id),
+      text: message,
+      author: '',
+      own: true,
+      createdAt: new Date().toISOString(),
+    };
   }
 
   async analytics(

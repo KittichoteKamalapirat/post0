@@ -2372,7 +2372,7 @@
   "comments_none_waiting": "No comments are waiting for you",
   "comments_channel_failed": "Could not read the comments of {{names}}. Try again, or connect it again on the Channels page.",
   "comments_answered": "Answered",
-  "comments_how": "We read the newest comments under your last 25 posts when you open this page. Your reply shows up under the comment, in the name of your channel.",
+  "comments_how": "We read the newest comments under your posts when you open this page. Your reply shows up under the comment, in the name of your channel.",
   "comments_how_stored": "Post0 does not keep the comments. A comment moves to Answered when the last reply is yours.",
   "comments_you": "You",
   "comments_someone": "Someone",

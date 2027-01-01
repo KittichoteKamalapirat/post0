@@ -1,6 +1,8 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  ChannelComment,
+  ChannelReply,
   LinkInformation,
   PendingCheckResponse,
   PostDetails,
@@ -9,7 +11,7 @@ import {
 } from '@post0/nestjs-libraries/integrations/social/social.integrations.interface';
 import { Integration } from '@prisma/client';
 import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
-import { google } from 'googleapis';
+import { google, youtube_v3 } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library/build/src/auth/oauth2client';
 import { YoutubeSettingsDto } from '@post0/nestjs-libraries/dtos/posts/providers-settings/youtube.settings.dto';
 import {
@@ -23,6 +25,7 @@ import {
 } from '@post0/nestjs-libraries/integrations/social.abstract';
 import * as process from 'node:process';
 import dayjs from 'dayjs';
+import { compact, uniq } from 'lodash';
 import { createReadStream, statSync } from 'fs';
 import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { setHeartbeatDetails } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
@@ -70,6 +73,8 @@ const youtubeVideo = (url: URL) => {
   return `https://www.youtube.com/watch?v=${id}`;
 };
 
+const COMMENTS_TIMEOUT = 15_000;
+
 const clientAndYoutube = () => {
   const client = new google.auth.OAuth2({
     clientId: process.env.YOUTUBE_CLIENT_ID,
@@ -111,6 +116,10 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     'https://www.googleapis.com/auth/youtube.upload',
     'https://www.googleapis.com/auth/yt-analytics.readonly',
   ];
+  override commentScopes = [
+    'https://www.googleapis.com/auth/youtube.force-ssl',
+  ];
+  replyMaxLength = 10000;
 
   editor = 'normal' as const;
   maxLength() {
@@ -353,7 +362,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         prompt: 'consent select_account',
         state,
         redirect_uri: `${process.env.FRONTEND_URL}/integrations/social/youtube`,
-        scope: this.scopes.slice(0),
+        scope: this.connectScopes(this.scopes),
       }),
       codeVerifier: makeSecureId(11),
       state,
@@ -1011,6 +1020,126 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
 
       pendingData = finalize.pendingData;
     }
+  }
+
+  private toReply(comment: any, channelId: string): ChannelReply {
+    return {
+      id: comment.id,
+      text: comment.snippet?.textDisplay || '',
+      author: comment.snippet?.authorDisplayName || '',
+      own: comment.snippet?.authorChannelId?.value === channelId,
+      createdAt: comment.snippet?.publishedAt,
+    };
+  }
+
+  private async commentsRequest<T>(
+    token: string,
+    request: (client: youtube_v3.Youtube) => Promise<T>
+  ): Promise<T> {
+    const { client, youtube } = clientAndYoutube();
+    client.setCredentials({ access_token: token });
+    try {
+      return await request(youtube(client));
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const error = JSON.stringify(err?.response?.data || {});
+      if (status === 401) {
+        throw new RefreshToken(this.identifier, error, '{}');
+      }
+      if (status >= 400 && status < 500) {
+        throw new BadBody(this.identifier, error, '{}', 'Unknown Error');
+      }
+      throw err;
+    }
+  }
+
+  async getComments(
+    token: string,
+    internalId: string
+  ): Promise<ChannelComment[]> {
+    return this.commentsRequest(token, async (client) => {
+      const options = { timeout: COMMENTS_TIMEOUT };
+      const { data } = await client.commentThreads.list(
+        {
+          part: ['snippet', 'replies'],
+          allThreadsRelatedToChannelId: internalId,
+          order: 'time',
+          maxResults: 50,
+          textFormat: 'plainText',
+        },
+        options
+      );
+      const threads = data.items || [];
+      if (!threads.length) {
+        return [];
+      }
+      const videos = await client.videos.list(
+        {
+          part: ['snippet'],
+          id: uniq(compact(threads.map(({ snippet }) => snippet?.videoId))),
+        },
+        options
+      );
+      const titles = new Map(
+        (videos.data.items || []).map(({ id, snippet }) => [id, snippet?.title])
+      );
+
+      return Promise.all(
+        threads.map(async ({ id, snippet, replies }) => {
+          // a comment comes with a few of its answers only
+          const some = replies?.comments || [];
+          const all =
+            (snippet?.totalReplyCount || 0) > some.length
+              ? (
+                  await client.comments.list(
+                    {
+                      part: ['snippet'],
+                      parentId: id!,
+                      maxResults: 100,
+                      textFormat: 'plainText',
+                    },
+                    options
+                  )
+                ).data.items || []
+              : some;
+          const videoId = snippet?.videoId || '';
+          return {
+            ...this.toReply(snippet?.topLevelComment, internalId),
+            post: {
+              id: videoId,
+              text: titles.get(videoId) || '',
+              url: `https://www.youtube.com/watch?v=${videoId}`,
+            },
+            replies: all.map((reply) => this.toReply(reply, internalId)),
+          };
+        })
+      );
+    });
+  }
+
+  async replyToComment(
+    token: string,
+    commentId: string,
+    message: string
+  ): Promise<ChannelReply> {
+    const { data } = await this.commentsRequest(token, (client) =>
+      client.comments.insert(
+        {
+          part: ['snippet'],
+          requestBody: {
+            snippet: { parentId: commentId, textOriginal: message },
+          },
+        },
+        { timeout: COMMENTS_TIMEOUT }
+      )
+    );
+    return {
+      id: data.id!,
+      text: message,
+      author: '',
+      own: true,
+      createdAt: new Date().toISOString(),
+    };
   }
 
   async analytics(

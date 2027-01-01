@@ -170,7 +170,7 @@ export const Comments: FC = () => {
             <p>
               {t(
                 'comments_how',
-                'We read the newest comments under your last 25 posts when you open this page. Your reply shows up under the comment, in the name of your channel.'
+                'We read the newest comments under your posts when you open this page. Your reply shows up under the comment, in the name of your channel.'
               )}
             </p>
             <p>
