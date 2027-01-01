@@ -57,18 +57,18 @@ export const LaunchpadPage: FC<{ children: ReactNode }> = async ({
             <Link href="/mine" className="hover:underline">
               Your launches
             </Link>
+            <Link href="/connect" className="hover:underline">
+              Use it from your AI app
+            </Link>
             <a
               href={`${process.env.FRONTEND_URL}/terms`}
               className="hover:underline"
             >
               Terms
             </a>
-            <a
-              href={`${process.env.FRONTEND_URL}/privacy`}
-              className="hover:underline"
-            >
+            <Link href="/privacy" className="hover:underline">
               Privacy
-            </a>
+            </Link>
           </nav>
         </div>
       </footer>

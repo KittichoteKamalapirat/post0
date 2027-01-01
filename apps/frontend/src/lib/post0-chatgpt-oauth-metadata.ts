@@ -1,3 +1,9 @@
+import {
+  LAUNCHPAD_NAME,
+  launchpadMcpUrl,
+  launchpadUrl,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
+
 const requiredUrl = (name: string, value: string | undefined) => {
   if (!value) throw new Error(`${name} is not configured`);
   return new URL(value);
@@ -73,6 +79,33 @@ export function post0ChatGptOAuthMetadata() {
   return post0McpOAuthMetadata('chatgpt');
 }
 
+// The launch site's own MCP resource, on its own address. Null while that site
+// is switched off
+export function launchpadMcpOAuthMetadata() {
+  const resource = launchpadMcpUrl();
+  if (!resource) {
+    return null;
+  }
+  const { authorizationServer, protectedResource } =
+    post0McpOAuthMetadata('dynamic');
+  return {
+    authorizationServer: {
+      ...authorizationServer,
+      issuer: resource,
+      // names the resource, then goes on to Post0's consent screen
+      authorization_endpoint: `${resource}/authorize`,
+      token_endpoint: `${launchpadUrl()}/api/oauth/token`,
+      registration_endpoint: `${launchpadUrl()}/api/oauth/register`,
+    },
+    protectedResource: {
+      ...protectedResource,
+      resource,
+      authorization_servers: [resource],
+      resource_name: LAUNCHPAD_NAME,
+    },
+  };
+}
+
 const metadataHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Cache-Control': 'public, max-age=3600',
@@ -80,14 +113,19 @@ const metadataHeaders = {
 
 /** Next.js route handlers serving one metadata document. */
 export function post0McpMetadataRoute(
-  kind: Post0McpResource,
+  kind: Post0McpResource | 'launchpad',
   document: 'authorizationServer' | 'protectedResource'
 ) {
   return {
-    GET: () =>
-      Response.json(post0McpOAuthMetadata(kind)[document], {
-        headers: metadataHeaders,
-      }),
+    GET: () => {
+      const metadata =
+        kind === 'launchpad'
+          ? launchpadMcpOAuthMetadata()
+          : post0McpOAuthMetadata(kind);
+      return metadata
+        ? Response.json(metadata[document], { headers: metadataHeaders })
+        : new Response('Not found', { status: 404 });
+    },
     OPTIONS: () =>
       new Response(null, {
         status: 204,
