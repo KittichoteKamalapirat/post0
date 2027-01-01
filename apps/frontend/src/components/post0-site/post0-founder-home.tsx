@@ -30,6 +30,12 @@ import {
 } from '@post0/frontend/components/post0-site/post0-site.schema';
 import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
 import { seoOpenToAll } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
+import {
+  Post0Appear,
+  Post0FounderDemo,
+  Post0GrowingBar,
+  Post0PlayInView,
+} from '@post0/frontend/components/post0-site/post0-founder-demo';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 
 // The home page for solo founders, shown instead of the usual one while
@@ -158,12 +164,6 @@ const sampleViews = [
 ];
 const mostViews = Math.max(...sampleViews.map((item) => item.views));
 
-const postedTo = [
-  { identifier: 'tiktok', name: 'TikTok' },
-  { identifier: 'instagram', name: 'Instagram' },
-  { identifier: 'youtube', name: 'YouTube' },
-];
-
 const noAudience: Post0Faq = {
   question: 'I have no audience yet. Is it too early?',
   answer: `You can start on the free plan with ${POST0_FREE.videosPerMonth} videos a month. Post0 can’t promise views or customers. It makes it easier to keep posting.`,
@@ -180,36 +180,6 @@ const SectionHead = ({ title, detail }: { title: string; detail: string }) => (
   <div className="mb-10 grid gap-4 md:mb-12 md:grid-cols-[1.1fr_1fr] md:items-end md:gap-14">
     <h2 className={heading}>{title}</h2>
     <p className={lead}>{detail}</p>
-  </div>
-);
-
-const SampleVideo = () => (
-  <div
-    role="img"
-    aria-label="Example video for a subscription app, with the opening line: Still paying for a free trial?"
-    className="order-first mx-auto flex aspect-[9/16] w-full max-w-[270px] md:col-span-2 lg:col-span-1 flex-col items-center overflow-hidden rounded-[30px] border-[7px] border-post0-ink bg-[#e8b04a] px-4 pt-8 text-center lg:order-none lg:max-w-none"
-  >
-    <p className="text-2xl font-bold leading-[1.45] tracking-[-0.02em]">
-      <span className="rounded-[8px] bg-post0-ink box-decoration-clone px-2 py-1 text-white">
-        Still paying for a “free” trial?
-      </span>
-    </p>
-    <div className="mt-auto w-[88%] rounded-t-[22px] bg-white px-4 pb-6 pt-4 text-left text-sm">
-      <p className="text-post0-muted">Ending this week</p>
-      <p className="text-2xl font-bold tracking-[-0.03em]">3 trials</p>
-      {[
-        ['Music', 'Tue'],
-        ['Design tool', 'Thu'],
-        ['TV', 'Sat'],
-      ].map(([name, day]) => (
-        <p
-          key={name}
-          className="mt-2 flex justify-between border-t border-post0-line pt-2"
-        >
-          {name} <span className="font-semibold">{day}</span>
-        </p>
-      ))}
-    </div>
   </div>
 );
 
@@ -310,61 +280,13 @@ export const Post0FounderHome = ({
         </div>
       </section>
 
-      <section className="bg-post0-accent px-6 pb-5 pt-8 md:px-12 md:pt-12">
-        <div
-          className={`${wrap} grid gap-4 md:grid-cols-2 md:items-start lg:grid-cols-[1fr_minmax(220px,290px)_1fr] lg:items-center lg:gap-8`}
-        >
-          <div className="grid gap-4">
-            {live.listening && (
-              <div className={card}>
-                <p className="text-sm text-post0-muted">
-                  Someone asks on Reddit
-                </p>
-                <p className="mt-1 text-xl font-bold leading-tight tracking-[-0.02em] lg:text-2xl">
-                  “{sampleQuestions[0].question}”
-                </p>
-              </div>
-            )}
-            <div className={card}>
-              <p className="text-sm text-post0-muted">You post once</p>
-              <p className="mt-1 text-xl font-bold lg:text-2xl">demo.mp4</p>
-              <p className="mt-1 text-sm leading-6 text-post0-muted">
-                One caption, then a check of what each platform needs
-              </p>
-            </div>
-          </div>
-          <SampleVideo />
-          <div className="grid gap-4">
-            <div className={card}>
-              <p className="text-sm text-post0-muted">It goes out everywhere</p>
-              <ul className="mt-2 divide-y divide-post0-line">
-                {postedTo.map((item) => (
-                  <li
-                    key={item.identifier}
-                    className="flex items-center gap-3 py-2.5 text-[15px] font-semibold"
-                  >
-                    <PlatformIcon identifier={item.identifier} size={29} />
-                    {item.name}
-                    <span className="ml-auto text-post0-green-ink">Posted</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {live.seo && (
-              <div className={card}>
-                <p className="text-sm text-post0-muted">
-                  Does AI recommend you?
-                </p>
-                <p className="mt-1 text-xl font-bold leading-tight text-post0-amber-ink lg:text-2xl">
-                  Sometimes, 1 of 6 answers
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-        <p className="mt-6 text-center text-sm text-white">
-          Example app with sample numbers
-        </p>
+      <section className="bg-post0-accent px-6 pb-4 pt-6 md:px-12 md:pt-10">
+        <Post0FounderDemo
+          listening={live.listening}
+          create={live.create}
+          seo={live.seo}
+          platformCount={platforms.length}
+        />
       </section>
 
       {live.listening && (
@@ -402,37 +324,41 @@ export const Post0FounderHome = ({
               title="Record your screen. Get a video."
               detail="Pick a format and add a recording of your app. Post0 drafts the opening line and the captions. You change any word before the video is made. Three tips makes slides, with no recording."
             />
-            <ul
-              tabIndex={0}
-              aria-label="Video formats"
-              className="-mx-6 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:px-0 lg:grid lg:grid-cols-5 lg:overflow-visible"
-            >
-              {videoFormats.map((format) => (
-                <li
-                  key={format.name}
-                  className="w-[190px] shrink-0 snap-start lg:w-auto"
-                >
-                  <div
-                    className="flex aspect-[3/4] flex-col overflow-hidden rounded-[20px] p-4"
-                    style={{ backgroundColor: format.colour }}
+            <Post0PlayInView>
+              <ul
+                tabIndex={0}
+                aria-label="Video formats"
+                className="-mx-6 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 md:mx-0 md:px-0 lg:grid lg:grid-cols-5 lg:overflow-visible"
+              >
+                {videoFormats.map((format, index) => (
+                  <li
+                    key={format.name}
+                    className="w-[190px] shrink-0 snap-start lg:w-auto"
                   >
-                    <p className="text-[22px] font-bold leading-[1.12] tracking-[-0.025em]">
-                      {format.line}
+                    <div
+                      className="flex aspect-[3/4] flex-col overflow-hidden rounded-[20px] p-4"
+                      style={{ backgroundColor: format.colour }}
+                    >
+                      <p className="text-[22px] font-bold leading-[1.12] tracking-[-0.025em]">
+                        <Post0Appear delay={index * 0.15} className="block">
+                          {format.line}
+                        </Post0Appear>
+                      </p>
+                      <span
+                        aria-hidden="true"
+                        className="mx-auto -mb-10 mt-auto h-1/2 w-2/3 rounded-[20px] border-[5px] border-post0-ink bg-white"
+                      />
+                    </div>
+                    <h3 className="mt-3 font-semibold leading-6">
+                      {format.name}
+                    </h3>
+                    <p className="text-sm leading-6 text-post0-muted">
+                      {format.detail}
                     </p>
-                    <span
-                      aria-hidden="true"
-                      className="mx-auto -mb-10 mt-auto h-1/2 w-2/3 rounded-[20px] border-[5px] border-post0-ink bg-white"
-                    />
-                  </div>
-                  <h3 className="mt-3 font-semibold leading-6">
-                    {format.name}
-                  </h3>
-                  <p className="text-sm leading-6 text-post0-muted">
-                    {format.detail}
-                  </p>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </Post0PlayInView>
           </div>
         </section>
       )}
@@ -518,22 +444,25 @@ export const Post0FounderHome = ({
               </p>
             </div>
             <div>
-              <ul className="space-y-6">
-                {sampleViews.map((item) => (
-                  <li key={item.label}>
-                    <p className="mb-2 flex justify-between gap-3 font-semibold">
-                      {item.label}
-                      <span className="font-normal text-post0-muted">
-                        {item.views.toLocaleString('en-US')}
-                      </span>
-                    </p>
-                    <div
-                      className={`h-5 rounded-[6px] ${item.className}`}
-                      style={{ width: `${(item.views / mostViews) * 100}%` }}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <Post0PlayInView>
+                <ul className="space-y-6">
+                  {sampleViews.map((item, index) => (
+                    <li key={item.label}>
+                      <p className="mb-2 flex justify-between gap-3 font-semibold">
+                        {item.label}
+                        <span className="font-normal text-post0-muted">
+                          {item.views.toLocaleString('en-US')}
+                        </span>
+                      </p>
+                      <Post0GrowingBar
+                        className={item.className}
+                        width={`${(item.views / mostViews) * 100}%`}
+                        delay={index * 0.2}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </Post0PlayInView>
               <p className="mt-4 text-sm text-post0-muted">
                 Sample posts and views
               </p>
@@ -558,13 +487,22 @@ export const Post0FounderHome = ({
           </div>
           <div className="grid gap-4">
             <Post0AssistantLogos className="mb-2 justify-center" />
-            <p className="max-w-[88%] justify-self-end rounded-[20px] bg-post0-ink px-5 py-4 leading-7 text-white">
-              Post demo.mp4 to TikTok, Reels and Shorts tomorrow at 6 PM.
-            </p>
-            <p className="max-w-[88%] rounded-[20px] border border-post0-line bg-white px-5 py-4 leading-7">
-              Scheduled on 3 channels for tomorrow, 6:00 PM. YouTube needed a
-              title, so I used “Never pay for a free trial again”.
-            </p>
+            <Post0PlayInView>
+              <p className="ml-auto w-fit max-w-[88%]">
+                <Post0Appear className="block rounded-[20px] bg-post0-ink px-5 py-4 leading-7 text-white">
+                  Post demo.mp4 to TikTok, Reels and Shorts tomorrow at 6 PM.
+                </Post0Appear>
+              </p>
+              <p className="mt-4 w-fit max-w-[88%]">
+                <Post0Appear
+                  delay={1}
+                  className="block rounded-[20px] border border-post0-line bg-white px-5 py-4 leading-7"
+                >
+                  Scheduled on 3 channels for tomorrow, 6:00 PM. YouTube needed
+                  a title, so I used “Never pay for a free trial again”.
+                </Post0Appear>
+              </p>
+            </Post0PlayInView>
           </div>
         </div>
       </section>
@@ -710,7 +648,9 @@ export const Post0FounderHome = ({
 
       <section className={`${section} bg-post0-accent text-white`}>
         <div className={wrap}>
-          <h2 className={heading}>Your app is ready. Show it to someone today.</h2>
+          <h2 className={heading}>
+            Your app is ready. Show it to someone today.
+          </h2>
           <p className="mt-5 text-lg">
             Your first {POST0_FREE.videosPerMonth} videos each month are free.
           </p>

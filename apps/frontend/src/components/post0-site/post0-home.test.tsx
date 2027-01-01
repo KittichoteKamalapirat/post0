@@ -199,6 +199,24 @@ describe('Home page for solo founders', () => {
       'does not generate or edit images or videos with AI'
     );
   });
+  it('demonstrates only what customers can use', async () => {
+    const demoSteps = (page: HTMLElement) =>
+      Array.from(page.querySelectorAll('ol button')).map(
+        (button) => button.textContent
+      );
+    expect(demoSteps(await renderFounderHome('false'))).toEqual([
+      'Add your video',
+      'Check it',
+      'Post it',
+    ]);
+    expect(demoSteps(await renderFounderHome('true'))).toEqual([
+      'Find a question',
+      'Make the video',
+      'Check it',
+      'Post it',
+      'Ask AI',
+    ]);
+  });
   it('hides SEO while only some workspaces have it', async () => {
     const page = await renderFounderHome('true', 'one-workspace');
     expect(page.querySelector('#seo')).toBeNull();
