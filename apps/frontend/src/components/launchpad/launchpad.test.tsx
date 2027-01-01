@@ -19,9 +19,6 @@ const request = vi.hoisted(() => vi.fn());
 vi.mock('@post0/helpers/utils/custom.fetch', () => ({
   useFetch: () => request,
 }));
-vi.mock('@post0/frontend/components/public-api/public.component', () => ({
-  getMcpUrl: (base: string) => `${base}/mcp`,
-}));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
   useSearchParams: () => new URLSearchParams('new=tidemark'),
@@ -188,7 +185,7 @@ it('fills in the form from a link and launches it', async () => {
       price: '',
     })
   );
-  render(<LaunchpadNew signedIn mcpBase="https://post0.test/api" />);
+  render(<LaunchpadNew signedIn mcpUrl="https://launch.test/api/mcp-launchcoco" />);
   // a page that names no price leaves the one the maker picked
   fireEvent.click(screen.getByRole('button', { name: 'By hand' }));
   fireEvent.click(screen.getByRole('button', { name: 'Free' }));
@@ -219,7 +216,7 @@ it('fills in the form from a link and launches it', async () => {
 });
 
 it('keeps the form while the person signs in, and says what is wrong', async () => {
-  render(<LaunchpadNew signedIn={false} mcpBase="https://post0.test/api" />);
+  render(<LaunchpadNew signedIn={false} mcpUrl="https://launch.test/api/mcp-launchcoco" />);
   fireEvent.click(screen.getByRole('button', { name: 'By hand' }));
   for (const [label, value] of [
     ['Website or store link', 'tidemark.app'],
@@ -238,7 +235,7 @@ it('keeps the form while the person signs in, and says what is wrong', async () 
   request.mockResolvedValue(
     answer({ message: ['Say a little more in the description'] }, 400)
   );
-  render(<LaunchpadNew signedIn mcpBase="https://post0.test/api" />);
+  render(<LaunchpadNew signedIn mcpUrl="https://launch.test/api/mcp-launchcoco" />);
   fireEvent.click(button(/^Launch next Monday/));
   await screen.findByText('Say a little more in the description');
 });

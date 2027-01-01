@@ -5,6 +5,7 @@ import {
 } from '@post0/frontend/components/launchpad/launchpad.chrome';
 import { LaunchpadPage } from '@post0/frontend/components/launchpad/launchpad.page';
 import { LaunchpadNew } from '@post0/frontend/components/launchpad/launchpad.new';
+import { launchpadMcpUrl } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { getSiteAccount } from '@post0/frontend/components/post0-site/site-account';
 
 export const metadata: Metadata = launchpadMetadata(
@@ -18,8 +19,7 @@ export default async function LaunchpadNewPage() {
     <LaunchpadPage>
       <LaunchpadNew
         signedIn={!!(await getSiteAccount())}
-        // the AI tools stay on the address of the app
-        mcpBase={process.env.MCP_URL || process.env.NEXT_PUBLIC_BACKEND_URL!}
+        mcpUrl={launchpadMcpUrl()}
       />
     </LaunchpadPage>
   );

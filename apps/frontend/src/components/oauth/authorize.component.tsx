@@ -4,6 +4,7 @@ import { FC, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { CUSTOMER_BRAND_NAME } from '@post0/helpers/configuration/brand.config';
+import { LAUNCHPAD_NAME } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import useSWR from 'swr';
 import {
   pillOutlineClassName,
@@ -17,6 +18,7 @@ type OAuthAppInfo = {
     picture?: { path?: string };
     dynamic?: boolean;
     redirectHost?: string;
+    launchpad?: boolean;
   };
 };
 
@@ -249,14 +251,40 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
 
               <div className="border-t border-post0-hair pt-[16px]">
                 <p className="mb-[12px] text-[14px] text-post0-muted">
-                  This application is requesting access to your{' '}
-                  {CUSTOMER_BRAND_NAME} account. It will be able to:
+                  {appInfo.app.launchpad ? (
+                    <>
+                      This application is requesting access to {LAUNCHPAD_NAME},
+                      which uses your {CUSTOMER_BRAND_NAME} account. It will be
+                      able to:
+                    </>
+                  ) : (
+                    <>
+                      This application is requesting access to your{' '}
+                      {CUSTOMER_BRAND_NAME} account. It will be able to:
+                    </>
+                  )}
                 </p>
                 <ul className="list-inside list-disc space-y-[4px] text-[14px]">
-                  <li>Access your connected channels</li>
-                  <li>Upload media to your workspace</li>
-                  <li>Create and schedule posts on your behalf</li>
+                  {(appInfo.app.launchpad
+                    ? [
+                        'See your launches and the name of your workspace',
+                        `Launch products on ${LAUNCHPAD_NAME} on your behalf`,
+                        'Take your launches off the site',
+                      ]
+                    : [
+                        'Access your connected channels',
+                        'Upload media to your workspace',
+                        'Create and schedule posts on your behalf',
+                      ]
+                  ).map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
                 </ul>
+                {appInfo.app.launchpad && (
+                  <p className="mt-[12px] text-[14px] text-post0-muted">
+                    It cannot see or post to your connected channels.
+                  </p>
+                )}
               </div>
 
               {error && <p className="text-[14px] text-red-600">{error}</p>}

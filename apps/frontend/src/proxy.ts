@@ -132,6 +132,15 @@ export async function proxy(request: NextRequest) {
     ) {
       return topResponse;
     }
+    // how AI apps find the sign-in of its MCP URL, and the check of OpenAI that
+    // the address is ours
+    if (
+      /^\/\.well-known\/(oauth-(authorization-server|protected-resource)\/api\/mcp-launchcoco|openai-apps-challenge)$/.test(
+        nextUrl.pathname
+      )
+    ) {
+      return topResponse;
+    }
     const page = nextUrl.pathname === '/' ? '' : nextUrl.pathname;
     const response = NextResponse.rewrite(
       new URL(`/launchpad${page}${nextUrl.search}`, nextUrl.href),

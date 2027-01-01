@@ -20,6 +20,7 @@ import {
 } from '@post0/nestjs-libraries/dtos/oauth/authorize-oauth.dto';
 import { TokenExchangeDto } from '@post0/nestjs-libraries/dtos/oauth/token-exchange.dto';
 import { RegisterClientDto } from '@post0/nestjs-libraries/dtos/oauth/register-client.dto';
+import { launchpadMcpUrl } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { extractBasicCredentials } from '@post0/nestjs-libraries/chat/oauth-types';
 
 const redirectHost = (redirectUri: string) => {
@@ -36,8 +37,8 @@ const redirectHost = (redirectUri: string) => {
 export class OAuthController {
   constructor(private _oauthService: OAuthService) {}
 
-  // RFC 7591 Dynamic Client Registration for both MCP endpoints
-  // (/mcp-oauth-dynamic and /mcp-oauth-chatgpt). Rate limited per IP by
+  // RFC 7591 Dynamic Client Registration for the MCP endpoints
+  // (/mcp-oauth-dynamic, /mcp-oauth-chatgpt and /mcp-launchcoco). Rate limited per IP by
   // ThrottlerBehindProxyGuard.
   @Post('/register')
   @HttpCode(201)
@@ -69,6 +70,9 @@ export class OAuthController {
         // screen labels them and shows where the user will be sent
         dynamic: !!app.dynamic,
         redirectHost: redirectHost(query.redirect_uri),
+        // the tokens it gets only work on the launch site, so the consent
+        // screen asks for that and not for the channels
+        launchpad: !!query.resource && query.resource === launchpadMcpUrl(),
       },
       state: query.state,
     };

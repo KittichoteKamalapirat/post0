@@ -53,9 +53,17 @@ export const LaunchpadPage: FC<{ children: ReactNode }> = async ({
             </a>
             , which schedules your social posts.
           </span>
-          <Link href="/mine" className="hover:underline">
-            Your launches
-          </Link>
+          <span className="flex flex-wrap gap-x-[24px] gap-y-[8px]">
+            {[
+              ['/mine', 'Your launches'],
+              ['/connect', 'Use it from your AI app'],
+              ['/privacy', 'Privacy'],
+            ].map(([href, label]) => (
+              <Link key={href} href={href} className="hover:underline">
+                {label}
+              </Link>
+            ))}
+          </span>
         </div>
       </footer>
     </div>

@@ -301,6 +301,26 @@ describe('The launch site on its own address', () => {
     expect(location(file)).toBeNull();
   });
 
+  it('shows AI apps how to sign in to its MCP URL', async () => {
+    for (const path of [
+      '/.well-known/oauth-protected-resource/api/mcp-launchcoco',
+      '/.well-known/oauth-authorization-server/api/mcp-launchcoco',
+      '/.well-known/openai-apps-challenge',
+    ]) {
+      const file = await at(`https://launch.test${path}`);
+      expect(rewrite(file)).toBeNull();
+      expect(location(file)).toBeNull();
+    }
+    // Post0's own stay on its address
+    expect(
+      rewrite(
+        await at(
+          'https://launch.test/.well-known/oauth-protected-resource/api/mcp-oauth-dynamic'
+        )
+      )
+    ).toContain('/launchpad/');
+  });
+
   it('leaves only the sign-in page on the address of the app', async () => {
     for (const [path, page] of [
       ['/launchpad', ''],
@@ -318,7 +338,7 @@ describe('The launch site on its own address', () => {
   });
 
   it('is off without a full address, and the app goes on', async () => {
-    for (const value of ['', 'launch.test']) {
+    for (const value of ['', 'launch.test', 'launch.test:443']) {
       vi.stubEnv('POST0_LAUNCHPAD_URL', value);
       for (const path of ['/', '/launchpad']) {
         const response = await request(path, false);

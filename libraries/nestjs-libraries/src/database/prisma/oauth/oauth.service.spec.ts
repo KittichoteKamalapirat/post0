@@ -534,6 +534,35 @@ describe('OAuthService dynamic client registration (public MCP URL)', () => {
     );
   });
 
+  it('lets dynamic clients pick the launch site only while it is on', async () => {
+    const launchpad = process.env.POST0_LAUNCHPAD_URL;
+    const request = {
+      redirectUri: claudeCallback,
+      codeChallenge: challenge,
+      codeChallengeMethod: 'S256' as const,
+      resource: 'https://launch.test/api/mcp-launchcoco',
+    };
+    try {
+      process.env.POST0_LAUNCHPAD_URL = 'https://launch.test';
+      await expect(
+        service.validateAuthorizationRequest('pcd_client', request)
+      ).resolves.toBeDefined();
+
+      process.env.POST0_LAUNCHPAD_URL = '';
+      for (const resource of [request.resource, '/api/mcp-launchcoco']) {
+        await expectOAuthError(
+          service.validateAuthorizationRequest('pcd_client', {
+            ...request,
+            resource,
+          }),
+          'Invalid MCP resource'
+        );
+      }
+    } finally {
+      process.env.POST0_LAUNCHPAD_URL = launchpad || '';
+    }
+  });
+
   it('stores the public resource when the client omits it', async () => {
     await service.createAuthorizationCode('dynamic-app', 'user', 'org', {
       redirectUri: claudeCallback,
