@@ -7,10 +7,25 @@ export const shortVideoIdeas: Post0BlogPost = {
     '40 short video ideas that work on TikTok, Instagram Reels and YouTube Shorts, grouped by format, plus a simple way to never run out.',
   keyword: 'tiktok video ideas',
   publishAt: '2026-12-18T14:00:00Z',
+  updatedOn: '2027-01-01',
   answer:
     'The ideas that work on all three platforms are simple formats you can repeat: quick tips, before-and-afters, myths, mistakes, reactions, day-in-the-life clips and answers to your comments. Pick two or three formats that suit your niche and make them a series.',
   shareLine: 'Repeatable formats that work on all three.',
   body: `
+## Where my own ideas come from
+
+I'm Shane. I build Post0, and I also post tennis videos as Kodoku Tennis. I look at formats that already went viral for other people, then make a tennis version. Some that did well on my TikTok (views on 1 January 2027):
+
+- **Ask people to pick.** "Who are you rooting for?" has 1.8 million views, and "Which do you prefer?" has 739,500.
+- **Draw on the video.** I put a clock over my serve to show the direction of the racket.
+- **Small everyday news.** "Got a new ball" has 1.7 million.
+
+![Kodoku Tennis on TikTok, with Got a new ball at 1.7M views and serve clock videos at 382K, 142.3K and 50.1K](/post0/blog/kodoku-tiktok-hits.webp 1179x1562)
+
+Repeating an idea can go both ways. I posted "Got a new tennis ball" in April 2026 and it got 3.8 million views. I did almost the same thing again in September and got 1.7 million. The serve clock went down each time within one week: 382,000, then 142,300, then 50,100.
+
+It doesn't carry over to every account. For my recipe app, Piiman, I am still looking for the format that works. One burger video reached 29,100 views on Instagram, and most of the others are between 1,200 and 2,500.
+
 ## Teach something
 
 1. One tip in 15 seconds.

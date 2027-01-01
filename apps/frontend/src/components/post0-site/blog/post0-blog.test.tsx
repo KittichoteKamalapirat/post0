@@ -142,4 +142,11 @@ describe('Post0Markdown', () => {
     expect(html).not.toContain('<img');
     expect(html).toContain('Outro');
   });
+
+  it('keeps the numbers of a list that continues after a heading', () => {
+    const html = renderToStaticMarkup(
+      <Post0Markdown source={'1. One\n2. Two\n\n## Next\n\n3. Three'} />
+    );
+    expect(html).toContain('<ol start="3"');
+  });
 });

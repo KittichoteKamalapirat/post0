@@ -109,6 +109,7 @@ export const Post0Markdown = ({ source }: { source: string }) => {
         <OL
           key={key}
           items={items.map((l) => renderInline(l.replace(/^\d+\. /, '')))}
+          start={parseInt(items[0], 10)}
         />
       );
     } else if (line.startsWith('|')) {
