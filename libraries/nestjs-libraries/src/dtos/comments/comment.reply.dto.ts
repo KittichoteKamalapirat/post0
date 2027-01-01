@@ -13,7 +13,7 @@ export class CommentReplyDto {
   comment: string;
 
   @IsString()
-  @MaxLength(2200)
+  @MaxLength(10000)
   @Matches(/\S/, { message: 'Write a reply first' })
   message: string;
 }

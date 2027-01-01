@@ -184,8 +184,30 @@ export abstract class SocialAbstract {
   abstract identifier: string;
   maxConcurrentJob = 1;
 
+  // Permissions only the comments need. They are asked for, and the comments of
+  // the platform are open, once POST0_COMMENTS_PLATFORMS names the provider: a
+  // platform refuses to connect anybody who asks for what it did not approve.
+  commentScopes: string[] = [];
+
   public isConnectable(): boolean {
     return true;
+  }
+
+  public commentsOpen(): boolean {
+    return (
+      process.env.POST0_COMMENTS_ENABLED === 'true' &&
+      (!this.commentScopes.length ||
+        (process.env.POST0_COMMENTS_PLATFORMS || '')
+          .split(',')
+          .map((p) => p.trim())
+          .includes(this.identifier))
+    );
+  }
+
+  // What the connect screen asks for. A channel connects without the comment
+  // permissions too, it only cannot show its comments then.
+  protected connectScopes(scopes: string[]): string[] {
+    return this.commentsOpen() ? [...scopes, ...this.commentScopes] : scopes;
   }
 
   public handleErrors(

@@ -223,7 +223,10 @@ export class IntegrationManager {
       ...new Set(
         socialIntegrationList
           .filter(
-            (p) => !!p.getComments && !this.isHiddenProvider(p.identifier)
+            (p) =>
+              !!p.getComments &&
+              p.commentsOpen() &&
+              !this.isHiddenProvider(p.identifier)
           )
           // the second line of a name says how the channel is connected
           .map((p) => p.name.split('\n')[0])

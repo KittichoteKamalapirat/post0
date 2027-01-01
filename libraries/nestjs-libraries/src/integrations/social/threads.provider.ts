@@ -1,6 +1,8 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  ChannelComment,
+  ChannelReply,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -14,12 +16,13 @@ import {
   RefreshToken,
   SocialAbstract,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
-import { capitalize, chunk } from 'lodash';
+import { capitalize, chunk, groupBy, keyBy } from 'lodash';
 import { Plug } from '@post0/helpers/decorators/plug.decorator';
 import { Integration } from '@prisma/client';
 import { stripHtmlValidation } from '@post0/helpers/utils/strip.html.validation';
 import { hasExtension } from '@post0/helpers/utils/has.extension';
 import { post0CallbackUrl } from '@post0/nestjs-libraries/integrations/social/post0-callback-url';
+import { metaCommentsRequest } from '@post0/nestjs-libraries/integrations/social/facebook.provider';
 
 export class ThreadsProvider extends SocialAbstract implements SocialProvider {
   identifier = 'threads';
@@ -31,6 +34,8 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     'threads_manage_replies',
     'threads_manage_insights',
   ];
+  override commentScopes = ['threads_read_replies'];
+  replyMaxLength = 500;
   override maxConcurrentJob = 20; // Threads limits are per profile
   refreshCron = true;
 
@@ -144,7 +149,9 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
           post0CallbackUrl('threads', true)
         )}` +
         `&state=${state}` +
-        `&scope=${encodeURIComponent(this.scopes.join(','))}`,
+        `&scope=${encodeURIComponent(
+          this.connectScopes(this.scopes).join(',')
+        )}`,
       codeVerifier: makeSecureId(10),
       state,
     };
@@ -788,6 +795,116 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
         releaseURL: permalink,
       },
     ];
+  }
+
+  private commentsRequest(path: string, token: string, fields: string) {
+    return metaCommentsRequest(
+      this.identifier,
+      `https://graph.threads.net/v1.0/${path}?${new URLSearchParams({
+        fields,
+        limit: '50',
+        access_token: token,
+      })}`
+    );
+  }
+
+  async getComments(token: string): Promise<ChannelComment[]> {
+    const { data: posts } = await this.commentsRequest(
+      'me/threads',
+      token,
+      'id,text,permalink,has_replies'
+    );
+    const read = await Promise.all(
+      (posts || [])
+        .filter((post: any) => post.has_replies !== false)
+        .map(async (post: any) => {
+          const { data } = await this.commentsRequest(
+            `${post.id}/conversation`,
+            token,
+            'id,text,username,timestamp,is_reply_owned_by_me,replied_to'
+          );
+          return this.toComments(post, data || []);
+        })
+    );
+    return read.flat();
+  }
+
+  // Threads lists the answers at every depth in one flat list. Each goes under
+  // the first reply it belongs to, or stands alone when that one is not listed.
+  private toComments(post: any, items: any[]): ChannelComment[] {
+    const byId = keyBy(items, 'id');
+    const firstOf = (item: any): any => {
+      const parent = byId[item.replied_to?.id];
+      const first = parent && firstOf(parent);
+      // somebody answering the channel's own thread starts a conversation
+      return !first ||
+        (first.is_reply_owned_by_me && !item.is_reply_owned_by_me)
+        ? item
+        : first;
+    };
+    return Object.values(groupBy(items, (item) => firstOf(item).id)).map(
+      (group) => {
+        const first = firstOf(group[0]);
+        return {
+          ...this.toReply(first),
+          post: {
+            id: String(post.id),
+            text: post.text || '',
+            url: post.permalink || '',
+          },
+          replies: group
+            .filter((item) => item !== first)
+            .map((item) => this.toReply(item)),
+        };
+      }
+    );
+  }
+
+  private toReply(item: any): ChannelReply {
+    return {
+      id: String(item.id),
+      text: item.text || '',
+      author: item.username || '',
+      own: !!item.is_reply_owned_by_me,
+      createdAt: item.timestamp,
+    };
+  }
+
+  async replyToComment(
+    token: string,
+    commentId: string,
+    message: string
+  ): Promise<ChannelReply> {
+    const creationId = await this.createTextContent(
+      'me',
+      token,
+      message,
+      commentId
+    );
+    // Somebody waits, and words alone are ready at once: nothing is published
+    // after this gave up
+    for (
+      let i = 0;
+      (await this.checkContainerStatus(creationId, token)) === 'IN_PROGRESS';
+      i++
+    ) {
+      if (i === 5) {
+        throw new BadBody(
+          this.identifier,
+          '{}',
+          '{}',
+          'Threads is slow right now and your reply was not sent. Try again.'
+        );
+      }
+      await timer(2000);
+    }
+    return {
+      id: String(await this.publishContainer('me', token, creationId)),
+      text: message,
+      author: '',
+      own: true,
+      createdAt: new Date().toISOString(),
+    };
   }
 
   async analytics(

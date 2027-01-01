@@ -52,6 +52,7 @@ export class CommentsService {
       !channel.deletedAt &&
       !channel.inBetweenSteps &&
       provider?.getComments &&
+      provider.commentsOpen() &&
       provider.replyToComment
       ? provider
       : undefined;

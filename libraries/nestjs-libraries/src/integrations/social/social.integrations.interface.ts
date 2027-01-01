@@ -313,6 +313,7 @@ export interface SocialProvider
     commentId: string,
     message: string
   ): Promise<ChannelReply>;
+  commentsOpen(): boolean;
   // The longest answer the platform takes
   replyMaxLength?: number;
   readPublishedPost?(

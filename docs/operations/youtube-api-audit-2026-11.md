@@ -91,6 +91,28 @@ Analytics charts use the YouTube Analytics API (`reports.query`), which is not
 on this list. If we add a new YouTube endpoint, such as comments or playlists,
 Google has to be told before it ships (Developer Policies attestation).
 
+#### Comments (built January 2027, switched off)
+
+Reading and answering comments is in the code, but closed until
+`POST0_COMMENTS_PLATFORMS` names `youtube`. It adds the scope `youtube.force-ssl`
+and these endpoints. Comments are read when the creator opens the Comments page
+and are never stored.
+
+| Endpoint | Used for | Cost |
+| --- | --- | --- |
+| youtube.commentThreads.list | newest comments on the creator's videos | 1 |
+| youtube.comments.list | the answers, when a thread has more than came with it | 1 |
+| youtube.comments.insert | a reply the creator wrote and sent | 50 |
+| youtube.videos.list | titles of the videos that were commented on | 1 |
+
+Opening the page costs 2 units for each channel, plus 1 for each of the newest 50
+threads with more answers than came with it, so 52 at most.
+
+Do not switch it on with project 505093554934 (dev and live share it) before
+Google verified the new scope: every user who connects YouTube would see the
+"unverified app" screen, and the project gets a limit of 100 new users. Test with
+a separate Google Cloud project. Update the privacy page in the same release.
+
 ### Quota requested
 
 **Total per day (all endpoints except search.list and videos.insert): 50,000**
