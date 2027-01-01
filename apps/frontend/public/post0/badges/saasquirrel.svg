@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="234" height="64" viewBox="0 0 234 64" role="img" aria-label="Discover us on SaaSquirrel">
+  <rect x="1" y="1" width="232" height="62" rx="12" fill="#fff" stroke="#e6e6e6" stroke-width="2"/>
+  <rect x="15" y="14" width="36" height="36" rx="9" fill="#191919"/>
+  <g transform="translate(19 17) scale(.46)" fill="#fff">
+    <path d="M30 54C14 55 4 45 4 31C4 18 11 8 22 6C28 5 33 7 35 11C29 10 24 13 24 18C24 22 28 23 28 28C28 33 20 35 19 40C18 45 23 48 30 47Z"/>
+    <path fill-rule="evenodd" d="M25 41L34 30C37 27 39 23 39 20V11C39 8 41 8 43 10L48 17C53 17 57 20 58 24L61 27C63 29 62 32 59 33L53 35C51 36 50 38 50 41V46C50 51 46 55 41 56H47C49 56 50 57 50 58C50 59 49 59 48 59H39C37 59 36 58 35 57L34 58C33 59 32 59 31 59H28C26 59 25 58 25 57C25 56 26 55 28 54C23 51 23 46 25 41ZM54 25a1.75 1.75 0 1 0-3.5 0 1.75 1.75 0 0 0 3.5 0Z"/>
+  </g>
+  <g fill="#191919" font-family="Arial,Helvetica,sans-serif"><text x="63" y="27" font-size="10" letter-spacing="1.2">DISCOVER US ON</text><text x="62" y="45" font-size="22" font-weight="700" letter-spacing="-.6">SaaSquirrel</text></g>
+</svg>
