@@ -199,6 +199,8 @@ export default function PrivacyPage() {
             <code>instagram_business_manage_comments</code> — to publish a
             follow-up &quot;first comment&quot; on your own newly-published
             posts when you choose to add one in the post composer.
+            We also show you the comments on your posts and send the replies
+            you write. We do not store these comments.
           </li>
           <li>
             <code>instagram_business_manage_insights</code> — to show the
