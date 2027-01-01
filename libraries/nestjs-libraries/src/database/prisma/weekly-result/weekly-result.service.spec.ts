@@ -247,6 +247,30 @@ integration('weekly results in PostgreSQL', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('waits for posts that could not be read, until the last hour', async () => {
+    const { org, tiktok } = await workspace();
+    await post(org, tiktok, 100);
+    await post(org, tiktok, undefined);
+    await service.sendDueResults();
+    expect(sent).toEqual([]);
+    later(8 * 60 * 60 * 1000);
+    await service.sendDueResults();
+    expect(JSON.parse(sent[0].subject)).toMatchObject({ posts: 1, total: 100 });
+  });
+
+  it('never calls a week quiet when a new channel did well', async () => {
+    const { org, tiktok } = await workspace();
+    for (let old = 0; old < 5; old++) {
+      await post(org, tiktok, 100, 20);
+    }
+    await post(org, tiktok, 30);
+    const star = await post(org, await channel(org), 50000);
+    await service.sendDueResults();
+    const told = JSON.parse(sent[0].subject);
+    expect(told).toMatchObject({ id: star, views: 50000 });
+    expect(told.usual).toBeUndefined();
+  });
+
   it('says nothing after a week without posts, or on a platform it cannot read', async () => {
     const { org, tiktok } = await workspace();
     await post(org, tiktok, 100, 8);

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Organization } from '@prisma/client';
 import dayjs from 'dayjs';
-import { maxBy, partition, sumBy } from 'lodash';
+import { maxBy, sumBy } from 'lodash';
 import pLimit from 'p-limit';
 import { IntegrationManager } from '@post0/nestjs-libraries/integrations/integration.manager';
 import { IntegrationService } from '@post0/nestjs-libraries/database/prisma/integrations/integration.service';
@@ -18,12 +18,18 @@ import { WeeklyResultRepository } from '@post0/nestjs-libraries/database/prisma/
 const WEEK = 7;
 // What is usual for a channel comes from the weeks before this one
 const USUAL_DAYS = 60;
-const POSTS_READ = 50;
+const WEEK_POSTS = 100;
+const OLDER_POSTS = 50;
+// A few posts can never be read, deleted on the platform. With more missing the
+// result waits, and only the last hour of the day takes what there is
+const SHARE_TO_TELL = 0.9;
+const LAST_HOUR = 20;
 // With fewer older posts than this, "usual" means nothing yet
 const POSTS_TO_JUDGE = 5;
 // Fits the workflow's 30 minutes. The rest wait an hour, longest first
 const PER_CYCLE = 100;
 const WORKSPACES_AT_ONCE = 5;
+const CHANNELS_AT_ONCE = 5;
 const MONDAY = 1;
 
 type Workspace = Awaited<
@@ -62,6 +68,8 @@ export class WeeklyResultService {
       this.lastWeek(now)
     );
     const inTurn = pLimit(WORKSPACES_AT_ONCE);
+    // for all workspaces together, one can have dozens of channels
+    const channelInTurn = pLimit(CHANNELS_AT_ONCE);
     await Promise.all(
       workspaces
         .filter(({ users }) =>
@@ -72,7 +80,7 @@ export class WeeklyResultService {
           inTurn(async () => {
             // one workspace failing never stops the rest
             try {
-              await this.sendResult(workspace, now);
+              await this.sendResult(workspace, now, channelInTurn);
             } catch (err) {
               console.error(`Weekly result of ${workspace.id}:`, err);
             }
@@ -88,27 +96,40 @@ export class WeeklyResultService {
       .toDate();
   }
 
-  private async sendResult({ id: org, Integration }: Workspace, now: Date) {
+  private async sendResult(
+    { id: org, Integration, users }: Workspace,
+    now: Date,
+    inTurn: ReturnType<typeof pLimit>
+  ) {
     const channels = await Promise.all(
-      Integration.map(({ id }) => this.readChannel(org, id, now))
+      Integration.map(({ id }) => inTurn(() => this.readChannel(org, id, now)))
     );
-    const posts = channels.flat();
-    // nothing could be read, so the next hour tries again
-    if (!posts.length) {
+    const posts = channels.flatMap(({ read }) => read);
+    const { hour } = localTime(now, users[0]?.user.timezoneName || 'UTC');
+    // too little could be read, so the next hour tries again
+    if (
+      !posts.length ||
+      (posts.length < sumBy(channels, 'published') * SHARE_TO_TELL &&
+        hour < LAST_HOUR)
+    ) {
       return;
     }
 
-    // the post that beat its own channel by most, or else the most watched
-    const best =
-      maxBy(
-        posts.filter(({ times }) => times !== undefined),
-        'times'
-      ) || maxBy(posts, 'views')!;
+    // the post that did best for its own channel. When none reached its usual and
+    // some channel has no usual yet, nobody can say that, so the most watched
+    const beat = maxBy(
+      posts.filter(({ times }) => times !== undefined),
+      'times'
+    );
+    const isJudged =
+      !!beat &&
+      (beat.times! >= 1 || posts.every(({ times }) => times !== undefined));
+    const best = isJudged ? beat : maxBy(posts, 'views')!;
     const email = await this._postsService.weeklyResultEmail(org, best.id, {
       posts: posts.length,
       total: sumBy(posts, 'views'),
       views: best.views,
-      usual: best.usual,
+      usual: isJudged ? best.usual : undefined,
     });
     if (
       email &&
@@ -130,27 +151,38 @@ export class WeeklyResultService {
       .checkAnalytics({ id: org } as Organization, channel, String(WEEK))
       .catch((): never[] => []);
     const weekAgo = dayjs(now).subtract(WEEK, 'day').toDate();
-    const [recent, older] = partition(
-      await this._milestonesService.readViews(
+    const published = await this._postsService.getPublishedPosts(
+      org,
+      channel,
+      weekAgo,
+      now,
+      WEEK_POSTS
+    );
+    if (!published.length) {
+      return { published: 0, read: [] };
+    }
+    const recent = await this._milestonesService.readViews(org, published);
+    const older = await this._milestonesService.readViews(
+      org,
+      await this._postsService.getPublishedPosts(
         org,
-        await this._postsService.getPublishedPosts(
-          org,
-          channel,
-          dayjs(now).subtract(USUAL_DAYS, 'day').toDate(),
-          now,
-          POSTS_READ
-        )
-      ),
-      ({ publishDate }) => publishDate >= weekAgo
+        channel,
+        dayjs(now).subtract(USUAL_DAYS, 'day').toDate(),
+        dayjs(weekAgo).subtract(1, 'millisecond').toDate(),
+        OLDER_POSTS
+      )
     );
     const middle = Math.round(median(older.map(({ views }) => views)));
     const usual =
       older.length >= POSTS_TO_JUDGE && middle > 0 ? middle : undefined;
-    return recent.map(({ id, views }) => ({
-      id,
-      views,
-      usual,
-      times: usual && views / usual,
-    }));
+    return {
+      published: published.length,
+      read: recent.map(({ id, views }) => ({
+        id,
+        views,
+        usual,
+        times: usual && views / usual,
+      })),
+    };
   }
 }

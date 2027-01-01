@@ -201,7 +201,7 @@ export const emailWeeklyResult = (
     subject: `Your week: ${views(post.total)} from ${post.posts} ${post.posts === 1 ? 'post' : 'posts'}`,
     html: `
 <p style="margin:0 0 22px">${escapeHtml(result)}</p>${resultPost(post)}
-<p style="margin:22px 0 0;font-size:13px;color:${colors.muted}">Counts what you published with Post0 on TikTok and Instagram in the last 7 days. New posts can still get more views.</p>`,
+<p style="margin:22px 0 0;font-size:13px;color:${colors.muted}">Counts the posts we could read that you published with Post0 on TikTok and Instagram in the last 7 days. New posts can still get more views.</p>`,
   };
 };
 
