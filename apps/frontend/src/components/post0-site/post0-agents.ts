@@ -296,6 +296,10 @@ export const post0BlogPostMarkdown = (post: Post0BlogPost) => {
         .map((item) => `- [${item.label}](${item.url})`)
         .join('\n')}`
     : '';
+  // Picture lines carry a size that only post0-markdown.tsx understands.
+  const body = post.body
+    .trim()
+    .replace(/^(!\[[^\]]+\]\(\S+) \d+x\d+\)$/gm, '$1)');
   return `${frontMatter({
     title: post.title,
     description: post.description,
@@ -306,6 +310,6 @@ export const post0BlogPostMarkdown = (post: Post0BlogPost) => {
 
 ${post.answer}
 
-${absoluteLinks(post.body.trim())}${absoluteLinks(faq)}${sources}
+${absoluteLinks(body)}${absoluteLinks(faq)}${sources}
 `;
 };

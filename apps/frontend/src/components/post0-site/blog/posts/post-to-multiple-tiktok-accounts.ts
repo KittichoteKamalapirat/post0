@@ -11,9 +11,17 @@ export const postToMultipleTiktokAccounts: Post0BlogPost = {
     'The TikTok app posts to one account at a time. To post to several, connect each account to a scheduler that uses TikTok’s official API, upload the video once, pick the accounts, and give each its own caption. Vary the hook or edit per account rather than posting identical copies.',
   shareLine: 'One upload, several TikTok accounts, done safely.',
   body: `
-## Why people run several TikTok accounts
+## Why I run several accounts
 
-App and product founders often run one account per angle: one for the founder story, one for the product, one for a niche of users. Creators split topics so each audience gets what it followed for. The work is the same either way: one edit, several uploads.
+I'm Shane, and I build Post0. I run separate accounts for cooking, tennis life and tennis lessons, because each one has a different audience. Someone who follows me for recipes did not ask for serve drills.
+
+![Instagram account list showing piimanapp, kodokutennis, coachandy.app, kodokuthenx and 10threesaday](/post0/blog/instagram-accounts.webp 1079x950)
+
+Those are some of mine on Instagram. On TikTok I do the same: Piiman for recipes, Kodoku Tennis for tennis life, and Coach Andy for serve lessons.
+
+At first I posted to all of them by hand. Now I use Post0 for it myself.
+
+Before you open a second account, ask if the audience is really different. If the same people would follow both, one account is less work.
 
 ## Option 1: switch accounts in the TikTok app
 

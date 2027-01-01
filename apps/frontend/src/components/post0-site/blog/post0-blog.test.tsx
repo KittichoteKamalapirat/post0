@@ -124,4 +124,22 @@ describe('Post0Markdown', () => {
     expect(html).toContain('Outro');
     expect(html).not.toContain('<table');
   });
+
+  it('renders a picture with its alt text and size', () => {
+    const html = renderToStaticMarkup(
+      <Post0Markdown source={'Intro\n![A list](/post0/blog/a.webp 1079x950)\nOutro'} />
+    );
+    expect(html).toContain('alt="A list"');
+    expect(html).toContain('width="1079"');
+    expect(html).toContain('<p');
+    expect(html).not.toContain('![');
+  });
+
+  it('treats a picture line without a size as text instead of looping', () => {
+    const html = renderToStaticMarkup(
+      <Post0Markdown source={'![A list](/post0/blog/a.webp)\n\nOutro'} />
+    );
+    expect(html).not.toContain('<img');
+    expect(html).toContain('Outro');
+  });
 });

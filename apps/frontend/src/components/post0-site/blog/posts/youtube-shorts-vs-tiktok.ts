@@ -2,20 +2,53 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const youtubeShortsVsTiktok: Post0BlogPost = {
   slug: 'youtube-shorts-vs-tiktok',
-  title: 'YouTube Shorts vs TikTok: TikTok Is Faster, Shorts Last Longer',
+  title: 'YouTube Shorts vs TikTok: The Same 15 Videos on Both',
   description:
-    'YouTube Shorts vs TikTok for creators: discovery, how long videos last, monetization, length and titles. When each wins, and how to post to both.',
+    'I posted the same 15 tennis videos to YouTube Shorts and TikTok. Here are the views for each, and how the two compare on length, search and pay.',
   keyword: 'youtube shorts vs tiktok',
   publishAt: '2026-12-04T14:00:00Z',
+  updatedOn: '2027-01-01',
   answer:
-    'TikTok tends to reach new people faster. YouTube Shorts videos keep getting found for longer, because YouTube is also a search engine, and Shorts can lead viewers to your long videos and to YouTube’s Partner Program. The same vertical video under 3 minutes works on both, so post to both.',
-  shareLine: 'Fast discovery vs long life. Post to both.',
+    'On 15 tennis videos I posted to both, TikTok got more views in total (about 238,000 against 140,000), but YouTube Shorts won on 9 of the 15. TikTok’s lead came from two big hits. You cannot tell in advance which app will pick up a video, and the same vertical file under 3 minutes works on both, so post to both.',
+  shareLine: 'The same 15 videos on both, with the views.',
   body: `
+## My numbers: the same 15 videos on both
+
+I'm Shane. I build Post0, and I also run a tennis account called Kodoku Tennis. I post the same videos to YouTube Shorts, TikTok and Instagram. These are the six I posted between 19 and 31 December 2026, with the views each one had on 1 January 2027:
+
+| Video | TikTok | YouTube Shorts |
+|---|---|---|
+| Tennis amid noise and pollution | 1,987 | 4,348 |
+| Alternating forehand and backhand | 1,138 | 3,669 |
+| Fast pace wall practice | 6,904 | 7,328 |
+| High one-handed backhand | 4,229 | 7,277 |
+| Long rally with a wall | 345 | 3,033 |
+| Just another cardio | 3,840 | 2,823 |
+| **Total** | **18,443** | **28,478** |
+
+YouTube won five of the six. My older videos look different:
+
+| Video | TikTok | YouTube Shorts |
+|---|---|---|
+| Stroke speed stats | 80.1K | 12K |
+| Flood in Bangkok | 71.4K | 2.4K |
+| Fix the backhand, or play two forehands? | 27K | 28K |
+| Who has the best one-handed backhand? | 10.1K | 30K |
+| Fix the backhand, or play left-handed? | 8.3K | 23K |
+| Beijing: Alcaraz, Tokyo: Djokovic | 7.9K | 9.7K |
+| Booked a flight to the Australian Open | 6.3K | 115 |
+| American T-shirt sizes | 5.1K | 4.3K |
+| The correct way to use this racket | 3.4K | 2.5K |
+
+Before I put the numbers side by side, I would have told you YouTube does not do well for me. Across all 15 it won 9. TikTok still has more views in total, about 238,000 against 140,000, but only because of two videos, the stroke stats and the flood. Without those two, YouTube is ahead, about 126,000 to 86,000.
+
+This is one tennis account, so your numbers will differ. The apps also count a view in their own ways. And for this account Instagram beats both of them by a lot; see [Instagram Reels vs TikTok](/blog/instagram-reels-vs-tiktok).
+
 ## Side by side
 
 | | TikTok | YouTube Shorts |
 |---|---|---|
-| Strength | Fast discovery in the For You feed | Long life through search and your channel |
+| Strength | Discovery in the For You feed | Search, and a path to your channel |
 | Max length | 10 minutes recorded in the app; 3–10 minutes through scheduling apps | 3 minutes, square or vertical |
 | Text | Caption up to 2,200 characters | Title up to 100 characters, description |
 | Thumbnail | Pick a cover frame | Pick a frame in the app or upload an image in Studio |
@@ -29,7 +62,7 @@ export const youtubeShortsVsTiktok: Post0BlogPost = {
 
 ## Where TikTok wins
 
-- **Speed.** New accounts can get views quickly if a video lands.
+- **Big hits.** My two biggest gaps were both on TikTok: 71.4K against 2.4K, and 80.1K against 12K.
 - **Culture.** Trends, sounds and formats start there.
 - **Community features** like Duets and Stitches.
 
@@ -48,7 +81,7 @@ Read [how long YouTube Shorts can be](/blog/how-long-can-youtube-shorts-be), [ho
     {
       question: 'Which is easier to grow on, Shorts or TikTok?',
       answer:
-        'TikTok often gives new accounts views faster. Shorts views tend to build more slowly but keep coming through search. Posting the same video to both covers both.',
+        'It depends on the video. Of 15 tennis videos I posted to both, Shorts won 9 and TikTok won 6, but TikTok had the two biggest hits. Posting the same video to both costs little and covers both.',
     },
   ],
   sources: [

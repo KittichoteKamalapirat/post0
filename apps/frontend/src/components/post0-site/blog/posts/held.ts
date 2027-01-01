@@ -1,11 +1,9 @@
 // Posts on hold: written, but not published even after publishAt has passed.
 // To release one, set a new publishAt in its file and remove its slug here.
 export const POST0_HELD_BLOG_SLUGS = new Set([
-  'post-to-multiple-tiktok-accounts',
   'social-media-for-coaches',
   'post-to-multiple-instagram-accounts',
   'instagram-reels-vs-posts',
-  'founder-led-video-marketing',
   'social-media-for-freelancers',
   'how-to-schedule-instagram-posts',
   'social-media-for-owner-operated-business',
