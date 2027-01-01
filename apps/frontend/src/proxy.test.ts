@@ -301,6 +301,17 @@ describe('The launch site on its own address', () => {
     expect(location(file)).toBeNull();
   });
 
+  it('is in search on production only', async () => {
+    for (const [app, robots] of [
+      ['https://post0.ai', null],
+      ['https://dev.post0.ai', 'noindex'],
+    ]) {
+      vi.stubEnv('FRONTEND_URL', app);
+      const page = await at('https://launch.test/tidemark');
+      expect(page.headers.get('x-robots-tag')).toBe(robots);
+    }
+  });
+
   it('shows AI apps how to sign in to its MCP URL', async () => {
     for (const path of [
       '/.well-known/oauth-protected-resource/api/mcp-launchcoco',

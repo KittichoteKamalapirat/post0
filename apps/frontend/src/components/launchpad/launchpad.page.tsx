@@ -58,6 +58,7 @@ export const LaunchpadPage: FC<{ children: ReactNode }> = async ({
               ['/mine', 'Your launches'],
               ['/connect', 'Use it from your AI app'],
               ['/privacy', 'Privacy'],
+              [`${process.env.FRONTEND_URL}/terms`, 'Terms'],
             ].map(([href, label]) => (
               <Link key={href} href={href} className="hover:underline">
                 {label}

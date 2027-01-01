@@ -13,8 +13,6 @@ export const launchpadMetadata = (
 ): Metadata => ({
   title: `${title} | ${LAUNCHPAD_NAME}`,
   description,
-  // stays out of search until the site is released
-  robots: { index: false, follow: false },
 });
 
 export const assertLaunchpad = () => {
