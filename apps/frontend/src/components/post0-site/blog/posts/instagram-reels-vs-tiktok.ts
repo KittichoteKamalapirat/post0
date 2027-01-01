@@ -28,6 +28,8 @@ I'm Shane. I build Post0, and I also run a tennis account called Kodoku Tennis. 
 
 Instagram is where this account works best. Most videos land somewhere between 10,000 and 200,000 views, and now and then one goes much further: 11.6 million, 13.6 million, and one at 191 million.
 
+![Kodoku Tennis on Instagram: three pinned Reels with 191M, 11.6M and 13.6M views, and six recent ones with 10.9K to 101K](/post0/blog/kodoku-instagram-reels.webp 1179x2088)
+
 I don't know why. It is one account about one sport, so don't take it as a rule. What it did teach me is not to pick an app from general advice. Post the same videos to both for a few weeks and read your own numbers.
 
 ## Side by side
