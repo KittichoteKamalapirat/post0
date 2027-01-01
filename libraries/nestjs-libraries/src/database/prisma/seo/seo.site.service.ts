@@ -258,8 +258,8 @@ export class SeoSiteService {
     return { reachable: true, icon: null };
   }
 
-  // whether the website a customer is typing answers, and its icon. Free, and
-  // nothing is stored
+  // whether the website a customer is typing answers, and its icon. Free. The
+  // answer stays in the cache for a few minutes and is written nowhere else
   async icon(org: string, { domain }: SeoWebsiteDto): Promise<SeoWebsiteIcon> {
     this._seoService.assertEnabled(org);
     const { hostname } = this._siteCheckService.address(domain);
