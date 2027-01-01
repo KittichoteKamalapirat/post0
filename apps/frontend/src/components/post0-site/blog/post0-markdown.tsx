@@ -127,7 +127,7 @@ export const Post0Markdown = ({ source }: { source: string }) => {
       );
     } else {
       const para = take(
-        (l) => !!l && !/^(#{2,3} |!\[|- |\d+\. |\|)/.test(l)
+        (l) => !!l && !IMAGE.test(l) && !/^(#{2,3} |- |\d+\. |\|)/.test(l)
       );
       blocks.push(<P key={key}>{renderInline(para.join(' '))}</P>);
     }

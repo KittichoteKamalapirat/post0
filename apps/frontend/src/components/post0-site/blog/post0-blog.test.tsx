@@ -134,4 +134,12 @@ describe('Post0Markdown', () => {
     expect(html).toContain('<p');
     expect(html).not.toContain('![');
   });
+
+  it('treats a picture line without a size as text instead of looping', () => {
+    const html = renderToStaticMarkup(
+      <Post0Markdown source={'![A list](/post0/blog/a.webp)\n\nOutro'} />
+    );
+    expect(html).not.toContain('<img');
+    expect(html).toContain('Outro');
+  });
 });
