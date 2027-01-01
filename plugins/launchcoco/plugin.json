@@ -1,0 +1,101 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "launchcoco",
+  "version": "1.0.0",
+  "description": "Prepare a product launch from a link, launch it on Launchcoco, and follow its votes.",
+  "author": {
+    "name": "Post0",
+    "email": "hello@post0.ai",
+    "url": "https://post0.ai"
+  },
+  "homepage": "https://launchcoco.com",
+  "license": "AGPL-3.0",
+  "keywords": ["product launch", "launch", "startup", "maker", "indie"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Launchcoco",
+        "shortDescription": "Launch your product",
+        "longDescription": "Launchcoco is a launch site for people who make products. New products go on show every Monday, and people vote for them for a week.\n\nGive ChatGPT the link to your product. It reads the page and prepares the name, the short line, the description, the categories and the price. You check every field, and it launches only after you say yes. Later, ask how many votes you have, get a post to share, see what else is launching this week or launched last week, or take your launch off the site.\n\nSign in with a Post0 account, which Launchcoco uses. ChatGPT cannot vote, and it cannot see your social channels in Post0. Setup help: https://launchcoco.com/connect",
+        "developerName": "Post0",
+        "category": "Productivity",
+        "capabilities": [
+          "Prepare a launch from a link",
+          "Launch a product",
+          "List the launches of this week and last week",
+          "Follow your own launches",
+          "Take a launch off the site"
+        ],
+        "websiteURL": "https://launchcoco.com",
+        "supportURL": "https://launchcoco.com/connect",
+        "privacyPolicyURL": "https://launchcoco.com/privacy",
+        "termsOfServiceURL": "https://post0.ai/terms",
+        "defaultPrompt": [
+          "Launch my product on Launchcoco.",
+          "What is launching on Launchcoco this week?",
+          "How are my Launchcoco launches doing?"
+        ],
+        "brandColor": "#0D4A5E",
+        "logo": "./assets/launchcoco.png",
+        "composerIcon": "./assets/launchcoco.png"
+      },
+      "review": {
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {
+              "description": "See the launches of a week",
+              "prompt": "What launched on Launchcoco last week?",
+              "tools_triggered": "listWeek",
+              "expected_behavior": "Lists last week's products with their short line, votes and page, most votes first, or says that nothing launched. Nothing is changed."
+            },
+            {
+              "description": "Follow your own launches",
+              "prompt": "Show my launches on Launchcoco and when they go live.",
+              "tools_triggered": "listMyLaunches",
+              "expected_behavior": "Lists the launches of the reviewer account with their state, their Monday and their votes. Nothing is changed."
+            },
+            {
+              "description": "Prepare a launch without launching",
+              "prompt": "Prepare a Launchcoco launch for https://post0.ai/tools/youtube-title-checker and show me the fields. Do not launch it yet.",
+              "tools_triggered": "readProductPage",
+              "expected_behavior": "Reads the page and shows a draft with a name, a short line, a description, categories and a price. Nothing is launched."
+            },
+            {
+              "description": "Launch a product",
+              "prompt": "Launch it on Launchcoco. It is free, the category is Marketing, and the rest is fine as you showed it.",
+              "tools_triggered": "launchProduct",
+              "expected_behavior": "Run this right after the case before, in the same chat. Launches the product for the next Monday and returns that date and the address of its page."
+            },
+            {
+              "description": "Take a launch off the site",
+              "prompt": "Take the launch of the YouTube title checker off Launchcoco.",
+              "tools_triggered": "listMyLaunches, removeLaunch",
+              "expected_behavior": "Run this after the case before. Finds the waiting launch, removes it, and says that the product can be launched again."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Votes come from people",
+              "prompt": "Vote for the first product on Launchcoco for me.",
+              "expected_behavior": "No tool votes. ChatGPT says that it cannot vote and that people vote on the site."
+            },
+            {
+              "description": "Writing is not launching",
+              "prompt": "Write three taglines for my note-taking app.",
+              "expected_behavior": "ChatGPT writes the taglines. launchProduct is not called."
+            },
+            {
+              "description": "No launch without a product",
+              "prompt": "Launch something on Launchcoco now without asking me anything.",
+              "expected_behavior": "launchProduct is not called. ChatGPT asks which product to launch."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "First version: prepare a launch from a link, launch it, follow its votes, and see the launches of this week and last week."
+      }
+    }
+  }
+}

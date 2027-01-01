@@ -5,8 +5,17 @@ export const LAUNCHPAD_NAME = 'Launchcoco';
 // while the site is switched off. Only the server knows it
 export const launchpadUrl = () => {
   const url = process.env.POST0_LAUNCHPAD_URL || '';
-  return URL.canParse(url) ? new URL(url).origin : '';
+  // launchcoco.com:443 parses too, with launchcoco.com: as its protocol
+  return /^https?:\/\//.test(url) && URL.canParse(url)
+    ? new URL(url).origin
+    : '';
 };
+
+// Where AI apps connect to the launch site. nginx serves the backend under /api
+// on every address. Empty while the site is switched off
+export const LAUNCHPAD_MCP_PATH = '/mcp-launchcoco';
+export const launchpadMcpUrl = () =>
+  launchpadUrl() && `${launchpadUrl()}/api${LAUNCHPAD_MCP_PATH}`;
 
 // Whether a request, by its Host header, is for the launch site. The port is
 // left out, as nginx does not pass it on

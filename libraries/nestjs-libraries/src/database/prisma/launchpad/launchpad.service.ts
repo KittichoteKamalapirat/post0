@@ -53,7 +53,18 @@ const MAX_WAITING = 3;
 // page itself do for the rest
 const MAX_DESCRIBED_PER_DAY = 1000;
 // What else has an address next to the product pages
-const RESERVED = ['new', 'mine', 'signin', 'api', 'auth', 'launchpad'];
+const RESERVED = [
+  'new',
+  'mine',
+  'signin',
+  'api',
+  'auth',
+  'launchpad',
+  'connect',
+  'privacy',
+  'terms',
+  'mcp',
+];
 
 const CATEGORY_WORDS: [LaunchpadCategory, RegExp][] = [
   ['AI', /\b(ai|gpt|llm|agents?)\b/i],
