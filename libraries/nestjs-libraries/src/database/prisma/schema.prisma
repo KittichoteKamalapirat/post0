@@ -24,6 +24,8 @@ model Organization {
   apiKey              String?
   paymentId           String?
   streakSince         DateTime?
+  // The last weekly result email, there is one every Monday
+  weeklyResultAt      DateTime?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   deletedAt           DateTime?
@@ -155,6 +157,7 @@ model User {
   sendStreakEmails      Boolean              @default(true)
   sendWeeklyScoreEmails Boolean              @default(true)
   sendMilestoneEmails   Boolean              @default(true)
+  sendWeeklyResultEmails Boolean             @default(true)
   // The last "your video hit 1,000 views" email, there is one a week at most
   milestoneEmailAt      DateTime?
   // Sign-in tokens issued before it are refused (password reset)

@@ -1,4 +1,9 @@
-import { emailLayout, emailMilestone, emailPostCard } from './email.templates';
+import {
+  emailLayout,
+  emailMilestone,
+  emailPostCard,
+  emailWeeklyResult,
+} from './email.templates';
 
 describe('email templates', () => {
   const card = (caption: string) =>
@@ -85,6 +90,48 @@ describe('email templates', () => {
         'Your post just hit 1,000 views, your best in 100 posts!'
       );
       expect(html).toContain('More than any of your last 100 posts on TikTok.');
+    });
+  });
+
+  describe('the weekly result', () => {
+    const weekly = (post: object = {}) =>
+      emailWeeklyResult({
+        posts: 4,
+        total: 1240,
+        views: 900,
+        usual: 300,
+        video: true,
+        platformName: 'TikTok',
+        platformIcon: 'https://post0.ai/icons/platforms/tiktok.png',
+        channelName: '<b>chef</b>',
+        caption: '<script>alert(1)</script>',
+        postUrl: 'https://www.tiktok.com/@chef/video/1?a=1&b=2',
+        ...post,
+      });
+
+    it('says what the week got, and escapes what users wrote', () => {
+      const { subject, html } = weekly();
+      expect(subject).toBe('Your week: 1,240 views from 4 posts');
+      expect(html).toContain('This video got 3 times your usual views');
+      expect(html).toContain('900 views');
+      expect(html).toContain('300 views');
+      expect(html).not.toContain('<script>');
+      expect(html).not.toContain('<b>');
+      expect(weekly({ posts: 1, total: 1 }).subject).toBe(
+        'Your week: 1 view from 1 post'
+      );
+    });
+
+    it.each([
+      [450, 300, 'A steady week. This video got 1.5 times your usual views'],
+      [300, 300, 'about your usual views'],
+      [100, 300, 'no post reached your usual views yet'],
+      [0, undefined, 'After 5 older posts'],
+    ])('%s views with a usual of %s', (views, usual, text) => {
+      const { html } = weekly({ views, usual });
+      expect(html).toContain(text);
+      expect(html.includes('Your usual')).toBe(usual !== undefined);
+      expect(html).not.toMatch(/NaN|Infinity|undefined/);
     });
   });
 });

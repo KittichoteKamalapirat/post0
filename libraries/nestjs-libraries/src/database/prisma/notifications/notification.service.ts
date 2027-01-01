@@ -127,7 +127,10 @@ export class NotificationService {
   async sendMilestoneEmails(orgId: string, subject: string, html: string) {
     const weekAgo = dayjs().subtract(7, 'day').toDate();
     const members =
-      await this._organizationRepository.getMilestoneEmailRecipients(orgId);
+      await this._organizationRepository.getResultEmailRecipients(
+        orgId,
+        'sendMilestoneEmails'
+      );
     for (const { user } of members) {
       try {
         if (
@@ -145,6 +148,20 @@ export class NotificationService {
         }
       } catch (err) {
         console.error(`Milestone email of ${orgId} could not start:`, err);
+      }
+    }
+  }
+
+  async sendWeeklyResultEmails(orgId: string, subject: string, html: string) {
+    const members = await this._organizationRepository.getResultEmailRecipients(
+      orgId,
+      'sendWeeklyResultEmails'
+    );
+    for (const { user } of members) {
+      try {
+        await this._emailService.sendEmail(user.email, subject, html, 'bottom');
+      } catch (err) {
+        console.error(`Weekly result of ${orgId} could not start:`, err);
       }
     }
   }

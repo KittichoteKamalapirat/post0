@@ -16,6 +16,7 @@ import { SeoActivity } from '@post0/orchestrator/activities/seo.activity';
 import { SeoAuditActivity } from '@post0/orchestrator/activities/seo.audit.activity';
 import { LaunchpadActivity } from '@post0/orchestrator/activities/launchpad.activity';
 import { MilestonesActivity } from '@post0/orchestrator/activities/milestones.activity';
+import { WeeklyResultActivity } from '@post0/orchestrator/activities/weekly.result.activity';
 
 const activities = [
   PostActivity,
@@ -30,6 +31,7 @@ const activities = [
   SeoActivity,
   SeoAuditActivity,
   MilestonesActivity,
+  WeeklyResultActivity,
   LaunchpadActivity,
 ];
 @Module({

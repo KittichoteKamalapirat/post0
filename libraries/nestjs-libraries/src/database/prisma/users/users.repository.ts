@@ -311,6 +311,7 @@ export class UsersRepository {
         sendStreakEmails: true,
         sendWeeklyScoreEmails: true,
         sendMilestoneEmails: true,
+        sendWeeklyResultEmails: true,
       },
     });
   }
@@ -326,6 +327,7 @@ export class UsersRepository {
         sendStreakEmails: body.sendStreakEmails,
         sendWeeklyScoreEmails: body.sendWeeklyScoreEmails,
         sendMilestoneEmails: body.sendMilestoneEmails,
+        sendWeeklyResultEmails: body.sendWeeklyResultEmails,
       },
     });
   }

@@ -731,7 +731,10 @@ export class OrganizationRepository {
   }
 
   // iPhone guests have a placeholder address until they sign in
-  getMilestoneEmailRecipients(orgId: string) {
+  getResultEmailRecipients(
+    orgId: string,
+    wanted: 'sendMilestoneEmails' | 'sendWeeklyResultEmails'
+  ) {
     return this._userOrg.model.userOrganization.findMany({
       where: {
         organizationId: orgId,
@@ -740,7 +743,7 @@ export class OrganizationRepository {
         user: {
           activated: true,
           deletedAt: null,
-          sendMilestoneEmails: true,
+          [wanted]: true,
           email: { not: { endsWith: '.invalid' } },
         },
       },
