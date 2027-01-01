@@ -12,6 +12,7 @@ import type {
   SeoRankTracking,
   SeoTodos,
   SeoTrends,
+  SeoWebsiteIcon,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
   SeoCheck,
@@ -49,6 +50,18 @@ export const useMounted = () => {
 export const useSeoOverview = () => {
   const load = useLoad();
   return useSWR<SeoOverview>('/seo/checks', load);
+};
+
+// whether the website typed on the first visit opens, and its icon
+export const useSeoWebsiteIcon = (domain: string | null) => {
+  const load = useLoad();
+  return useSWR<SeoWebsiteIcon>(
+    domain ? `/seo/website/icon?domain=${encodeURIComponent(domain)}` : null,
+    load,
+    // a look that failed says nothing about the website, and each new one
+    // counts against the day's limit
+    { shouldRetryOnError: false, revalidateOnFocus: false }
+  );
 };
 
 // every trend of the overview in one read
