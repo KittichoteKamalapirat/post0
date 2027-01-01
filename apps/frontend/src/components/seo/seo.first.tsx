@@ -12,7 +12,6 @@ import {
 import { plainToInstance } from 'class-transformer';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
-import { Input } from '@post0/react/form/input';
 import { pillPrimaryClassName } from '@post0/frontend/components/design/primitives';
 import {
   LoadSeoWebsiteDto,
@@ -40,6 +39,7 @@ import {
 import { RowLink } from '@post0/frontend/components/seo/seo.insights';
 import { plain, UpgradeButton } from '@post0/frontend/components/seo/seo.weekly';
 import { BuyCredits } from '@post0/frontend/components/seo/seo.credits';
+import { SeoWebsiteField } from '@post0/frontend/components/seo/seo.website.field';
 
 // the questions of the first AI check, fewer when the credits are short
 const FIRST_QUESTIONS = 2;
@@ -410,21 +410,7 @@ export const SeoFirstVisit: FC<{
         )}
       </p>
       <form onSubmit={submit} noValidate className="flex flex-col gap-[12px]">
-        <Input
-          disableForm
-          removeError
-          name="website"
-          label="Your website"
-          translationKey="seo_first_website"
-          aria-label={t('seo_first_website', 'Your website')}
-          placeholder="example.com"
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={domain}
-          onChange={(e) => setTyped(e.target.value)}
-        />
+        <SeoWebsiteField value={domain} onChange={setTyped} />
         <Problem
           text={
             invalid &&

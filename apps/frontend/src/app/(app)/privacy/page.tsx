@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'December 31, 2026';
+  const lastUpdated = 'January 1, 2027';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -143,10 +143,12 @@ export default function PrivacyPage() {
           DataForSEO, which looks them up on Google, ChatGPT and Gemini for us.
           We send the answers to OpenAI to list the brands and sources in them
           and to suggest what to do next. Our site check reads the public pages
-          of the website you enter. We keep the results in your workspace so
-          you can see how they change over time. If you ask for SEO results
-          from an AI app you connected to Post0, such as Claude or ChatGPT, the
-          results are sent to that app and handled under its own terms.
+          of the website you enter. When you type a website in the SEO section,
+          we open its home page right away to show its icon. We keep the
+          results in your workspace so you can see how they change over time.
+          If you ask for SEO results from an AI app you connected to Post0,
+          such as Claude or ChatGPT, the results are sent to that app and
+          handled under its own terms.
         </p>
 
         <h2 className="text-xl font-semibold mt-8 mb-3">

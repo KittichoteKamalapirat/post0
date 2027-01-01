@@ -264,6 +264,17 @@ export class SeoController {
     return this._seoLookupService.checkRanks(org.id, body);
   }
 
+  // the icon of the website typed on the first visit, free. A POST, though it
+  // only reads: it visits a website and counts toward a limit, which another
+  // site must not set off, and the domain stays out of logged addresses
+  @Post('/website/icon')
+  getWebsiteIcon(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoWebsiteDto
+  ) {
+    return this._seoSiteService.icon(org.id, body);
+  }
+
   @Post('/setup')
   setup(
     @GetOrgFromRequest() org: Organization,

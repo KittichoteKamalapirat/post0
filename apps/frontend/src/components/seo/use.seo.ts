@@ -12,6 +12,7 @@ import type {
   SeoRankTracking,
   SeoTodos,
   SeoTrends,
+  SeoWebsiteIcon,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import {
   SeoCheck,
@@ -49,6 +50,32 @@ export const useMounted = () => {
 export const useSeoOverview = () => {
   const load = useLoad();
   return useSWR<SeoOverview>('/seo/checks', load);
+};
+
+// whether the website typed on the first visit opens, and its icon. It only
+// reads, but as a POST, so the domain stays out of addresses that logs keep
+export const useSeoWebsiteIcon = (domain: string | null) => {
+  const fetch = useFetch();
+  const look = useCallback(
+    async ([, website]: [string, string]) => {
+      const response = await fetch('/seo/website/icon', {
+        method: 'POST',
+        body: JSON.stringify({ domain: website }),
+      });
+      if (!response.ok) {
+        throw new Error(String(response.status));
+      }
+      return response.json();
+    },
+    [fetch]
+  );
+  return useSWR<SeoWebsiteIcon>(
+    domain ? ['seo-website-icon', domain] : null,
+    look,
+    // a look that failed says nothing about the website, and each new one
+    // counts against the day's limit
+    { shouldRetryOnError: false, revalidateOnFocus: false }
+  );
 };
 
 // every trend of the overview in one read

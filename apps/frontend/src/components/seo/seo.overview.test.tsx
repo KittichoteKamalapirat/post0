@@ -424,6 +424,7 @@ let state: {
   audit: () => Promise<unknown>;
   setup: () => Promise<unknown>;
   check: () => Promise<unknown>;
+  icon: () => Promise<unknown>;
   cost: number;
 };
 
@@ -439,7 +440,11 @@ const planReads = () =>
 // every request that starts something, in the order made
 const started = () =>
   api.request.mock.calls
-    .filter(([, options]) => options?.method === 'POST')
+    // the look at a typed website is a POST that starts nothing
+    .filter(
+      ([path, options]) =>
+        options?.method === 'POST' && path !== '/seo/website/icon'
+    )
     .map(([path, options]) => [path, JSON.parse(options.body)]);
 const undone = () =>
   api.request.mock.calls
@@ -465,6 +470,7 @@ beforeEach(() => {
     audit: () => reply({ id: 'a1' }, 201),
     setup: () => reply(SETUP, 201),
     check: () => reply({ id: 'c1' }, 201),
+    icon: () => reply({ reachable: true, icon: null }),
     cost: 1,
   };
   api.createEnabled = true;
@@ -500,6 +506,9 @@ beforeEach(() => {
     }
     if (path === '/seo/setup') {
       return state.setup();
+    }
+    if (path === '/seo/website/icon') {
+      return state.icon();
     }
     if (path === '/seo/audits') {
       return options.method === 'POST'
@@ -695,6 +704,8 @@ describe('the first visit', () => {
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.getByLabelText<HTMLSelectElement>(COUNTRY).value).toBe('gb');
+    // the website answered, so nothing offers to clear it
+    expect(await screen.findByText('Website found')).toBeTruthy();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(tabs()).toBeNull();
     expect(screen.queryByText(/credits left/)).toBeNull();
@@ -860,6 +871,29 @@ describe('the first visit', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('group', { name: 'Your answers' })
     );
+  });
+
+  it('checks the website typed even when the lookup could not open it', async () => {
+    state.icon = () => reply({ reachable: false });
+    show();
+    expect(
+      await screen.findByText(/^We could not open this website\./)
+    ).toBeTruthy();
+
+    await begin();
+
+    expect(started()[0]).toEqual(['/seo/audits', { domain: 'shop.example' }]);
+    expect(started()).toHaveLength(4);
+  });
+
+  it('checks the website while the lookup has not answered', async () => {
+    state.icon = () => new Promise(() => undefined);
+    show();
+
+    await begin();
+
+    expect(started()[0]).toEqual(['/seo/audits', { domain: 'shop.example' }]);
+    expect(started()).toHaveLength(4);
   });
 
   it('asks for a website it can read', async () => {

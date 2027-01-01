@@ -101,6 +101,8 @@ const calls: Record<Route, (org: { id: string }) => unknown> = {
     controller.searchKeywords(org as never, {} as never),
   checkRanks: (org) =>
     controller.checkRanks(org as never, { keywords: [] } as never),
+  getWebsiteIcon: (org) =>
+    controller.getWebsiteIcon(org as never, {} as never),
   setup: (org) => controller.setup(org as never, {} as never),
   checkSite: (org) => controller.checkSite(org as never, {} as never),
   getAudits: (org) => controller.getAudits(org as never),

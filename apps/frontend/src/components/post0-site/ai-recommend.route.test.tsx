@@ -181,6 +181,9 @@ it('says what the signed-in SEO section sends to DataForSEO and to a connected A
     'Google, ChatGPT and Gemini',
     'an AI app you connected to Post0',
     'when you use the SEO section or the free ChatGPT check',
+    // the visit made while a website is still being typed
+    'When you type a website in the SEO section, we open its home page right away to show its icon.',
+    'Last updated: January 1, 2027',
   ]) {
     expect(copy).toContain(said);
   }
