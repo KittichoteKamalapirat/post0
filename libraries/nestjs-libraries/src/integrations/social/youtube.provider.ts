@@ -25,7 +25,7 @@ import {
 } from '@post0/nestjs-libraries/integrations/social.abstract';
 import * as process from 'node:process';
 import dayjs from 'dayjs';
-import { compact, uniq } from 'lodash';
+import { uniq } from 'lodash';
 import { createReadStream, statSync } from 'fs';
 import { getSsrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { setHeartbeatDetails } from '@post0/nestjs-libraries/temporal/temporal.heartbeat';
@@ -1047,7 +1047,12 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         throw new RefreshToken(this.identifier, error, '{}');
       }
       if (status >= 400 && status < 500) {
-        throw new BadBody(this.identifier, error, '{}', 'Unknown Error');
+        throw new BadBody(
+          this.identifier,
+          error,
+          '{}',
+          this.handleErrors(error)?.value || 'Unknown Error'
+        );
       }
       throw err;
     }
@@ -1069,14 +1074,17 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         },
         options
       );
-      const threads = data.items || [];
+      // a comment under a channel post has no video
+      const threads = (data.items || []).filter(
+        ({ snippet }) => snippet?.videoId
+      );
       if (!threads.length) {
         return [];
       }
       const videos = await client.videos.list(
         {
           part: ['snippet'],
-          id: uniq(compact(threads.map(({ snippet }) => snippet?.videoId))),
+          id: uniq(threads.map(({ snippet }) => snippet!.videoId!)),
         },
         options
       );
@@ -1102,7 +1110,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
                   )
                 ).data.items || []
               : some;
-          const videoId = snippet?.videoId || '';
+          const videoId = snippet!.videoId!;
           return {
             ...this.toReply(snippet?.topLevelComment, internalId),
             post: {

@@ -142,6 +142,13 @@ describe('Facebook comments', () => {
       new FacebookProvider().getComments('token', '9')
     ).rejects.toBeInstanceOf(BadBody);
   });
+
+  it('does not call trouble at Meta a refusal', async () => {
+    answer(() => ({ error: { code: 2, message: 'try later' } }));
+    const reply = new FacebookProvider().replyToComment('token', '2_21', 'Hi');
+    await expect(reply).rejects.toThrow('try later');
+    await expect(reply).rejects.not.toBeInstanceOf(BadBody);
+  });
 });
 
 describe('Threads comments', () => {

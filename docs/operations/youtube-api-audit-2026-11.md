@@ -105,6 +105,9 @@ and are never stored.
 | youtube.comments.insert | a reply the creator wrote and sent | 50 |
 | youtube.videos.list | titles of the videos that were commented on | 1 |
 
+Opening the page costs 2 units for each channel, plus 1 for each of the newest 50
+threads with more answers than came with it, so 52 at most.
+
 Do not switch it on with project 505093554934 (dev and live share it) before
 Google verified the new scope: every user who connects YouTube would see the
 "unverified app" screen, and the project gets a limit of 100 new users. Test with

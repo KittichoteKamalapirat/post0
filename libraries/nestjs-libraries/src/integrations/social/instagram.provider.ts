@@ -15,7 +15,6 @@ import {
   AnalyticsUnavailable,
   BadBody,
   Disconnect,
-  RefreshToken,
   SocialAbstract,
   ValidityMedia,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
@@ -30,7 +29,6 @@ import { Tool } from '@post0/nestjs-libraries/integrations/tool.decorator';
 import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 import { hasExtension } from '@post0/helpers/utils/has.extension';
 
-// Somebody waits for the page
 
 @Rules(
   "Instagram should have at least one attachment, if it's a story, it can have only one picture"

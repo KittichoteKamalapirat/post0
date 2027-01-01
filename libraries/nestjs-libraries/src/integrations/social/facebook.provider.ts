@@ -33,6 +33,7 @@ import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboar
 export const META_GRAPH_API_VERSION = 'v25.0';
 // Post0's Facebook Pages app is on a newer Graph version
 const FACEBOOK_GRAPH_VERSION = 'v26.0';
+// Somebody waits for the page, so a slow answer is given up on
 const COMMENTS_TIMEOUT = 15_000;
 
 // Reading and answering comments, the same for Facebook, Instagram and Threads
@@ -54,6 +55,10 @@ export const metaCommentsRequest = async (
   // Code 190 is a token that ran out or was taken back
   if (answer.error.code === 190) {
     throw new RefreshToken(identifier, error, '{}');
+  }
+  // Codes 1 and 2 are trouble at Meta, which says nothing about the request
+  if (answer.error.is_transient || [1, 2].includes(answer.error.code)) {
+    throw new Error(error);
   }
   throw new BadBody(
     identifier,

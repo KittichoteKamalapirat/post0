@@ -802,6 +802,7 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
       this.identifier,
       `https://graph.threads.net/v1.0/${path}?${new URLSearchParams({
         fields,
+        limit: '50',
         access_token: token,
       })}`
     );
@@ -880,7 +881,23 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
       message,
       commentId
     );
-    await this.checkLoaded(creationId, token);
+    // Somebody waits, and words alone are ready at once: nothing is published
+    // after this gave up
+    for (
+      let i = 0;
+      (await this.checkContainerStatus(creationId, token)) === 'IN_PROGRESS';
+      i++
+    ) {
+      if (i === 5) {
+        throw new BadBody(
+          this.identifier,
+          '{}',
+          '{}',
+          'Threads is slow right now and your reply was not sent. Try again.'
+        );
+      }
+      await timer(2000);
+    }
     return {
       id: String(await this.publishContainer('me', token, creationId)),
       text: message,
