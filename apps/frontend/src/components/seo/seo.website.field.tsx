@@ -1,7 +1,7 @@
 'use client';
 
 import 'reflect-metadata';
-import { FC, useId, useRef, useState } from 'react';
+import { FC, useCallback, useId, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { plainToInstance } from 'class-transformer';
 import { Check, Globe } from 'lucide-react';
@@ -38,6 +38,16 @@ export const SeoWebsiteField: FC<{
   const { data, error } = useSeoWebsiteIcon(asked);
   // the icon the browser could not draw
   const [broken, setBroken] = useState<string | null>(null);
+  // the tick takes the clear button's place, which would leave a keyboard on
+  // that button nowhere
+  const keepFocus = useCallback(
+    (button: HTMLButtonElement) => () => {
+      if (document.activeElement === button) {
+        input.current?.focus();
+      }
+    },
+    []
+  );
 
   const state = !asked
     ? 'idle'
@@ -58,12 +68,12 @@ export const SeoWebsiteField: FC<{
         </label>
         <div
           className={clsx(
-            'flex h-[52px] items-center gap-[10px] rounded-[12px] border bg-white ps-[14px] pe-[4px]',
+            'flex h-[52px] items-center gap-[10px] rounded-[12px] border bg-white ps-[14px] pe-[4px] focus-within:ring-2 focus-within:ring-post0-ink',
             state === 'found'
               ? 'border-post0-score-good'
               : state === 'unreachable'
               ? 'border-post0-accent'
-              : 'border-post0-line focus-within:border-post0-ink'
+              : 'border-post0-line'
           )}
         >
           <span
@@ -109,6 +119,7 @@ export const SeoWebsiteField: FC<{
           ) : (
             !!value && (
               <button
+                ref={keepFocus}
                 type="button"
                 aria-label={t('seo_first_clear', 'Clear website')}
                 onClick={() => {
