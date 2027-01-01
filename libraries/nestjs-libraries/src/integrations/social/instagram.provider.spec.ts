@@ -1,4 +1,7 @@
-import { AnalyticsUnavailable } from '@post0/nestjs-libraries/integrations/social.abstract';
+import {
+  AnalyticsUnavailable,
+  RefreshToken,
+} from '@post0/nestjs-libraries/integrations/social.abstract';
 import { InstagramProvider } from './instagram.provider';
 import { InstagramStandaloneProvider } from './instagram.standalone.provider';
 
@@ -156,5 +159,107 @@ describe('Instagram post analytics', () => {
       expect.stringContaining('media media-1 (integration integration-1)'),
       JSON.stringify(graphError)
     );
+  });
+});
+
+describe('Instagram comments', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+  const answer = (body: any) =>
+    jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(async () => new Response(JSON.stringify(body)));
+
+  it('reads the posts, their comments and the answers in one request', async () => {
+    const request = answer({
+      username: 'andy',
+      media: {
+        data: [
+          { id: '1', permalink: 'https://www.instagram.com/p/1/' },
+          {
+            id: '2',
+            caption: 'My serve',
+            permalink: 'https://www.instagram.com/p/2/',
+            comments: {
+              data: [
+                {
+                  id: '21',
+                  text: 'Nice!',
+                  username: 'fan',
+                  timestamp: '2027-01-01T01:00:00+0000',
+                  replies: {
+                    data: [
+                      {
+                        id: '22',
+                        text: 'Thanks',
+                        user: { id: '9' },
+                        timestamp: '2027-01-01T02:00:00+0000',
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    await expect(
+      new InstagramStandaloneProvider().getComments('token', 'account-1')
+    ).resolves.toEqual([
+      {
+        id: '21',
+        text: 'Nice!',
+        author: 'fan',
+        own: false,
+        createdAt: '2027-01-01T01:00:00+0000',
+        post: {
+          id: '2',
+          text: 'My serve',
+          url: 'https://www.instagram.com/p/2/',
+        },
+        replies: [
+          {
+            id: '22',
+            text: 'Thanks',
+            author: '',
+            own: true,
+            createdAt: '2027-01-01T02:00:00+0000',
+          },
+        ],
+      },
+    ]);
+    expect(request).toHaveBeenCalledTimes(1);
+    const url = new URL(String(request.mock.calls[0][0]));
+    expect(url.host).toBe('graph.instagram.com');
+    expect(url.pathname).toMatch(/\/account-1$/);
+  });
+
+  it('answers a comment with the page token only', async () => {
+    const request = answer({ id: '30' });
+    await expect(
+      new InstagramProvider().replyToComment('page___user', '21', 'Thanks & bye')
+    ).resolves.toMatchObject({ id: '30', text: 'Thanks & bye', own: true });
+    const [url, options] = request.mock.calls[0];
+    expect(String(url)).toMatch(
+      /^https:\/\/graph\.facebook\.com\/v[\d.]+\/21\/replies$/
+    );
+    expect(options!.method).toBe('POST');
+    expect(Object.fromEntries(options!.body as URLSearchParams)).toEqual({
+      message: 'Thanks & bye',
+      access_token: 'page',
+    });
+  });
+
+  it('asks for a new token only when the old one is refused', async () => {
+    answer({ error: { code: 190, message: 'expired' } });
+    await expect(
+      new InstagramProvider().getComments('t', '1')
+    ).rejects.toBeInstanceOf(RefreshToken);
+    answer({ error: { code: 100, error_user_msg: 'Comment was deleted' } });
+    await expect(
+      new InstagramProvider().replyToComment('t', '1', 'Hi')
+    ).rejects.toMatchObject({ message: 'Comment was deleted' });
   });
 });

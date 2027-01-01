@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   toolsEnabled: false,
   leagueEnabled: false,
   listeningEnabled: false,
+  commentsEnabled: false,
   post0Guest: false,
 }));
 
@@ -26,6 +27,7 @@ vi.mock('@post0/react/helpers/variable.context', () => ({
     toolsEnabled: state.toolsEnabled,
     leagueEnabled: state.leagueEnabled,
     listeningEnabled: state.listeningEnabled,
+    commentsEnabled: state.commentsEnabled,
   }),
 }));
 vi.mock('@post0/react/translation/get.transation.service.client', () => ({
@@ -42,6 +44,7 @@ beforeEach(() => {
   state.toolsEnabled = false;
   state.leagueEnabled = false;
   state.listeningEnabled = false;
+  state.commentsEnabled = false;
   state.post0Guest = false;
 });
 
@@ -83,4 +86,14 @@ it('shows Listening only while its beta is on, and never to a guest', () => {
 
   state.post0Guest = true;
   expect(paths()).not.toContain('/inspiration?view=listening');
+});
+
+it('shows Comments only while its beta is on, and never to a guest', () => {
+  expect(paths()).not.toContain('/comments');
+
+  state.commentsEnabled = true;
+  expect(paths()).toContain('/comments');
+
+  state.post0Guest = true;
+  expect(paths()).not.toContain('/comments');
 });

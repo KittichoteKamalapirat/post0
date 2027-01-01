@@ -217,6 +217,19 @@ export class IntegrationManager {
       .filter((p) => !!p.viewMilestones && !this.isHiddenProvider(p.identifier))
       .map((p) => p.identifier);
   }
+  // Names of the platforms whose comments Post0 can read and answer, each once
+  getCommentPlatforms() {
+    return [
+      ...new Set(
+        socialIntegrationList
+          .filter(
+            (p) => !!p.getComments && !this.isHiddenProvider(p.identifier)
+          )
+          // the second line of a name says how the channel is connected
+          .map((p) => p.name.split('\n')[0])
+      ),
+    ];
+  }
   getChannelInformationProviders() {
     return socialIntegrationList
       .filter((p) => !!p.channelInformation)

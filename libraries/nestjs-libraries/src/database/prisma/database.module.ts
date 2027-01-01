@@ -43,6 +43,7 @@ import { SignatureRepository } from '@post0/nestjs-libraries/database/prisma/sig
 import { SignatureService } from '@post0/nestjs-libraries/database/prisma/signatures/signature.service';
 import { VideoProjectRepository } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.repository';
 import { VideoProjectService } from '@post0/nestjs-libraries/database/prisma/video-projects/video-project.service';
+import { CommentsService } from '@post0/nestjs-libraries/database/prisma/comments/comments.service';
 import { ToolsService } from '@post0/nestjs-libraries/database/prisma/tools/tools.service';
 import { HookScoreRepository } from '@post0/nestjs-libraries/database/prisma/tools/hook.score.repository';
 import { MilestonesService } from '@post0/nestjs-libraries/database/prisma/milestones/milestones.service';
@@ -155,6 +156,7 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     VideoProjectService,
     VideoProjectRepository,
     ToolsService,
+    CommentsService,
     HookScoreRepository,
     MilestonesService,
     MilestonesRepository,

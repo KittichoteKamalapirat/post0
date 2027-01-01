@@ -102,6 +102,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           toolsEnabled={process.env.POST0_TOOLS_ENABLED === 'true'}
           leagueEnabled={process.env.POST0_LEAGUE_ENABLED === 'true'}
           listeningEnabled={process.env.POST0_LISTENING_ENABLED === 'true'}
+          commentsEnabled={process.env.POST0_COMMENTS_ENABLED === 'true'}
           mediaProcessing={
             process.env.STORAGE_PROVIDER === 'cloudflare' &&
             !!process.env.RUNPOD_API_KEY &&

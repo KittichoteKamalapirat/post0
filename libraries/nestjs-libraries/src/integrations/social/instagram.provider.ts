@@ -1,6 +1,8 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  ChannelComment,
+  ChannelReply,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -13,6 +15,7 @@ import {
   AnalyticsUnavailable,
   BadBody,
   Disconnect,
+  RefreshToken,
   SocialAbstract,
   ValidityMedia,
 } from '@post0/nestjs-libraries/integrations/social.abstract';
@@ -23,6 +26,9 @@ import { META_GRAPH_API_VERSION } from '@post0/nestjs-libraries/integrations/soc
 import { Tool } from '@post0/nestjs-libraries/integrations/tool.decorator';
 import { DashboardFunction } from '@post0/nestjs-libraries/integrations/dashboard.function.decorator';
 import { hasExtension } from '@post0/helpers/utils/has.extension';
+
+// Somebody waits for the page
+const COMMENTS_TIMEOUT = 15_000;
 
 @Rules(
   "Instagram should have at least one attachment, if it's a story, it can have only one picture"
@@ -48,6 +54,8 @@ export class InstagramProvider
   editor = 'normal' as const;
   gradeAccount = true;
   viewMilestones = true;
+  // Meta refuses a longer comment
+  replyMaxLength = 300;
   dto = InstagramDto;
   maxLength() {
     return 2200;
@@ -1241,6 +1249,93 @@ export class InstagramProvider
         status: 'success',
       },
     ];
+  }
+
+  // Instagram gives the writer's id only when the channel wrote it itself
+  private toReply(comment: any, channel: string): ChannelReply {
+    return {
+      id: String(comment.id),
+      text: comment.text || '',
+      author: comment.username || '',
+      own: !!comment.user || comment.username === channel,
+      createdAt: comment.timestamp,
+    };
+  }
+
+  private async commentsRequest(url: string, body?: URLSearchParams) {
+    const answer = await (
+      await fetch(url, {
+        ...(body && { method: 'POST', body }),
+        signal: AbortSignal.timeout(COMMENTS_TIMEOUT),
+      })
+    ).json();
+    if (!answer?.error) {
+      return answer;
+    }
+    const error = JSON.stringify(answer.error);
+    // Code 190 is a token that ran out or was taken back
+    if (answer.error.code === 190) {
+      throw new RefreshToken(this.identifier, error, '{}');
+    }
+    throw new BadBody(
+      this.identifier,
+      error,
+      '{}',
+      answer.error.error_user_msg || 'Unknown Error'
+    );
+  }
+
+  // One request reads the newest posts with their comments and the answers
+  async getComments(
+    token: string,
+    internalId: string,
+    type = 'graph.facebook.com'
+  ): Promise<ChannelComment[]> {
+    const [accessToken] = token.split('___');
+    const comment = 'id,text,timestamp,username,user';
+    const { username, media } = await this.commentsRequest(
+      `https://${type}/${META_GRAPH_API_VERSION}/${internalId}?${new URLSearchParams(
+        {
+          fields: `username,media.limit(25){id,caption,permalink,comments.limit(50){${comment},replies.limit(25){${comment}}}}`,
+          access_token: accessToken,
+        }
+      )}`
+    );
+    return (media?.data || []).flatMap((post: any) =>
+      (post.comments?.data || []).map((item: any) => ({
+        ...this.toReply(item, username),
+        post: {
+          id: String(post.id),
+          text: post.caption || '',
+          url: post.permalink || '',
+        },
+        replies: (item.replies?.data || []).map((reply: any) =>
+          this.toReply(reply, username)
+        ),
+      }))
+    );
+  }
+
+  async replyToComment(
+    token: string,
+    commentId: string,
+    message: string,
+    type = 'graph.facebook.com'
+  ): Promise<ChannelReply> {
+    const [accessToken] = token.split('___');
+    const { id } = await this.commentsRequest(
+      `https://${type}/${META_GRAPH_API_VERSION}/${encodeURIComponent(
+        commentId
+      )}/replies`,
+      new URLSearchParams({ message, access_token: accessToken })
+    );
+    return {
+      id: String(id),
+      text: message,
+      author: '',
+      own: true,
+      createdAt: new Date().toISOString(),
+    };
   }
 
   private setTitle(name: string) {

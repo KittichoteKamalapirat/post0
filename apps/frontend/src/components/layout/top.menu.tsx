@@ -32,8 +32,13 @@ export const useCalendarLabel = () => {
 export const useMenuItem = () => {
   const t = useT();
   const user = useUser();
-  const { createEnabled, toolsEnabled, leagueEnabled, listeningEnabled } =
-    useVariables();
+  const {
+    createEnabled,
+    toolsEnabled,
+    leagueEnabled,
+    listeningEnabled,
+    commentsEnabled,
+  } = useVariables();
   const calendarLabel = useCalendarLabel();
 
   const firstMenu = [
@@ -106,6 +111,29 @@ export const useMenuItem = () => {
       path: '/media',
       place: 'posts',
       add: { name: t('upload_media', 'Upload media'), path: '/media' },
+    },
+    {
+      name: t('comments', 'Comments'),
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+        >
+          <path
+            d="M6.5 16.25 2.75 17.25 3.75 13.75A7.25 7.25 0 1 1 6.5 16.25ZM7 8.5H13M7 11.5H11"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/comments',
+      hide: !commentsEnabled || !!user?.post0Guest,
+      place: 'posts',
     },
     {
       name: t('inspiration', 'Inspiration'),
