@@ -858,7 +858,7 @@ describe('the icon of a website being typed', () => {
     expect(asked).toEqual([]);
   });
 
-  it('is kept for everyone for 10 minutes, a failure for one', async () => {
+  it('is kept for a workspace for 10 minutes, a failure for one', async () => {
     routes['https://gone.com/'] = new Error('ENOTFOUND');
     routes['http://gone.com/'] = new Error('ENOTFOUND');
     const now = Date.now.bind(Date);
@@ -866,7 +866,7 @@ describe('the icon of a website being typed', () => {
     jest.spyOn(Date, 'now').mockImplementation(() => now() + later);
     const askedFor = async (domain: string) => {
       asked.length = 0;
-      await look(domain, 'other');
+      await look(domain);
       return asked.length > 0;
     };
     const found = await look();
@@ -874,7 +874,7 @@ describe('the icon of a website being typed', () => {
 
     later = 59_000;
     asked.length = 0;
-    await expect(look('acme.com', 'other')).resolves.toEqual(found);
+    await expect(look()).resolves.toEqual(found);
     expect(await askedFor('gone.com')).toBe(false);
 
     later = 61_000;
@@ -901,6 +901,19 @@ describe('the icon of a website being typed', () => {
     await expect(look('acme.com', 'other')).resolves.toMatchObject({
       reachable: true,
     });
+  });
+
+  // an answer shared between workspaces would show, past the limit, which
+  // websites the others had looked up
+  it('keeps what one workspace looked up from the others', async () => {
+    await look('acme.com', 'other');
+    for (let i = 0; i < 100; i++) {
+      await look(`site${i}.com`);
+    }
+    asked.length = 0;
+
+    await expect(look()).rejects.toMatchObject({ status: 429 });
+    expect(asked).toEqual([]);
   });
 
   it('counts toward no other limit of the workspace', async () => {
