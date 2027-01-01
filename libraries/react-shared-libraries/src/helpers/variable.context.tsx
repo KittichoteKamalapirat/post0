@@ -34,6 +34,7 @@ interface VariableContextInterface {
   toolsEnabled?: boolean;
   leagueEnabled?: boolean;
   listeningEnabled?: boolean;
+  commentsEnabled?: boolean;
   sentryDsn: string;
   extensionId: string;
   googleAdsId?: string;
@@ -75,6 +76,7 @@ const VariableContext = createContext({
   toolsEnabled: false,
   leagueEnabled: false,
   listeningEnabled: false,
+  commentsEnabled: false,
   sentryDsn: '',
   extensionId: '',
   recaptchaSiteKey: '',

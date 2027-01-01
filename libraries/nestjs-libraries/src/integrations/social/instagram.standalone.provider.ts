@@ -102,6 +102,8 @@ export class InstagramStandaloneProvider
   editor = 'normal' as const;
   gradeAccount = true;
   viewMilestones = true;
+  // Meta refuses a longer comment
+  replyMaxLength = 300;
   maxLength() {
     return 2200;
   }
@@ -383,6 +385,27 @@ export class InstagramStandaloneProvider
       accessToken,
       postDetails,
       integration,
+      'graph.instagram.com'
+    );
+  }
+
+  async getComments(accessToken: string, internalId: string) {
+    return instagramProvider.getComments(
+      accessToken,
+      internalId,
+      'graph.instagram.com'
+    );
+  }
+
+  async replyToComment(
+    accessToken: string,
+    commentId: string,
+    message: string
+  ) {
+    return instagramProvider.replyToComment(
+      accessToken,
+      commentId,
+      message,
       'graph.instagram.com'
     );
   }

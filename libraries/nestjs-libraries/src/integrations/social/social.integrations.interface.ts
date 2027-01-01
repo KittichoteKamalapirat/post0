@@ -200,6 +200,21 @@ export type LinkInformation = {
   cover?: { url: string; expires: boolean };
 };
 
+export type ChannelReply = {
+  id: string;
+  text: string;
+  author: string;
+  // written by the channel itself
+  own: boolean;
+  createdAt: string;
+};
+
+// A comment people left under a post of the channel, with the answers to it
+export type ChannelComment = ChannelReply & {
+  post: { id: string; text: string; url: string };
+  replies: ChannelReply[];
+};
+
 export interface SocialProvider
   extends IAuthenticator,
     ISocialMediaIntegration {
@@ -289,6 +304,17 @@ export interface SocialProvider
   // finds nothing still returns the canonical link. The cover says whether its
   // address expires, so the caller copies it instead of keeping the address.
   linkInformation?(url: URL): Promise<LinkInformation | undefined>;
+  // The comments under the newest posts of the channel, and answering one. They
+  // are read when somebody looks and never stored. Both throw RefreshToken when
+  // the token ran out.
+  getComments?(token: string, internalId: string): Promise<ChannelComment[]>;
+  replyToComment?(
+    token: string,
+    commentId: string,
+    message: string
+  ): Promise<ChannelReply>;
+  // The longest answer the platform takes
+  replyMaxLength?: number;
   readPublishedPost?(
     accessToken: string,
     postId: string
