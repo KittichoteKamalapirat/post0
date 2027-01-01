@@ -74,6 +74,24 @@ export const POST0_SHOTS = {
   },
 } satisfies Record<string, Post0Shot>;
 
+// Real screens of Post0 for iPhone (simulator captures with the staub.stats
+// demo account), in the device frame Apple provides. Apple's guidelines: show them whole, never
+// tilted, cropped or with an added shadow.
+export const POST0_IPHONE_SCREENS = {
+  compose: {
+    src: '/post0/iphone/compose.webp',
+    alt: 'Writing a new post with a video in Post0 for iPhone',
+  },
+  calendar: {
+    src: '/post0/iphone/calendar.webp',
+    alt: 'The Post0 calendar on iPhone with scheduled posts',
+  },
+  results: {
+    src: '/post0/iphone/results.webp',
+    alt: 'Post0 for iPhone showing the post went live on Instagram, TikTok and YouTube',
+  },
+};
+
 // A screenshot in a hairline app frame on a warm panel. Phones show the
 // phone crop; the other image stays display:none, so lazy loading skips it.
 export const Post0ScreenFrame = ({
