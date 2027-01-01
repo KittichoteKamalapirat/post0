@@ -656,11 +656,26 @@ describe('the icon of a website being typed', () => {
     await expect(look()).resolves.toEqual({ reachable: true, icon: null });
   });
 
-  it('says a website that turns the visit away is there', async () => {
-    routes['https://www.acme.com/'] = answer('No', 'text/html', 403);
+  it.each([401, 403, 429, 500, 503])(
+    'says a website that answers the visit with %i is there',
+    async (status) => {
+      routes['https://www.acme.com/'] = answer('No', 'text/html', status);
 
-    await expect(look()).resolves.toEqual({ reachable: true, icon: null });
-  });
+      await expect(look()).resolves.toEqual({ reachable: true, icon: null });
+    }
+  );
+
+  // what a website builder answers for a name nobody took
+  it.each([404, 410])(
+    'says a website whose home page answers %i cannot be opened',
+    async (status) => {
+      routes['https://www.acme.com/'] = answer('Nothing', 'text/html', status);
+      routes['https://www.acme.com/favicon.ico'] = image(ICO, 'image/x-icon');
+
+      await expect(look()).resolves.toEqual({ reachable: false });
+      expect(asked).toEqual(['https://acme.com/', 'https://www.acme.com/']);
+    }
+  );
 
   it('says a website that does not answer cannot be reached', async () => {
     routes['https://gone.com/'] = new Error('ENOTFOUND');
@@ -882,10 +897,7 @@ describe('the icon of a website being typed', () => {
     });
     expect(asked).toEqual([]);
     // what was looked up before is still answered, and others have their own
-    await expect(look('site1.com')).resolves.toEqual({
-      reachable: true,
-      icon: null,
-    });
+    await expect(look('site1.com')).resolves.toEqual({ reachable: false });
     await expect(look('acme.com', 'other')).resolves.toMatchObject({
       reachable: true,
     });
