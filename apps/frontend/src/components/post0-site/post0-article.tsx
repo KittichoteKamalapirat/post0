@@ -277,8 +277,17 @@ export const UL = ({ items }: { items: ReactNode[] }) => (
   </ul>
 );
 
-export const OL = ({ items }: { items: ReactNode[] }) => (
-  <ol className="mt-4 list-decimal space-y-3 pl-6 leading-8 text-[#3f3b35]">
+export const OL = ({
+  items,
+  start,
+}: {
+  items: ReactNode[];
+  start?: number;
+}) => (
+  <ol
+    start={start}
+    className="mt-4 list-decimal space-y-3 pl-6 leading-8 text-[#3f3b35]"
+  >
     {items.map((item, index) => (
       <li key={index}>{item}</li>
     ))}
