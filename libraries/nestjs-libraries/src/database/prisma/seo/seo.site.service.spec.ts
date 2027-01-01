@@ -1,3 +1,8 @@
+import 'reflect-metadata';
+import dns from 'node:dns';
+import { plainToInstance } from 'class-transformer';
+import { SeoWebsiteDto } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
+import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { SeoService } from './seo.service';
 import { cleanSetup, SeoSiteService } from './seo.site.service';
@@ -32,6 +37,15 @@ jest.mock(
   '@post0/nestjs-libraries/database/prisma/post0/post0-access.service',
   () => ({ Post0AccessService: class {} })
 );
+// the jest stub of file-type sniffs nothing, an icon needs a real sniff
+jest.mock('file-type', () => ({
+  fileTypeFromBuffer: async (body: Buffer) =>
+    body.subarray(0, 4).toString('hex') === '89504e47'
+      ? { mime: 'image/png', ext: 'png' }
+      : body.subarray(0, 4).toString('hex') === '00000100'
+      ? { mime: 'image/x-icon', ext: 'ico' }
+      : undefined,
+}));
 
 type Route = Error | (() => Response);
 
@@ -526,5 +540,298 @@ describe('what the model read off a website', () => {
     expect(
       cleanSetup({ ...draft, description: 'An app' }, 'acme.com')
     ).toMatchObject({ description: '' });
+  });
+});
+
+const PNG = Buffer.from('89504e470d0a1a0a00000000', 'hex');
+const ICO = Buffer.from('000001000100', 'hex');
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>';
+const image =
+  (bytes: Buffer | string, type = 'image/png') =>
+  () =>
+    new Response(bytes, { headers: { 'content-type': type } });
+const dataUrl = (bytes: Buffer | string, type = 'image/png') =>
+  `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
+const withHead = (head: string) =>
+  answer(`<html><head>${head}</head><body>Hi</body></html>`);
+
+describe('the icon of a website being typed', () => {
+  const look = (domain = 'acme.com', org = 'org') =>
+    setup().site.icon(org, { domain });
+
+  beforeEach(() => {
+    routes['https://www.acme.com/'] = withHead(
+      '<link rel="icon" href="img/logo.png">'
+    );
+    routes['https://www.acme.com/img/logo.png'] = image(PNG);
+  });
+
+  it('is the one the home page names, read from where the address leads', async () => {
+    await expect(look()).resolves.toEqual({
+      reachable: true,
+      icon: dataUrl(PNG),
+    });
+    expect(asked).toEqual([
+      'https://acme.com/',
+      'https://www.acme.com/',
+      'https://www.acme.com/img/logo.png',
+    ]);
+  });
+
+  it('can be the icon made for phones', async () => {
+    routes['https://www.acme.com/'] = withHead(
+      '<link rel="apple-touch-icon" href="https://cdn.acme.com/touch.png">'
+    );
+    routes['https://cdn.acme.com/touch.png'] = image(PNG);
+
+    await expect(look()).resolves.toEqual({
+      reachable: true,
+      icon: dataUrl(PNG),
+    });
+  });
+
+  it.each([
+    ['none is named', ''],
+    ['the named one is not there', '<link rel="icon" href="/gone.png">'],
+    [
+      'the named one is written into the page',
+      '<link rel="icon" href="data:image/png;base64,iVBORw0KGgo=">',
+    ],
+  ])('is /favicon.ico when %s', async (_, head) => {
+    routes['https://www.acme.com/'] = withHead(head);
+    // a server's word for a file's type is not asked
+    routes['https://www.acme.com/favicon.ico'] = image(
+      ICO,
+      'application/octet-stream'
+    );
+
+    await expect(look()).resolves.toEqual({
+      reachable: true,
+      icon: dataUrl(ICO, 'image/x-icon'),
+    });
+  });
+
+  it('is an SVG only when the server says it is one', async () => {
+    routes['https://www.acme.com/img/logo.png'] = image(SVG, 'image/svg+xml');
+    await expect(look()).resolves.toEqual({
+      reachable: true,
+      icon: dataUrl(SVG, 'image/svg+xml'),
+    });
+
+    mockStore.clear();
+    routes['https://www.acme.com/img/logo.png'] = image(SVG, 'text/html');
+    await expect(look()).resolves.toEqual({ reachable: true, icon: null });
+  });
+
+  it('is none when what is served is not a picture', async () => {
+    routes['https://www.acme.com/img/logo.png'] = image(
+      '<!doctype html><svg></svg>',
+      'image/png'
+    );
+    routes['https://www.acme.com/favicon.ico'] = answer(HOME);
+
+    await expect(look()).resolves.toEqual({ reachable: true, icon: null });
+  });
+
+  it('is none when it is over 100 KB', async () => {
+    const most = Buffer.concat([PNG, Buffer.alloc(100 * 1024 - PNG.length)]);
+    routes['https://www.acme.com/img/logo.png'] = image(most);
+    await expect(look()).resolves.toEqual({
+      reachable: true,
+      icon: dataUrl(most),
+    });
+
+    mockStore.clear();
+    routes['https://www.acme.com/img/logo.png'] = image(
+      Buffer.concat([most, Buffer.alloc(1)])
+    );
+    await expect(look()).resolves.toEqual({ reachable: true, icon: null });
+  });
+
+  it('says a website that turns the visit away is there', async () => {
+    routes['https://www.acme.com/'] = answer('No', 'text/html', 403);
+
+    await expect(look()).resolves.toEqual({ reachable: true, icon: null });
+  });
+
+  it('says a website that does not answer cannot be reached', async () => {
+    routes['https://gone.com/'] = new Error('ENOTFOUND');
+    routes['http://gone.com/'] = new Error('ENOTFOUND');
+
+    await expect(look('gone.com')).resolves.toEqual({ reachable: false });
+    expect(asked).toEqual(['https://gone.com/', 'http://gone.com/']);
+  });
+
+  it('tries http where https does not answer', async () => {
+    routes['https://old.com/'] = new Error('ECONNREFUSED');
+    routes['http://old.com/'] = withHead('');
+    routes['http://old.com/favicon.ico'] = image(ICO, 'image/x-icon');
+
+    await expect(look('old.com')).resolves.toEqual({
+      reachable: true,
+      icon: dataUrl(ICO, 'image/x-icon'),
+    });
+  });
+
+  it('reads only the start of a page that never ends', async () => {
+    let cancelled = false;
+    routes['https://www.acme.com/'] = () =>
+      new Response(
+        new ReadableStream({
+          start: (stream) =>
+            stream.enqueue(
+              Buffer.from('<link rel="icon" href="img/logo.png">')
+            ),
+          pull: (stream) => stream.enqueue(Buffer.alloc(64 * 1024, 'a')),
+          cancel: () => {
+            cancelled = true;
+          },
+        }),
+        { headers: { 'content-type': 'text/html' } }
+      );
+
+    await expect(look()).resolves.toEqual({
+      reachable: true,
+      icon: dataUrl(PNG),
+    });
+    expect(cancelled).toBe(true);
+  });
+
+  it('gives up on a website that is slow to answer', async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const deadlines: number[] = [];
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      deadlines.push(ms);
+      return timeout(20);
+    });
+    jest.spyOn(global, 'fetch').mockImplementation(
+      (_, init) =>
+        new Promise((__, reject) =>
+          init!.signal!.addEventListener('abort', () =>
+            reject(init!.signal!.reason)
+          )
+        )
+    );
+
+    await expect(look()).resolves.toEqual({ reachable: false });
+    expect(deadlines).toEqual([5000, 5000]);
+  });
+
+  it('fetches only the domain that was typed', async () => {
+    const { domain } = plainToInstance(SeoWebsiteDto, {
+      domain: ' HTTPS://user:secret@Acme.com:8443/admin?token=1#top ',
+    });
+    routes['https://www.acme.com/'] = withHead('');
+
+    await look(domain);
+
+    expect(asked).toEqual([
+      'https://acme.com/',
+      'https://www.acme.com/',
+      'https://www.acme.com/favicon.ico',
+    ]);
+  });
+
+  it.each(['127.0.0.1', 'localhost', '[::1]', '169.254.169.254'])(
+    'takes no bare address or name without a dot: %s',
+    async (domain) => {
+      await expect(look(domain)).rejects.toMatchObject({ status: 400 });
+      expect(asked).toEqual([]);
+    }
+  );
+
+  it('asks for everything through the guard that refuses private networks', async () => {
+    process.env.DISABLE_SSRF_PROTECTION = 'true';
+
+    await look();
+
+    const dispatchers = jest
+      .mocked(global.fetch)
+      .mock.calls.map(([, init]) => (init as any).dispatcher);
+    expect(dispatchers).toHaveLength(3);
+    expect(dispatchers.every((p) => p === ssrfSafeDispatcher)).toBe(true);
+    delete process.env.DISABLE_SSRF_PROTECTION;
+  });
+
+  it.each([
+    ['127.0.0.1', 4],
+    ['10.0.0.5', 4],
+    ['192.168.1.1', 4],
+    ['169.254.169.254', 4],
+    ['::1', 6],
+    ['fd00::1', 6],
+  ])(
+    'does not connect to a name that points at %s',
+    async (address, family) => {
+      jest.restoreAllMocks();
+      jest.spyOn(dns, 'lookup').mockImplementation(((
+        _: string,
+        options: any,
+        done: any
+      ) =>
+        done(
+          null,
+          options.all ? [{ address, family }] : address,
+          family
+        )) as any);
+      const real = global.fetch;
+      const refusals: string[] = [];
+      jest.spyOn(global, 'fetch').mockImplementation((input, init) =>
+        real(input, init).catch((err) => {
+          refusals.push(err.cause?.message);
+          throw err;
+        })
+      );
+
+      await expect(look('inside.example')).resolves.toEqual({
+        reachable: false,
+      });
+      // refused by the guard, on https and then http
+      expect(refusals).toEqual(['Blocked IP', 'Blocked IP']);
+    }
+  );
+
+  it.each([
+    'http://127.0.0.1/',
+    'http://169.254.169.254/latest/meta-data',
+    'http://[::1]/',
+    'http://2130706433/',
+    'https://acme.com:8443/',
+    'http://user:secret@acme.com/',
+    'ftp://acme.com/file',
+    'file:///etc/passwd',
+  ])('does not follow a redirect to %s', async (to) => {
+    routes['https://acme.com/'] = redirect(to);
+    routes['http://acme.com/'] = redirect(to);
+
+    await expect(look()).resolves.toEqual({ reachable: false });
+    expect(asked).toEqual(['https://acme.com/', 'http://acme.com/']);
+  });
+
+  it('gives up on a website that redirects in a circle', async () => {
+    routes['https://acme.com/'] = redirect('https://acme.com/');
+    routes['http://acme.com/'] = redirect('https://acme.com/');
+
+    await expect(look()).resolves.toEqual({ reachable: false });
+    expect(asked.length).toBeLessThanOrEqual(12);
+  });
+
+  it('does not fetch an icon from a bare address, named or redirected to', async () => {
+    routes['https://www.acme.com/'] = withHead(
+      '<link rel="icon" href="http://127.0.0.1/secret.png">'
+    );
+    routes['https://www.acme.com/favicon.ico'] = redirect(
+      'http://10.0.0.5/secret.ico'
+    );
+
+    await expect(look()).resolves.toEqual({ reachable: true, icon: null });
+    expect(asked.join()).not.toMatch(/127\.0\.0\.1|10\.0\.0\.5/);
+  });
+
+  it('is not there for a workspace without SEO', async () => {
+    delete process.env.POST0_SEO_ENABLED;
+
+    await expect(look()).rejects.toMatchObject({ status: 404 });
+    expect(asked).toEqual([]);
   });
 });
