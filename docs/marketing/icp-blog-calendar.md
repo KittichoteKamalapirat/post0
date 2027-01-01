@@ -1,5 +1,7 @@
 # Post0 ICP blog publication calendar
 
+**On hold since 1 January 2027.** Posts listed in `apps/frontend/src/components/post0-site/blog/posts/held.ts` do not publish on the dates below. To release one, set a new `publishAt` in its file and remove its slug from that list.
+
 60 new posts; 10 per segment. All times below are UTC (14:00 UTC = 21:00 Asia/Bangkok). Existing posts and dates are unchanged. New posts continue the Monday/Wednesday/Friday cadence from January 8 to May 26, 2027. Internal-link dependencies determine the exact order so no post links to a future article.
 
 | Publish date | ICP                            | Primary query                              | Article                                                                                                                                                                         |
