@@ -42,6 +42,9 @@ const MAX_SITE_VISITS_PER_DAY = 60;
 const ICON_SITE_TIMEOUT_MS = 5000;
 // free, and asked while somebody types, so it has a limit of its own
 const MAX_ICON_LOOKUPS_PER_DAY = 100;
+// lookups that visit one website in an hour, whoever asks, so nobody can use
+// them to send traffic to a website that is not theirs
+const ICON_VISITS_PER_HOST = 60;
 const ICON_KEPT_SECONDS = 600;
 // a website that did not answer may do so on the next try
 const NO_ANSWER_KEPT_SECONDS = 60;
@@ -61,6 +64,8 @@ const ICON_TYPES = [
 ];
 const UNREAD =
   'We could not read that website. You can still fill in the form yourself.';
+const CHECKED_A_LOT =
+  'This website was checked a lot in the last hour. Please try again later.';
 
 // "this tool" or "it" points at a page the assistant being asked never saw
 const NEEDS_THE_PAGE =
@@ -126,6 +131,9 @@ export const cleanSetup = (draft: SeoSetupDraft, domain: string): SeoSetup => {
 
 @Injectable()
 export class SeoSiteService {
+  // the websites being looked at right now
+  private _looking = new Map<string, Promise<SeoWebsiteIcon>>();
+
   constructor(
     private _seoService: SeoService,
     private _siteCheckService: SiteCheckService,
@@ -143,10 +151,7 @@ export class SeoSiteService {
         throw err;
       }
       throw err.getStatus() === 429
-        ? new HttpException(
-            'This website was checked a lot in the last hour. Please try again later.',
-            429
-          )
+        ? new HttpException(CHECKED_A_LOT, 429)
         : new HttpException(UNREAD, 422);
     }
 
@@ -171,9 +176,28 @@ export class SeoSiteService {
     }
   }
 
+  // apart from the site check's count, so a lookup made while somebody types
+  // never uses up what the check and the setup need
+  private async countIconVisit(host: string) {
+    const counter = `seoWebsiteIconVisits:${host}`;
+    const visits = await ioRedis.incr(counter);
+    if (visits === 1) {
+      await ioRedis.expire(counter, 3600);
+    }
+    if (visits > ICON_VISITS_PER_HOST) {
+      throw new HttpException(CHECKED_A_LOT, 429);
+    }
+  }
+
   // Follows an address to what it answers. Every step is checked and goes
   // through the guard, so nothing reaches a private network
-  private async open(start: URL, signal: AbortSignal, maxBytes: number) {
+  private async open(
+    start: URL,
+    signal: AbortSignal,
+    maxBytes: number,
+    // asked before each visit, and stops it by throwing
+    visit?: (host: string) => Promise<void>
+  ) {
     let url = start;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       // a bare IP address skips the name lookup that refuses private networks
@@ -183,6 +207,7 @@ export class SeoSiteService {
       ) {
         return undefined;
       }
+      await visit?.(url.hostname);
       const response = await readPublicUrl(url, {
         signal,
         maxBytes,
@@ -234,11 +259,20 @@ export class SeoSiteService {
   }
 
   private async lookAt(hostname: string): Promise<SeoWebsiteIcon> {
+    // the website typed and the ones it leads to, each counted once
+    const counted = new Set<string>();
+    const count = async (host: string) => {
+      if (!counted.has(host)) {
+        counted.add(host);
+        await this.countIconVisit(host);
+      }
+    };
     const read = (protocol: string) =>
       this.open(
         new URL(`${protocol}://${hostname}`),
         AbortSignal.timeout(ICON_SITE_TIMEOUT_MS),
-        MAX_ICON_PAGE_BYTES
+        MAX_ICON_PAGE_BYTES,
+        count
       );
     // some websites have no https
     const page = (await read('https')) ?? (await read('http'));
@@ -256,6 +290,18 @@ export class SeoSiteService {
       }
     }
     return { reachable: true, icon: null };
+  }
+
+  // the same website asked for at the same time is read once, for all of them
+  private look(hostname: string) {
+    let looking = this._looking.get(hostname);
+    if (!looking) {
+      looking = this.lookAt(hostname).finally(() =>
+        this._looking.delete(hostname)
+      );
+      this._looking.set(hostname, looking);
+    }
+    return looking;
   }
 
   // whether the website a customer is typing answers, and its icon. Free. The
@@ -280,7 +326,7 @@ export class SeoSiteService {
         429
       );
     }
-    const found = await this.lookAt(hostname);
+    const found = await this.look(hostname);
     await ioRedis.set(
       kept,
       JSON.stringify(found),
