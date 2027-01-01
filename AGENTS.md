@@ -51,3 +51,7 @@ Verify deployment health in both places. Railway must report the new deployment 
 ## Authentication
 
 Post0 stores sign-ins in `AuthIdentity` (users have no `providerName`) and has its own OAuth design for MCP clients. Read `docs/architecture/authentication.md` before changing sign-in, tokens or OAuth, or before syncing with upstream.
+
+## ChatGPT plugin
+
+The OpenAI-reviewed tools are the `'chatgpt'` variant of `post0-mcp-tools.service.ts`, served at `/api/mcp-oauth-chatgpt`. Read `docs/operations/chatgpt-plugin-release.md` before changing them or releasing a plugin version: it lists the published versions, which account to use in the OpenAI portal, and the release steps.
