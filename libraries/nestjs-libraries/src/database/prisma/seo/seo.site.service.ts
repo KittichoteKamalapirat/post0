@@ -45,6 +45,9 @@ const MAX_ICON_LOOKUPS_PER_DAY = 100;
 const ICON_KEPT_SECONDS = 600;
 // a website that did not answer may do so on the next try
 const NO_ANSWER_KEPT_SECONDS = 60;
+// no home page there, which is also what website builders answer for a name
+// nobody took. Any other answer, a refusal too, comes from a website
+const NO_PAGE = [404, 410];
 const ICON_TIMEOUT_MS = 4000;
 const MAX_ICON_PAGE_BYTES = 512 * 1024;
 const MAX_ICON_BYTES = 100 * 1024;
@@ -239,7 +242,7 @@ export class SeoSiteService {
       );
     // some websites have no https
     const page = (await read('https')) ?? (await read('http'));
-    if (!page) {
+    if (!page || NO_PAGE.includes(page.status)) {
       return { reachable: false };
     }
 
