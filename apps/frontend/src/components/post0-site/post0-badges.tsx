@@ -44,7 +44,8 @@ const BADGES = [
   {
     name: 'SaaSquirrel',
     href: 'https://www.saasquirrel.com/?utm_source=badge&utm_medium=referral',
-    src: '/post0/badges/saasquirrel.svg',
+    // Its check did not find a self-hosted copy, so this is its own image.
+    src: 'https://www.saasquirrel.com/badge/94ed5c85-757e-4f38-be07-9241768c7de7.svg?v=3&theme=white',
     alt: 'Discover us on SaaSquirrel',
     width: 117,
   },
