@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Image from 'next/image';
 import {
   A,
   H2,
@@ -14,6 +15,7 @@ import {
 //   ## Heading / ### Subheading
 //   - bullet item        1. numbered item
 //   | table | row |      (first row is the header; |---| rows are skipped)
+//   ![alt text](/path.webp 1200x800)   a picture with its size, on its own line
 //   blank line between paragraphs
 // Inline: **bold** and [link](/path or https://...).
 
@@ -47,6 +49,8 @@ export const renderInline = (text: string): ReactNode[] => {
   return out;
 };
 
+const IMAGE = /^!\[([^\]]+)\]\((\S+) (\d+)x(\d+)\)$/;
+
 const cells = (line: string) =>
   line
     .trim()
@@ -67,7 +71,21 @@ export const Post0Markdown = ({ source }: { source: string }) => {
   while (i < lines.length) {
     const line = lines[i].trim();
     const key = blocks.length;
+    const image = line.match(IMAGE);
     if (!line) {
+      i++;
+    } else if (image) {
+      blocks.push(
+        <Image
+          key={key}
+          src={image[2]}
+          alt={image[1]}
+          width={Number(image[3])}
+          height={Number(image[4])}
+          sizes="(min-width: 448px) 448px, 100vw"
+          className="mx-auto mt-8 h-auto w-full max-w-md rounded-[14px] border border-[#e5dfd5]"
+        />
+      );
       i++;
     } else if (line.startsWith('### ')) {
       blocks.push(<H3 key={key}>{renderInline(line.slice(4))}</H3>);
@@ -109,7 +127,7 @@ export const Post0Markdown = ({ source }: { source: string }) => {
       );
     } else {
       const para = take(
-        (l) => !!l && !/^(#{2,3} |- |\d+\. |\|)/.test(l)
+        (l) => !!l && !/^(#{2,3} |!\[|- |\d+\. |\|)/.test(l)
       );
       blocks.push(<P key={key}>{renderInline(para.join(' '))}</P>);
     }
