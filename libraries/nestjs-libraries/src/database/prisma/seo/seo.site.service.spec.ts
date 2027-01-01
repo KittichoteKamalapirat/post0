@@ -26,10 +26,18 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
       return 'OK';
     },
     incr: async (key: string) => {
+      // a count that ran out starts over, as in Redis
+      if (Date.now() >= (mockEnds.get(key) ?? Infinity)) {
+        mockStore.delete(key);
+        mockEnds.delete(key);
+      }
       mockStore.set(key, ((mockStore.get(key) as number) || 0) + 1);
       return mockStore.get(key);
     },
-    expire: async () => 1,
+    expire: async (key: string, seconds: number) => {
+      mockEnds.set(key, Date.now() + seconds * 1000);
+      return 1;
+    },
     del: async (key: string) => mockStore.delete(key),
   },
 }));
@@ -914,6 +922,90 @@ describe('the icon of a website being typed', () => {
 
     await expect(look()).rejects.toMatchObject({ status: 429 });
     expect(asked).toEqual([]);
+  });
+
+  const found = { reachable: true, icon: dataUrl(PNG) };
+
+  it('is read once for all who ask at the same time', async () => {
+    const { site } = setup();
+
+    await expect(
+      Promise.all(
+        Array.from({ length: 100 }, (_, i) =>
+          site.icon(i % 2 ? 'org' : 'other', acme)
+        )
+      )
+    ).resolves.toEqual(Array(100).fill(found));
+
+    expect(asked).toEqual([
+      'https://acme.com/',
+      'https://www.acme.com/',
+      'https://www.acme.com/img/logo.png',
+    ]);
+    // and read anew by the next one to ask
+    asked.length = 0;
+    await expect(site.icon('later', acme)).resolves.toEqual(found);
+    expect(asked).toHaveLength(3);
+  });
+
+  it('visits a website 60 times an hour, whoever asks', async () => {
+    const now = Date.now.bind(Date);
+    let later = 0;
+    jest.spyOn(Date, 'now').mockImplementation(() => now() + later);
+    const { site } = setup();
+    for (let i = 0; i < 60; i++) {
+      await site.icon(`org${i}`, acme);
+    }
+    asked.length = 0;
+
+    // not "cannot be opened", which nobody found out
+    await expect(site.icon('late', acme)).rejects.toMatchObject({
+      status: 429,
+    });
+    await expect(site.icon('late', acme)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(asked).toEqual([]);
+
+    later = 3600_000 + 1000;
+    await expect(site.icon('late', acme)).resolves.toEqual(found);
+  });
+
+  it('follows no address to a website already visited that often', async () => {
+    const { site } = setup();
+    const typed = (i: number) => {
+      routes[`https://door${i}.com/`] = redirect('https://www.acme.com/');
+      return site.icon(`org${i}`, { domain: `door${i}.com` });
+    };
+    for (let i = 0; i < 60; i++) {
+      await expect(typed(i)).resolves.toEqual(found);
+    }
+    asked.length = 0;
+
+    await expect(typed(60)).rejects.toMatchObject({ status: 429 });
+    expect(asked).toEqual(['https://door60.com/']);
+  });
+
+  it('counts a website once when it takes both https and http', async () => {
+    routes['https://old.com/'] = new Error('ECONNREFUSED');
+    routes['http://old.com/'] = withHead('');
+    const { site } = setup();
+
+    for (let i = 0; i < 60; i++) {
+      await expect(
+        site.icon(`org${i}`, { domain: 'old.com' })
+      ).resolves.toEqual({ reachable: true, icon: null });
+    }
+  });
+
+  it('leaves the visits of the site check and the setup alone', async () => {
+    const { site } = setup();
+    for (let i = 0; i < 61; i++) {
+      await site.icon(`org${i}`, acme).catch(() => undefined);
+    }
+
+    await expect(site.setup('org', acme)).resolves.toBeDefined();
+    await expect(site.check('org', acme)).resolves.toBeDefined();
   });
 
   it('counts toward no other limit of the workspace', async () => {
