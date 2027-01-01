@@ -965,3 +965,30 @@ html[dir='rtl'] [dir='ltr'] {
     opacity: 0;
   }
 }
+
+// Founder homepage scenes (post0-founder-demo.tsx). Each plays once per turn.
+@keyframes post0-demo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes post0-demo-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes post0-demo-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes post0-demo-out {
+  from {
+    opacity: 1;
+  }
+}

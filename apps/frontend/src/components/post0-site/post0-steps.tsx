@@ -25,7 +25,7 @@ const loop = (name: string, delay = 0): CSSProperties => ({
 });
 
 // Animations run only for people who have not asked for reduced motion.
-const Moving = ({
+export const Moving = ({
   style,
   className,
   children,
@@ -42,7 +42,7 @@ const Moving = ({
   </span>
 );
 
-const Check = ({ className }: { className?: string }) => (
+export const Check = ({ className }: { className?: string }) => (
   <span
     className={`flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#1f8a4c] ${
       className ?? ''
