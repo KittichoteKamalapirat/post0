@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { POST0_BLOG_POSTS } from '../src/components/post0-site/blog/posts';
+import { POST0_HELD_BLOG_SLUGS } from '../src/components/post0-site/blog/posts/held';
 import {
   findLivePost0BlogPost,
   post0LiveBlogPosts,
@@ -39,16 +40,21 @@ for (const post of posts.values()) {
   assert(Number.isFinite(publishTime), `${post.slug}: invalid publishAt`);
   const before = new Date(publishTime - 1);
   const at = new Date(publishTime);
+  const held = POST0_HELD_BLOG_SLUGS.has(post.slug);
   assert(
     !findLivePost0BlogPost(post.slug, before),
     `${post.slug}: visible early`
   );
-  assert(
-    findLivePost0BlogPost(post.slug, at),
-    `${post.slug}: not visible on time`
+  assert.equal(
+    !!findLivePost0BlogPost(post.slug, at),
+    !held,
+    `${post.slug}: ${held ? 'visible while on hold' : 'not visible on time'}`
   );
   assert(!post0LiveBlogPosts(before).some((item) => item.slug === post.slug));
-  assert(post0LiveBlogPosts(at).some((item) => item.slug === post.slug));
+  assert.equal(
+    post0LiveBlogPosts(at).some((item) => item.slug === post.slug),
+    !held
+  );
 
   assert(
     !/^# |^#{4}|^```|^!\[/m.test(post.body),

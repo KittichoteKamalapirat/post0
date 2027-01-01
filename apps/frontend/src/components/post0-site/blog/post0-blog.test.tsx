@@ -7,15 +7,20 @@ import {
   post0LiveBlogPosts,
 } from './post0-blog';
 import { POST0_BLOG_POSTS } from './posts';
+import { POST0_HELD_BLOG_SLUGS } from './posts/held';
 import { Post0Markdown } from './post0-markdown';
 
 const at = (iso: string) => new Date(iso);
 
+const scheduled = POST0_BLOG_POSTS.filter(
+  (post) => !POST0_HELD_BLOG_SLUGS.has(post.slug)
+);
+
 describe('blog scheduling', () => {
-  const first = [...POST0_BLOG_POSTS].sort((a, b) =>
+  const first = [...scheduled].sort((a, b) =>
     a.publishAt.localeCompare(b.publishAt)
   )[0];
-  const last = [...POST0_BLOG_POSTS].sort((a, b) =>
+  const last = [...scheduled].sort((a, b) =>
     b.publishAt.localeCompare(a.publishAt)
   )[0];
 
@@ -36,9 +41,30 @@ describe('blog scheduling', () => {
 
   it('lists live posts newest first', () => {
     const live = post0LiveBlogPosts(at(last.publishAt));
-    expect(live).toHaveLength(POST0_BLOG_POSTS.length);
+    expect(live).toHaveLength(scheduled.length);
     const dates = live.map((p) => p.publishAt);
     expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  it('keeps a post on hold hidden after its publish date', () => {
+    const later = at('2100-01-01T00:00:00Z');
+    const live = post0LiveBlogPosts(later).map((p) => p.slug);
+    for (const slug of POST0_HELD_BLOG_SLUGS) {
+      expect(POST0_BLOG_POSTS.some((p) => p.slug === slug), slug).toBe(true);
+      expect(live).not.toContain(slug);
+      expect(findLivePost0BlogPost(slug, later), slug).toBeUndefined();
+    }
+  });
+
+  it('never links from a live post to a post on hold', () => {
+    for (const post of scheduled) {
+      for (const [, slug] of post.body.matchAll(/\]\(\/blog\/([^)#?\s]+)/g)) {
+        expect(
+          POST0_HELD_BLOG_SLUGS.has(slug),
+          `${post.slug} links to held /blog/${slug}`
+        ).toBe(false);
+      }
+    }
   });
 });
 
