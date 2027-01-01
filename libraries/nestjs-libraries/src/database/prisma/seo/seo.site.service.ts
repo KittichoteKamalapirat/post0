@@ -263,8 +263,9 @@ export class SeoSiteService {
   async icon(org: string, { domain }: SeoWebsiteDto): Promise<SeoWebsiteIcon> {
     this._seoService.assertEnabled(org);
     const { hostname } = this._siteCheckService.address(domain);
-    // what a website shows to anyone, so one workspace's look serves the next
-    const kept = `seoWebsiteIcon:${hostname}`;
+    // each workspace its own: a shared answer would tell one past its limit
+    // which websites the others looked up
+    const kept = `seoWebsiteIcon:${org}:${hostname}`;
     const known = await ioRedis.get(kept);
     if (known) {
       return JSON.parse(known);
