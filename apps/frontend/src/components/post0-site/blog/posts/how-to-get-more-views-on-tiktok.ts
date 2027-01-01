@@ -7,6 +7,7 @@ export const howToGetMoreViewsOnTiktok: Post0BlogPost = {
     'How to get more views on TikTok without tricks: hook in the first second, keep people watching, post consistently, use a niche, and learn from your analytics.',
   keyword: 'how to get more views on tiktok',
   publishAt: '2026-12-21T14:00:00Z',
+  updatedOn: '2027-01-01',
   answer:
     'Make videos people watch to the end: a hook in the first second, no dead time, one clear idea, a consistent niche, and posting often enough to learn what works. TikTok shows a video to more people when its first viewers watch it through, rewatch, comment and share.',
   shareLine: 'Hook fast, keep them watching, post consistently.',
@@ -14,6 +15,21 @@ export const howToGetMoreViewsOnTiktok: Post0BlogPost = {
 ## How TikTok decides who sees your video
 
 TikTok shows each new video to a small group first. If they watch to the end, rewatch, like, comment, share or follow, it is shown to more people. If they swipe away, it stops. There is no secret setting; views follow watch time and reactions.
+
+## What got views on my own account
+
+I'm Shane. I build Post0, and I also post tennis videos on TikTok as Kodoku Tennis. I have 195 videos there, and as of 1 January 2027 a typical one has about 18,800 views. The ones that did much better usually had something new to look at:
+
+![Two circled TikTok videos: a yard edited to look flooded with 71.4K views, and a stroke speed overlay with 80.1K views](/post0/blog/kodoku-tiktok-flood-stats.webp 1179x1039)
+
+- **Something in the news: 71.4K.** When there was a flood in Thailand, I edited water into my practice video. My yard was not really flooded. If you do this, tell viewers it is edited.
+- **Numbers on screen: 80.1K.** I put the speed of each stroke on top of a normal practice video.
+- **A lesson you can see: 382K and 142.3K.** I drew a clock over my serve to show which way the racket moves. You understand it without any sound.
+- **A surprising fact: 176.7K.** The text said that no player with a one-handed backhand reached a Grand Slam semifinal in 2026, for the first time since 1877.
+
+![Circled TikTok videos: a one-handed backhand fact with 176.7K views, Got a new ball with 1.7M, and two serve clock videos with 142.3K and 382K](/post0/blog/kodoku-tiktok-hits.webp 1179x1562)
+
+But my biggest ones are plain practice. "Got a new tennis ball" has 3.8 million views and "Got a new ball" has 1.7 million. Sometimes a clean one-handed backhand is enough. I can't always tell which video will take off, so I keep posting.
 
 ## 10 things that help
 

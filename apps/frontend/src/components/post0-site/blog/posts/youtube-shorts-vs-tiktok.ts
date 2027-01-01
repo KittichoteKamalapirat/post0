@@ -40,6 +40,12 @@ YouTube won five of the six. My older videos look different:
 | American T-shirt sizes | 5.1K | 4.3K |
 | The correct way to use this racket | 3.4K | 2.5K |
 
+The first picture is YouTube and the second is TikTok. They show the same nine videos in the same order.
+
+![Nine Kodoku Tennis videos on YouTube Shorts with 115 to 30K views](/post0/blog/kodoku-youtube-shorts.webp 1179x1874)
+
+![The same nine Kodoku Tennis videos on TikTok with 3,395 to 80.1K views](/post0/blog/kodoku-tiktok.webp 1179x1562)
+
 Before I put the numbers side by side, I would have told you YouTube does not do well for me. Across all 15 it won 9. TikTok still has more views in total, about 238,000 against 140,000, but only because of two videos, the stroke stats and the flood. Without those two, YouTube is ahead, about 126,000 to 86,000.
 
 This is one tennis account, so your numbers will differ. The apps also count a view in their own ways. And for this account Instagram beats both of them by a lot; see [Instagram Reels vs TikTok](/blog/instagram-reels-vs-tiktok).

@@ -7,6 +7,7 @@ export const howOftenToPostOnTiktok: Post0BlogPost = {
     'How often to post on TikTok as a solo creator: why consistency beats volume, a starting schedule, and how to reuse each video on Reels and Shorts.',
   keyword: 'how often should i post on tiktok',
   publishAt: '2026-12-11T14:00:00Z',
+  updatedOn: '2027-01-01',
   answer:
     'Most solo creators should post 3–5 times a week: as often as they can keep up without the videos getting worse. Each video gets its own chance in the For You feed, so more good videos means more chances, but a steady schedule you keep for months beats a burst of daily posts that stops after two weeks.',
   shareLine: '3–5 good videos a week beats a burst that stops.',
@@ -14,6 +15,22 @@ export const howOftenToPostOnTiktok: Post0BlogPost = {
 ## Why frequency helps, up to a point
 
 On TikTok, every video is tested with some viewers, whether or not they follow you. More videos means more tests and more data on what works. But a weak video does not get much reach, so posting more only helps if the videos stay good.
+
+## What 195 of my own videos show
+
+I'm Shane. I build Post0, and I also run a tennis account called Kodoku Tennis. I never had a schedule. I posted quite randomly, and I felt that weeks with more posts did better. So I checked all 195 videos on my TikTok, from 31 May 2025 to 31 December 2026:
+
+| Posted that week | Number of weeks | Typical views per video | Typical views for the whole week |
+|---|---|---|---|
+| 1 video | 20 | 8,138 | 8,138 |
+| 2 or 3 videos | 32 | 20,600 | 134,612 |
+| 4 or more videos | 19 | 22,900 | 501,945 |
+
+"Typical" is the median, the one in the middle, so a few huge hits don't bend it.
+
+Going from one video a week to two or three went with more than double the views per video. Going to four or more barely changed the views per video, but it added up to far more views in the week.
+
+This doesn't prove that posting more caused it. I may also post more when things are going well. It doesn't always work either: in December 2026 I posted 8 videos, and the typical one had 3,593 views by 1 January, though new videos have had less time to collect views. I only checked TikTok this way, not Instagram or YouTube.
 
 ## A starting schedule
 
