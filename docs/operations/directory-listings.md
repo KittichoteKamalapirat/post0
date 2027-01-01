@@ -1,6 +1,6 @@
-# Directory listings: Post0
+# Directory listings: Post0 and Launchcoco
 
-Where Post0 is listed (or not) in SaaS launch directories and MCP server directories. Update the row whenever a status changes. Last updated 2026-12-20.
+Where Post0 and Launchcoco are listed (or not) in SaaS launch directories and MCP server directories. Update the row whenever a status changes. Last updated 2027-01-01.
 
 Piiman keeps the same tracker in the private yurucook repo (`docs/growth/directories.md`).
 
@@ -28,6 +28,18 @@ MCP server: `https://post0.ai/api/mcp-oauth-dynamic` (streamable HTTP, OAuth wit
 | mcp.directory | Submitted from this repo 2026-12-20, "live within 24 hours" | Free | |
 | Claude connectors directory | Check status in claude.ai/directory/manage | Free | |
 | ChatGPT app directory | Check status in platform.openai.com | Free | The ChatGPT tool set is frozen; see AGENTS.md. |
+
+## MCP server directories: Launchcoco
+
+MCP server: `https://launchcoco.com/api/mcp-launchcoco` (streamable HTTP, OAuth with dynamic client registration). Docs page: https://launchcoco.com/connect. The OpenAI package is in `plugins/launchcoco`.
+
+| Directory | Status | Cost | Notes |
+|---|---|---|---|
+| Official MCP Registry | Live as `com.launchcoco/launchcoco` v1.0.0 (2027-01-01) | Free | DNS proof on launchcoco.com (TXT in Namecheap). To update it with a new key, replace that TXT record. |
+| mcpservers.org | Submitted 2027-01-01, free review (up to 2 weeks) | Free ($39 fast) | Replies go to hello@post0.ai. |
+| mcptry.com, Glama, mcp.directory | Should appear from the registry | Free | mcp.directory's own form takes a repository, and this one is already listed there as Post0. |
+| Claude connectors directory | Not submitted yet (2027-01-01) | Free | claude.ai/directory/manage |
+| ChatGPT plugin directory (and Codex) | Not submitted yet (2027-01-01) | Free | platform.openai.com/plugins |
 
 ## Traffic tracking
 
