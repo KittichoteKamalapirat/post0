@@ -8,14 +8,21 @@ import { SeoService } from './seo.service';
 import { cleanSetup, SeoSiteService } from './seo.site.service';
 
 const mockStore = new Map<string, unknown>();
+const mockEnds = new Map<string, number>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
-    get: async (key: string) => mockStore.get(key),
+    get: async (key: string) =>
+      Date.now() < (mockEnds.get(key) ?? Infinity)
+        ? mockStore.get(key)
+        : undefined,
     set: async (key: string, value: unknown, ...options: unknown[]) => {
       if (options.includes('NX') && mockStore.has(key)) {
         return null;
       }
       mockStore.set(key, value);
+      if (options[0] === 'EX') {
+        mockEnds.set(key, Date.now() + (options[1] as number) * 1000);
+      }
       return 'OK';
     },
     incr: async (key: string) => {
@@ -112,6 +119,7 @@ beforeEach(() => {
   process.env.POST0_SEO_ENABLED = 'true';
   process.env.OPENAI_API_KEY = 'test';
   mockStore.clear();
+  mockEnds.clear();
   world();
 });
 afterEach(() => {
@@ -833,5 +841,62 @@ describe('the icon of a website being typed', () => {
 
     await expect(look()).rejects.toMatchObject({ status: 404 });
     expect(asked).toEqual([]);
+  });
+
+  it('is kept for everyone for 10 minutes, a failure for one', async () => {
+    routes['https://gone.com/'] = new Error('ENOTFOUND');
+    routes['http://gone.com/'] = new Error('ENOTFOUND');
+    const now = Date.now.bind(Date);
+    let later = 0;
+    jest.spyOn(Date, 'now').mockImplementation(() => now() + later);
+    const askedFor = async (domain: string) => {
+      asked.length = 0;
+      await look(domain, 'other');
+      return asked.length > 0;
+    };
+    const found = await look();
+    await look('gone.com');
+
+    later = 59_000;
+    asked.length = 0;
+    await expect(look('acme.com', 'other')).resolves.toEqual(found);
+    expect(await askedFor('gone.com')).toBe(false);
+
+    later = 61_000;
+    expect(await askedFor('gone.com')).toBe(true);
+    expect(await askedFor('acme.com')).toBe(false);
+
+    later = 10 * 60_000 + 1000;
+    expect(await askedFor('acme.com')).toBe(true);
+  });
+
+  it('is looked up for a workspace 100 times a day', async () => {
+    for (let i = 0; i < 100; i++) {
+      await look(`site${i}.com`);
+    }
+    asked.length = 0;
+
+    await expect(look()).rejects.toMatchObject({
+      status: 429,
+      message: 'You looked up a lot of websites today. Try again tomorrow.',
+    });
+    expect(asked).toEqual([]);
+    // what was looked up before is still answered, and others have their own
+    await expect(look('site1.com')).resolves.toEqual({
+      reachable: true,
+      icon: null,
+    });
+    await expect(look('acme.com', 'other')).resolves.toMatchObject({
+      reachable: true,
+    });
+  });
+
+  it('counts toward no other limit of the workspace', async () => {
+    for (let i = 0; i < 70; i++) {
+      await look(`site${i}.com`);
+    }
+    const { site } = setup();
+
+    await expect(site.setup('org', acme)).resolves.toBeDefined();
   });
 });
