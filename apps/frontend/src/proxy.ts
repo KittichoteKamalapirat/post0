@@ -137,7 +137,9 @@ export async function proxy(request: NextRequest) {
       new URL(`/launchpad${page}${nextUrl.search}`, nextUrl.href),
       { request: { headers: requestHeaders } }
     );
-    response.headers.set('X-Robots-Tag', 'noindex');
+    if (!isIndexableHost()) {
+      response.headers.set('X-Robots-Tag', 'noindex');
+    }
     return response;
   }
   // The app only keeps the page that signs somebody in there
