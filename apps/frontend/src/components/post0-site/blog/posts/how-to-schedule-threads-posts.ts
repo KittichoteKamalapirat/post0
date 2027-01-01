@@ -37,6 +37,8 @@ Use an app when you want to:
 
 Pick one that uses Meta’s **official Threads API**. [Post0’s Threads scheduler](/schedule/threads) posts text, photos and video to Threads and the same post to [X](/schedule/x), [Instagram](/schedule/instagram) and [LinkedIn](/schedule/linkedin) in one step.
 
+**A rule change to know about:** from **22 March 2027**, Meta only lets **public** profiles of people aged **18 or over** use apps that connect through the Threads API. Private and under-18 profiles will be disconnected from every scheduling app. If your profile is private, make it public before then or use Threads’ own scheduler.
+
 ## Which should you use?
 
 | You want | Use |
@@ -74,5 +76,9 @@ Threads allows 500 characters and X 280 on a standard account. Threads readers r
       url: 'https://skedsocial.com/blog/schedule-threads-posts',
     },
     { label: 'Meta for Developers: Threads API', url: 'https://developers.facebook.com/docs/threads' },
+    {
+      label: 'Meta for Developers: Threads changelog (22 December 2026)',
+      url: 'https://developers.facebook.com/documentation/threads/changelog',
+    },
   ],
 };

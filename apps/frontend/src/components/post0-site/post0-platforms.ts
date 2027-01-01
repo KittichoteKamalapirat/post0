@@ -184,6 +184,7 @@ export const POST0_PLATFORM_PAGES: Post0PlatformPage[] = [
     ],
     before: [
       'Threads accounts are linked to an Instagram account. You sign in with Instagram to connect Threads.',
+      'From 22 March 2027, Meta only lets public profiles of people aged 18 or over use scheduling apps with Threads. Private and under-18 profiles will be disconnected from every app.',
     ],
     rows: [
       { label: 'Schedule ahead', native: 'Reported as up to 75 days', post0: 'Any date you pick' },
@@ -218,8 +219,12 @@ export const POST0_PLATFORM_PAGES: Post0PlatformPage[] = [
         label: 'MacRumors: Threads now lets you schedule posts',
         url: 'https://www.macrumors.com/2025/01/24/threads-now-lets-you-schedule-posts',
       },
+      {
+        label: 'Meta for Developers: Threads changelog (22 December 2026)',
+        url: 'https://developers.facebook.com/documentation/threads/changelog',
+      },
     ],
-    updatedOn: UPDATED_ON,
+    updatedOn: '2027-01-02',
   },
   {
     slug: 'facebook',
