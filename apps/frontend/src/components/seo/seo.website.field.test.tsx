@@ -220,3 +220,49 @@ it('empties the field and keeps the keyboard in it', async () => {
   expect(clear()).toBeNull();
   expect(said()).toBe('');
 });
+
+it('shows where the keyboard is, whatever it says about the website', async () => {
+  // outlines are off app-wide, so the box draws the ring
+  const ringed = () =>
+    input().parentElement!.className.split(' ').includes('focus-within:ring-2');
+  show();
+  expect(ringed()).toBe(true);
+
+  type('post0.ai');
+  await wait();
+  expect(tick()).not.toBeNull();
+  expect(ringed()).toBe(true);
+
+  answers({ reachable: false });
+  type('post0.aii');
+  await wait();
+  expect(said()).toBe(NOT_OPENED);
+  expect(ringed()).toBe(true);
+});
+
+it('moves the keyboard to the field when the tick takes the place of clear', async () => {
+  let answer!: () => void;
+  api.request.mockImplementation(
+    () =>
+      new Promise((done) => {
+        answer = () => done(reply({ reachable: true, icon: ICON }));
+      })
+  );
+  show('shop.example');
+  await wait(0);
+  clear()!.focus();
+
+  await act(async () => answer());
+  await wait(0);
+
+  expect(tick()).not.toBeNull();
+  expect(document.activeElement).toBe(input());
+});
+
+it('leaves the keyboard where it is when it was not on clear', async () => {
+  show('shop.example');
+  await wait(0);
+
+  expect(tick()).not.toBeNull();
+  expect(document.activeElement).toBe(document.body);
+});
