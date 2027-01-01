@@ -28,6 +28,7 @@ import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
 import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
 import { readPage } from '@post0/nestjs-libraries/site-check/site-check.page';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 
 const { fileTypeFromBuffer } = require('file-type');
 
@@ -39,6 +40,11 @@ const MAX_SITE_VISITS_PER_DAY = 60;
 // the icon of a website being typed: somebody is waiting for it, and only the
 // head of the page is needed
 const ICON_SITE_TIMEOUT_MS = 5000;
+// free, and asked while somebody types, so it has a limit of its own
+const MAX_ICON_LOOKUPS_PER_DAY = 100;
+const ICON_KEPT_SECONDS = 600;
+// a website that did not answer may do so on the next try
+const NO_ANSWER_KEPT_SECONDS = 60;
 const ICON_TIMEOUT_MS = 4000;
 const MAX_ICON_PAGE_BYTES = 512 * 1024;
 const MAX_ICON_BYTES = 100 * 1024;
@@ -224,12 +230,7 @@ export class SeoSiteService {
       : undefined;
   }
 
-  // whether the website a customer is typing answers, and its icon. Free, and
-  // nothing is stored
-  async icon(org: string, { domain }: SeoWebsiteDto): Promise<SeoWebsiteIcon> {
-    this._seoService.assertEnabled(org);
-    const { hostname } = this._siteCheckService.address(domain);
-
+  private async lookAt(hostname: string): Promise<SeoWebsiteIcon> {
     const read = (protocol: string) =>
       this.open(
         new URL(`${protocol}://${hostname}`),
@@ -252,6 +253,37 @@ export class SeoSiteService {
       }
     }
     return { reachable: true, icon: null };
+  }
+
+  // whether the website a customer is typing answers, and its icon. Free, and
+  // nothing is stored
+  async icon(org: string, { domain }: SeoWebsiteDto): Promise<SeoWebsiteIcon> {
+    this._seoService.assertEnabled(org);
+    const { hostname } = this._siteCheckService.address(domain);
+    // what a website shows to anyone, so one workspace's look serves the next
+    const kept = `seoWebsiteIcon:${hostname}`;
+    const known = await ioRedis.get(kept);
+    if (known) {
+      return JSON.parse(known);
+    }
+
+    if (
+      (await this._seoService.countToday('seoWebsiteIcons', org)) >
+      MAX_ICON_LOOKUPS_PER_DAY
+    ) {
+      throw new HttpException(
+        'You looked up a lot of websites today. Try again tomorrow.',
+        429
+      );
+    }
+    const found = await this.lookAt(hostname);
+    await ioRedis.set(
+      kept,
+      JSON.stringify(found),
+      'EX',
+      found.reachable ? ICON_KEPT_SECONDS : NO_ANSWER_KEPT_SECONDS
+    );
+    return found;
   }
 
   // the public tool's check as it is: nothing is charged or stored
