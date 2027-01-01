@@ -440,7 +440,11 @@ const planReads = () =>
 // every request that starts something, in the order made
 const started = () =>
   api.request.mock.calls
-    .filter(([, options]) => options?.method === 'POST')
+    // the look at a typed website is a POST that starts nothing
+    .filter(
+      ([path, options]) =>
+        options?.method === 'POST' && path !== '/seo/website/icon'
+    )
     .map(([path, options]) => [path, JSON.parse(options.body)]);
 const undone = () =>
   api.request.mock.calls
@@ -503,7 +507,7 @@ beforeEach(() => {
     if (path === '/seo/setup') {
       return state.setup();
     }
-    if (path.startsWith('/seo/website/icon')) {
+    if (path === '/seo/website/icon') {
       return state.icon();
     }
     if (path === '/seo/audits') {

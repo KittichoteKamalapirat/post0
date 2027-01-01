@@ -62,7 +62,12 @@ const input = () => screen.getByLabelText<HTMLInputElement>('Your website');
 const type = (value: string) =>
   fireEvent.change(input(), { target: { value } });
 const wait = (ms = 500) => act(() => vi.advanceTimersByTimeAsync(ms));
-const asked = () => api.request.mock.calls.map(([path]) => path);
+// the hosts asked about, each in the body of a POST, so no address holds one
+const asked = () =>
+  api.request.mock.calls.map(([path, options]) => {
+    expect([options?.method, path]).toEqual(['POST', '/seo/website/icon']);
+    return JSON.parse(options.body).domain;
+  });
 // what stands at the left of the field
 const mark = () =>
   document.querySelector('img')?.getAttribute('src') ??
@@ -102,7 +107,7 @@ it('looks the website up once typing pauses, with a spinner meanwhile', async ()
 
   await wait(1);
 
-  expect(asked()).toEqual(['/seo/website/icon?domain=post0.com']);
+  expect(asked()).toEqual(['post0.com']);
   expect(mark()).toBe('spinner');
   expect(tick()).toBeNull();
   expect(clear()).not.toBeNull();
@@ -113,14 +118,14 @@ it('asks about the host alone', async () => {
   type('https://www.Post0.ai/pricing?ref=1');
   await wait();
 
-  expect(asked()).toEqual(['/seo/website/icon?domain=www.post0.ai']);
+  expect(asked()).toEqual(['www.post0.ai']);
 });
 
 it('looks up a website that was filled in already', async () => {
   show('shop.example');
   await wait(0);
 
-  expect(asked()).toEqual(['/seo/website/icon?domain=shop.example']);
+  expect(asked()).toEqual(['shop.example']);
 });
 
 it('shows the icon and a tick for a website that answers, and says so', async () => {
