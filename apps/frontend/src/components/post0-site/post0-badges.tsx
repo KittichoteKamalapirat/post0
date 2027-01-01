@@ -35,6 +35,19 @@ const BADGES = [
     src: '/post0/badges/launch-llama.webp',
     width: 121,
   },
+  {
+    name: 'ProductPerch',
+    href: 'https://productperch.com/products/post0/?ref=badge',
+    src: '/post0/badges/product-perch.svg',
+    width: 130,
+  },
+  {
+    name: 'SaaSquirrel',
+    href: 'https://www.saasquirrel.com/?utm_source=badge&utm_medium=referral',
+    src: '/post0/badges/saasquirrel.svg',
+    alt: 'Discover us on SaaSquirrel',
+    width: 117,
+  },
   // Launchtory has no badge of its own, and AppLauncher's own one goes stale
   // on launch day, so these are drawn below.
   {
@@ -71,7 +84,7 @@ const BadgeSet = ({ copy }: { copy: boolean }) => (
           {badge.width ? (
             <img
               src={badge.src}
-              alt={`Featured on ${badge.name}`}
+              alt={badge.alt || `Featured on ${badge.name}`}
               width={badge.width}
               height={32}
               className="h-8 max-w-none"
