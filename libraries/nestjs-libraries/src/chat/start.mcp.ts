@@ -14,6 +14,12 @@ import { UploadFactory } from '@post0/nestjs-libraries/upload/upload.factory';
 import { Post0McpToolsService } from './post0-mcp-tools.service';
 import { McpFileUploadService, enableFileUploads } from './mcp.file.uploads';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
+import { LaunchpadService } from '@post0/nestjs-libraries/database/prisma/launchpad/launchpad.service';
+import {
+  LAUNCHPAD_MCP_PATH,
+  LAUNCHPAD_NAME,
+  launchpadUrl,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import {
   CHATGPT_MCP_PATH,
@@ -210,14 +216,20 @@ export const startMcp = async (app: INestApplication) => {
    * - Streamable HTTP MCP endpoint that only accepts tokens issued for this
    *   exact resource with both MCP scopes (audience binding), and, when
    *   `apiKeys` is set, the organization API key as a Bearer token.
-   *   `alsoAccepts` lists other Post0 MCP paths whose tokens are honored too.
+   *   `alsoAccepts` lists other Post0 MCP paths whose tokens are honored too,
+   *   `site` is for a resource that is not Post0's own.
    */
   const mountOAuthResource = (
     path: string,
     registration: boolean,
     apiKeys: boolean,
     serverFor: (org: string) => MCPServer,
-    alsoAccepts: string[] = []
+    alsoAccepts: string[] = [],
+    site = {
+      name: 'Post0',
+      authorizationEndpoint: `${process.env.FRONTEND_URL}/oauth/authorize`,
+      oauthBase: `${tokenBackendBase}/oauth`,
+    }
   ) => {
     const resource = mcpResourceUrl(path);
     const acceptedResources = new Set([
@@ -254,7 +266,7 @@ export const startMcp = async (app: INestApplication) => {
         resource,
         authorizationServers: [resource],
         scopesSupported: scopes,
-        resourceName: 'Post0',
+        resourceName: site.name,
         validateToken: async (token: string) => {
           const org = await resolveResourceAuth(token);
           return org
@@ -288,7 +300,7 @@ export const startMcp = async (app: INestApplication) => {
         authorization_servers: [resource],
         scopes_supported: scopes,
         bearer_methods_supported: ['header'],
-        resource_name: 'Post0',
+        resource_name: site.name,
       })
     );
 
@@ -296,10 +308,10 @@ export const startMcp = async (app: INestApplication) => {
       `/.well-known/oauth-authorization-server${path}`,
       sendMetadata({
         issuer: resource,
-        authorization_endpoint: `${process.env.FRONTEND_URL}/oauth/authorize`,
-        token_endpoint: `${tokenBackendBase}/oauth/token`,
+        authorization_endpoint: site.authorizationEndpoint,
+        token_endpoint: `${site.oauthBase}/token`,
         ...(registration && {
-          registration_endpoint: `${tokenBackendBase}/oauth/register`,
+          registration_endpoint: `${site.oauthBase}/register`,
         }),
         response_types_supported: ['code'],
         grant_types_supported: ['authorization_code', 'refresh_token'],
@@ -368,6 +380,46 @@ export const startMcp = async (app: INestApplication) => {
   mountOAuthResource(DYNAMIC_MCP_PATH, true, true, (org) =>
     SeoService.enabledFor(org) ? publicServer : publicServerWithoutSeo
   );
+
+  // The launch site's own tools, for the directories that list it by itself
+  if (LaunchpadService.enabled()) {
+    const launchpadServer = new MCPServer({
+      name: LAUNCHPAD_NAME,
+      version: '1.0.0',
+      protocolVersion: '2026-07-28',
+      instructions: `${LAUNCHPAD_NAME} is a launch site where new products go on show every Monday and people vote for them for a week. To launch a product, read its page with readProductPage, show the user every field, and call launchProduct after they say yes.`,
+      tools: mcpTools.launchpadSiteTools(),
+    });
+    // Sign-in is Post0's. A client that leaves out the RFC 8707 resource (the
+    // OpenAI plugin portal) would be asked for the whole Post0 workspace there,
+    // so this address names it
+    app.use(
+      `${LAUNCHPAD_MCP_PATH}/authorize`,
+      (req: Request, res: Response) => {
+        const url = new URL(
+          `${process.env.FRONTEND_URL}/oauth/authorize${
+            new URL(req.originalUrl, launchpadUrl()).search
+          }`
+        );
+        url.searchParams.set('resource', mcpResourceUrl(LAUNCHPAD_MCP_PATH));
+        res.redirect(302, url.toString());
+      }
+    );
+    mountOAuthResource(
+      LAUNCHPAD_MCP_PATH,
+      true,
+      true,
+      () => launchpadServer,
+      [],
+      {
+        name: LAUNCHPAD_NAME,
+        authorizationEndpoint: `${mcpResourceUrl(
+          LAUNCHPAD_MCP_PATH
+        )}/authorize`,
+        oauthBase: `${launchpadUrl()}/api/oauth`,
+      }
+    );
+  }
 
   const oauthMiddleware = createOAuthMiddleware({
     oauth: {
