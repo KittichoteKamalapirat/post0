@@ -31,7 +31,7 @@ Session tokens, team invites, password resets and some internal tokens are all s
 Post0 has its own OAuth design (PR #2), which replaced upstream's:
 
 - Every client uses PKCE (S256) and an exact redirect URI. Codes can be used once.
-- Tokens are tied to one resource: `/mcp-oauth-chatgpt` (the ChatGPT app) or `/mcp-oauth-dynamic` (the public MCP URL, with dynamic client registration). A token only works on the resource it was issued for (`libraries/nestjs-libraries/src/chat/mcp.resources.ts`, `start.mcp.ts`).
+- Tokens are tied to one resource: `/mcp-oauth-chatgpt` (the ChatGPT app), `/mcp-oauth-dynamic` (the public MCP URL, with dynamic client registration) or `/mcp-launchcoco` (the launch site's own tools, on the address in `POST0_LAUNCHPAD_URL`; its `/authorize` names the resource and goes on to Post0's consent screen). A token only works on the resource it was issued for (`libraries/nestjs-libraries/src/chat/mcp.resources.ts`, `start.mcp.ts`).
 - The backend lives at `https://post0.ai/api`, so resource URLs keep the `/api` path (`mcpResourceUrl`). Upstream builds them from the domain root, which is wrong for Post0.
 - Upstream's self-hosted relay, HubSpot install and `/oauth/userinfo` are not used. Their helpers stay in `oauth.service.ts` only so shared code compiles.
 

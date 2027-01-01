@@ -15,7 +15,6 @@ import {
   useLaunchpadActions,
 } from '@post0/frontend/components/launchpad/use.launchpad';
 import { Post0CopyButton } from '@post0/frontend/components/post0-site/post0-copy-button';
-import { getMcpUrl } from '@post0/frontend/components/public-api/public.component';
 import {
   LAUNCHPAD_CATEGORIES,
   LAUNCHPAD_LENGTHS,
@@ -191,8 +190,7 @@ const Picture: FC<{
   </div>
 );
 
-const AskAi: FC<{ mcpBase: string }> = ({ mcpBase }) => {
-  const address = getMcpUrl(mcpBase);
+const AskAi: FC<{ address: string }> = ({ address }) => {
   const ask = `Launch my product on ${LAUNCHPAD_NAME}: https://`;
   return (
     <ol className="list-decimal space-y-[24px] ps-[22px] text-[17px] leading-[1.5]">
@@ -224,9 +222,9 @@ const AskAi: FC<{ mcpBase: string }> = ({ mcpBase }) => {
   );
 };
 
-export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
+export const LaunchpadNew: FC<{ signedIn: boolean; mcpUrl: string }> = ({
   signedIn,
-  mcpBase,
+  mcpUrl,
 }) => {
   const { read, launch, upload } = useLaunchpadActions();
   const [way, setWay] = useState<Way>('link');
@@ -400,7 +398,7 @@ export const LaunchpadNew: FC<{ signedIn: boolean; mcpBase: string }> = ({
         ))}
       </div>
 
-      {way === 'ai' && <AskAi mcpBase={mcpBase} />}
+      {way === 'ai' && <AskAi address={mcpUrl} />}
 
       {way === 'link' && !filled && (
         <form onSubmit={readLink} className="space-y-[20px]">

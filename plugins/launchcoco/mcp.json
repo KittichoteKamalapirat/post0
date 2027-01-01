@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "launchcoco": {
+      "type": "streamable-http",
+      "url": "https://launchcoco.com/api/mcp-launchcoco",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": { "mode": "dcr" },
+            "baseScopes": ["mcp:read", "mcp:write"],
+            "defaultScopes": ["mcp:read", "mcp:write"],
+            "authorizationUrl": "https://launchcoco.com/api/mcp-launchcoco/authorize",
+            "tokenUrl": "https://launchcoco.com/api/oauth/token",
+            "registrationUrl": "https://launchcoco.com/api/oauth/register",
+            "resource": "https://launchcoco.com/api/mcp-launchcoco"
+          }
+        }
+      }
+    }
+  }
+}

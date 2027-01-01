@@ -11,6 +11,7 @@ import {
   MCP_SCOPES,
   mcpResourceUrl,
 } from '@post0/nestjs-libraries/chat/mcp.resources';
+import { launchpadMcpUrl } from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { createHash, timingSafeEqual } from 'crypto';
 
 type AuthorizationRequest = {
@@ -565,12 +566,16 @@ export class OAuthService {
     return this.backendResource(DYNAMIC_MCP_PATH);
   }
 
-  // Dynamic clients register through either MCP resource (the public URL or
-  // the ChatGPT app) and pick one with the RFC 8707 resource parameter;
+  // Dynamic clients register through any MCP resource (the public URL, the
+  // ChatGPT app or the launch site while it is on) and pick one with the RFC 8707 resource parameter;
   // pre-registered apps keep the ChatGPT resource they were issued for
   private resourcesForApp(app: Pick<ClientApp, 'dynamic'>) {
     return app.dynamic
-      ? [this.dynamicResource(), this.chatGptResource()]
+      ? [
+          this.dynamicResource(),
+          this.chatGptResource(),
+          ...(launchpadMcpUrl() ? [launchpadMcpUrl()] : []),
+        ]
       : [this.chatGptResource()];
   }
 

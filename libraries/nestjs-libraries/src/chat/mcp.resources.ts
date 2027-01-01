@@ -1,3 +1,8 @@
+import {
+  LAUNCHPAD_MCP_PATH,
+  launchpadMcpUrl,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
+
 /**
  * OAuth-protected MCP resources served by the backend.
  *
@@ -8,7 +13,10 @@
  * - /mcp-oauth-dynamic: the public MCP URL for every other client (Claude,
  *   Cursor, VS Code, directories).
  *
- * Clients of both register themselves through RFC 7591 Dynamic Client
+ * - /mcp-launchcoco: the launch site's own tools, on its own address and only
+ *   while that site is switched on (launchpad.config.ts).
+ *
+ * Clients of all register themselves through RFC 7591 Dynamic Client
  * Registration at /oauth/register; a client pre-registered for the ChatGPT
  * app still works there.
  */
@@ -27,4 +35,6 @@ const backendBase = () => {
 
 /** Absolute URL of a backend MCP path, keeping any /api prefix. */
 export const mcpResourceUrl = (path: string) =>
-  new URL(path.replace(/^\//, ''), backendBase()).toString();
+  path === LAUNCHPAD_MCP_PATH
+    ? launchpadMcpUrl()
+    : new URL(path.replace(/^\//, ''), backendBase()).toString();
