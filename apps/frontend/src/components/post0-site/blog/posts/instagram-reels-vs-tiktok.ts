@@ -2,15 +2,34 @@ import type { Post0BlogPost } from '@post0/frontend/components/post0-site/blog/p
 
 export const instagramReelsVsTiktok: Post0BlogPost = {
   slug: 'instagram-reels-vs-tiktok',
-  title: 'Instagram Reels vs TikTok: TikTok for Reach, Reels for Fans',
+  title: 'Instagram Reels vs TikTok: The Same 6 Videos on Both',
   description:
-    'Instagram Reels vs TikTok compared for creators: discovery, length limits, captions, scheduling and audience. And why most creators post to both.',
+    'I posted the same 6 tennis videos to Instagram Reels and TikTok. Here are the views for each, plus length limits, captions and scheduling compared.',
   keyword: 'instagram reels vs tiktok',
   publishAt: '2026-12-02T14:00:00Z',
+  updatedOn: '2027-01-01',
   answer:
-    'TikTok is usually better for reaching strangers fast, because its For You feed is built around discovery. Instagram Reels is better for turning viewers into followers and customers, because Reels sit next to your profile, Stories and DMs. Since the same vertical video works on both, most creators post to both.',
-  shareLine: 'Discovery vs relationships, and why to post to both.',
+    'It depends on the account, so test both. On my tennis account, the same 6 videos got 193,480 views on Instagram Reels and 18,443 on TikTok, and Reels won every time. TikTok’s For You feed is built for discovery, while Reels sit next to your profile, Stories and DMs. The same vertical video works on both.',
+  shareLine: 'The same 6 videos on both, with the views.',
   body: `
+## My numbers: the same 6 videos on both
+
+I'm Shane. I build Post0, and I also run a tennis account called Kodoku Tennis. I posted these six videos to both apps between 19 and 31 December 2026. The views are from 1 January 2027:
+
+| Video | Instagram Reels | TikTok |
+|---|---|---|
+| Just another cardio | 102,932 | 3,840 |
+| Alternating forehand and backhand | 34,575 | 1,138 |
+| High one-handed backhand | 21,303 | 4,229 |
+| Fast pace wall practice | 17,118 | 6,904 |
+| Long rally with a wall | 10,965 | 345 |
+| Tennis amid noise and pollution | 6,587 | 1,987 |
+| **Total** | **193,480** | **18,443** |
+
+Instagram is where this account works best. Most videos land somewhere between 10,000 and 200,000 views, and now and then one goes much further: 11.6 million, 13.6 million, and one at 191 million.
+
+I don't know why. It is one account about one sport, so don't take it as a rule. What it did teach me is not to pick an app from general advice. Post the same videos to both for a few weeks and read your own numbers.
+
 ## Side by side
 
 | | TikTok | Instagram Reels |

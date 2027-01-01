@@ -15,6 +15,22 @@ export const founderLedVideoMarketing: Post0BlogPost = {
 
 "We shipped v2.3" means little to someone who hasn't bought yet. "Here's why exporting a client report took 14 clicks, and how it takes 3 now" shows them a problem they recognize and the product fixing it.
 
+## What I do for my own app
+
+I'm Shane. I build Post0, and also Piiman, a recipe and meal planner app. I used to film my own cooking for Piiman. Now most of its videos star the app's mascot, a green pepper who cooks, and they are made with AI.
+
+1. I ask an AI assistant to make the still pictures with Nano Banana.
+2. Kling, on Higgsfield, turns the stills into moving clips.
+3. I check the result and ask for changes, many times.
+
+One video takes about a day. A lot of that is waiting, and it takes many tries. It is still much less of my own time than cooking and filming.
+
+![Piiman's Instagram page: AI mascot videos with 1,224 to 29.1K views above filmed food videos with 137 and 150 views](/post0/blog/piiman-instagram-grid.webp 1179x1567)
+
+The pepper also gets more views than my real cooking. On Instagram, its smash burger reached 29.1K and most of the others passed 1,000, while two filmed food videos below them had 137 and 150. Not every pepper video works: one about an empty fridge had 124 views when I checked on 1 January 2027.
+
+So you don't have to be on camera. Say in the caption that a video is AI-made, and use a real screen recording when you show what the app does.
+
 ## Three formats on repeat
 
 | Format | Prompt | What to show | Example |
