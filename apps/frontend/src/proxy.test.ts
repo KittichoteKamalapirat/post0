@@ -45,6 +45,16 @@ describe('Marketing and login routing', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
+  it('does not take a word in the text of a post for a login provider', async () => {
+    const response = await proxy(
+      new NextRequest(
+        'https://post0.example/launches?newPost=true&text=google%20settings'
+      )
+    );
+    expect(response.headers.get('location')).toContain('/auth?newPost=true');
+    expect(response.headers.get('location')).not.toContain('provider=');
+  });
+
   it('still processes workspace invitations', async () => {
     vi.stubEnv('IS_GENERAL', 'true');
     vi.mocked(internalFetch).mockResolvedValue(
@@ -248,5 +258,84 @@ describe('AI search switch', () => {
     vi.stubEnv('POST0_SEO_ENABLED', 'false');
     const response = await request('/seo', false);
     expect(response.headers.get('location')).toBe('https://dev.post0.ai/auth');
+  });
+});
+
+describe('The launch site on its own address', () => {
+  const at = (address: string) => {
+    vi.stubEnv('POST0_LAUNCHPAD_URL', 'https://launch.test');
+    const url = new URL(address);
+    return proxy(new NextRequest(url, { headers: { host: url.host } }));
+  };
+  const location = (response: Response) => response.headers.get('location');
+  const rewrite = (response: Response) =>
+    response.headers.get('x-middleware-rewrite');
+
+  it('has its pages at the root, and none of the app', async () => {
+    for (const [path, page] of [
+      ['/?week=2031-01-06', '/launchpad?week=2031-01-06'],
+      ['/new', '/launchpad/new'],
+      ['/tidemark', '/launchpad/tidemark'],
+      ['/auth/login', '/launchpad/auth/login'],
+      ['/launches', '/launchpad/launches'],
+      ['/auth/forgot/a.b', '/launchpad/auth/forgot/a.b'],
+      ['/post0/badge.svg', '/launchpad/post0/badge.svg'],
+    ]) {
+      expect(rewrite(await at(`https://launch.test${path}`))).toBe(
+        `https://launch.test${page}`
+      );
+    }
+    for (const [path, icon] of [
+      ['/favicon.png', 'favicon.png'],
+      ['/apple-touch-icon.png', 'icon.png'],
+    ]) {
+      expect(rewrite(await at(`https://launch.test${path}`))).toBe(
+        `https://launch.test/post0/launchpad/${icon}`
+      );
+      const ours = await at(`https://post0.test${path}`);
+      expect(rewrite(ours) || '').not.toContain('launchpad');
+      expect(location(ours)).toBeNull();
+    }
+    const file = await at('https://launch.test/icons/platforms/x.png');
+    expect(rewrite(file)).toBeNull();
+    expect(location(file)).toBeNull();
+  });
+
+  it('is in search on production only', async () => {
+    for (const [app, robots] of [
+      ['https://post0.ai', null],
+      ['https://dev.post0.ai', 'noindex'],
+    ]) {
+      vi.stubEnv('FRONTEND_URL', app);
+      const page = await at('https://launch.test/tidemark');
+      expect(page.headers.get('x-robots-tag')).toBe(robots);
+    }
+  });
+
+  it('leaves only the sign-in page on the address of the app', async () => {
+    for (const [path, page] of [
+      ['/launchpad', ''],
+      ['/launchpad/tidemark?a=b', '/tidemark?a=b'],
+      ['/launchpad//evil.test', '//evil.test'],
+    ]) {
+      expect(new URL(location(await at(`https://dev.post0.ai${path}`))!)).toEqual(
+        new URL(`https://launch.test${page}`)
+      );
+    }
+    const signIn = await at('https://dev.post0.ai/launchpad/signin?state=a');
+    expect(location(signIn)).toBeNull();
+    expect(rewrite(signIn)).toBeNull();
+    expect(location(await at('https://dev.post0.ai/'))).toBeNull();
+  });
+
+  it('is off without a full address, and the app goes on', async () => {
+    for (const value of ['', 'launch.test']) {
+      vi.stubEnv('POST0_LAUNCHPAD_URL', value);
+      for (const path of ['/', '/launchpad']) {
+        const response = await request(path, false);
+        expect(location(response)).toBeNull();
+        expect(rewrite(response)).toBeNull();
+      }
+    }
   });
 });

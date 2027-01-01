@@ -69,6 +69,7 @@ model Organization {
   post0Account        Post0Account?
   post0Batches        Post0Batch[]
   leagueMember        LeagueMember?
+  launchpadProducts   LaunchpadProduct[]
   // Invite link code, made the first time the workspace asks for it
   referralCode        String?              @unique
   // Workspace whose invite link this one signed up with
@@ -158,6 +159,7 @@ model User {
   authIdentities        AuthIdentity[]
   post0Account          Post0Account[]
   post0Batches          Post0Batch[]
+  launchpadVotes        LaunchpadVote[]
 
   @@index([lastReadNotifications])
   @@index([inviteId])
@@ -1454,4 +1456,54 @@ model LeagueWeek {
 
   @@unique([memberId, week])
   @@index([week, tier, group])
+}
+
+// A product somebody launches on the launch site. It is on show from the
+// Monday its week starts on (UTC, YYYY-MM-DD), and people vote during that week.
+model LaunchpadProduct {
+  id             String          @id @default(uuid())
+  organizationId String
+  slug           String          @unique
+  url            String
+  // The address without https, www and a slash at the end, so that a product
+  // is launched once
+  site           String          @unique
+  name           String
+  tagline        String
+  description    String
+  logo           String?
+  picture        String?
+  categories     String[]
+  price          String
+  makerName      String?
+  makerX         String?
+  storeUrl       String?
+  videoUrl       String?
+  offer          String?
+  story          String?
+  week           String
+  // Taken off the site by an admin
+  hiddenAt       DateTime?
+  // When the maker was told that it is live
+  liveEmailAt    DateTime?
+  // When the maker was told how the week went
+  resultEmailAt  DateTime?
+  createdAt      DateTime        @default(now())
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  votes          LaunchpadVote[]
+
+  @@index([week])
+  @@index([organizationId])
+}
+
+model LaunchpadVote {
+  id        String           @id @default(uuid())
+  productId String
+  userId    String
+  createdAt DateTime         @default(now())
+  product   LaunchpadProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([userId])
 }

@@ -14,7 +14,7 @@ import { DubAnalytics } from '@post0/frontend/components/layout/dubAnalytics';
 import { FacebookComponent } from '@post0/frontend/components/layout/facebook.component';
 import { GoogleTagManagerComponent } from '@post0/frontend/components/layout/gtm.component';
 import { PostHogComponent } from '@post0/frontend/components/layout/posthog.component';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import {
   cookieName,
   fallbackLng,
@@ -22,16 +22,29 @@ import {
 import { HtmlComponent } from '@post0/frontend/components/layout/html.component';
 import Script from 'next/script';
 import { ChangeDirClient } from '@post0/frontend/components/new-layout/change.dir.client';
+import {
+  isLaunchpadHost,
+  launchpadUrl,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { CUSTOMER_BRAND_DOMAIN } from '@post0/helpers/configuration/brand.config';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
   const language = cookieStore.get(cookieName)?.value || fallbackLng;
+  // The launch site has its own address and its own session cookie there, so
+  // its pages call the API on that address
+  const launchpad = isLaunchpadHost((await headers()).get('host'));
+  const backendUrl = launchpad
+    ? `${launchpadUrl()}/api`
+    : process.env.NEXT_PUBLIC_BACKEND_URL!;
   const Plausible = !!process.env.STRIPE_PUBLISHABLE_KEY
     ? PlausibleProvider
     : Fragment;
   return (
-    <html>
+    <html
+      // the launch site also has its own look (launchpad.scss)
+      className={launchpad ? 'launchpad' : undefined}
+    >
       <head>
         <link rel="icon" href="/favicon.png" sizes="any" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -51,7 +64,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             process.env.STORAGE_PROVIDER! as 'local' | 'cloudflare'
           }
           environment={process.env.NODE_ENV!}
-          backendUrl={process.env.NEXT_PUBLIC_BACKEND_URL!}
+          backendUrl={backendUrl}
           plontoKey={process.env.NEXT_PUBLIC_POLOTNO!}
           stripeClient={process.env.STRIPE_PUBLISHABLE_KEY!}
           isChatBase={!!process.env.CHATBASE_TOKEN}

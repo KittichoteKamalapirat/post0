@@ -23,6 +23,7 @@ function setup(storage: Record<string, unknown> = { removeOrganizationFiles: moc
     seoPlanDone: { deleteMany: jest.fn() },
     agentNote: { deleteMany: jest.fn() },
     leagueMember: { deleteMany: jest.fn() },
+    launchpadProduct: { deleteMany: jest.fn() },
     errors: { deleteMany: jest.fn() },
     comments: { deleteMany: jest.fn() },
     notifications: { deleteMany: jest.fn() },
@@ -58,6 +59,7 @@ describe('account removal', () => {
     expect(prisma.seoWebsite.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.seoPlanDone.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.leagueMember.deleteMany).toHaveBeenCalledWith({ where });
+    expect(prisma.launchpadProduct.deleteMany).toHaveBeenCalledWith({ where });
     expect(prisma.agentNote.deleteMany).toHaveBeenCalledWith({
       where: { integration: where },
     });

@@ -36,16 +36,15 @@ describe('POST /public/ai-recommend', () => {
     const service = new AiRecommendService(site, provider, {
       listRecommendedBrands: async () => ['Buffer'],
     } as never);
-    const [track, agent, posts, subscriptions, runs, checks] =
+    const [track, agent, posts, subscriptions, runs, checks, , launchpad] =
       Reflect.getMetadata('design:paramtypes', PublicController);
     const module = await Test.createTestingModule({
       imports: [ThrottlerModule.forRoot([{ ttl: 3600000, limit: 90 }])],
       controllers: [PublicController],
       providers: [
-        ...[track, agent, posts, subscriptions, runs, checks].map((provide) => ({
-          provide,
-          useValue: {},
-        })),
+        ...[track, agent, posts, subscriptions, runs, checks, launchpad].map(
+          (provide) => ({ provide, useValue: {} })
+        ),
         { provide: AiRecommendService, useValue: service },
       ],
     }).compile();

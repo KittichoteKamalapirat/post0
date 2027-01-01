@@ -1,0 +1,77 @@
+// The look of the launch site, Launchcoco: a day at the beach. The layout puts
+// this class on <html> on the launch address only, and the colours below take
+// the place of Post0's for every page there. It has one version, a light one.
+
+@font-face {
+  font-family: 'Lilita One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/post0/launchpad/lilita-one.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('/post0/launchpad/nunito.woff2') format('woff2');
+}
+
+html.launchpad {
+  color-scheme: light;
+  --post0-ink: #16363f;
+  --post0-muted: #45616a;
+  --post0-accent: #a92f14;
+  --post0-canvas: #fff;
+  --post0-line: #d5ebee;
+  --post0-hair-strong: #bfe0e5;
+  --post0-fill-strong: #d8f0f5;
+  --post0-row-hover: #eef9fb;
+  --post0-placeholder: #5f7a83;
+  --post0-chevron: #5b8490;
+  --launchpad-sea: #0d4a5e; // titles, on sky and on white
+  --launchpad-coral: #ff6b4a;
+  --launchpad-coral-edge: #cf4527;
+  --launchpad-coral-ink: #2a0d05; // text on coral
+  --launchpad-sun: #ffc93c;
+  --launchpad-sand: #f7dda4;
+  --launchpad-sand-ink: #4a3b1a; // text on sand
+
+  body {
+    // seen when the page is pulled past its top
+    background: #7fd4f2 !important;
+    font-family: 'Nunito', system-ui, sans-serif !important;
+    font-weight: 600;
+    letter-spacing: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.launchpad-sky {
+  background: linear-gradient(#7fd4f2, #c9eff5 520px, #e7f8f3 1000px);
+}
+
+// Titles and product names
+.launchpad-display {
+  font-family: 'Lilita One', 'Nunito', system-ui, sans-serif;
+  font-weight: 400;
+}
+
+// Every product of the week and its votes, sliding by. The row holds the same
+// products twice, so half a row later it looks the same and starts again
+@keyframes launchpad-tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.launchpad-tape {
+  animation: launchpad-tape linear infinite;
+
+  &:hover {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

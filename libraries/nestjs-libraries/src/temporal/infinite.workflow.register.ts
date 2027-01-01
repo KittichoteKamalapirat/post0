@@ -1,5 +1,6 @@
 import { Global, Injectable, Module, OnModuleInit } from '@nestjs/common';
 import { TemporalService } from 'nestjs-temporal-core';
+import { LaunchpadService } from '@post0/nestjs-libraries/database/prisma/launchpad/launchpad.service';
 import { ListenerService } from '@post0/nestjs-libraries/database/prisma/listeners/listener.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 
@@ -44,6 +45,17 @@ export class InfiniteWorkflowRegister implements OnModuleInit {
             ?.getRawClient()
             ?.workflow?.start('seoSweepWorkflow', {
               workflowId: 'seo-sweep-workflow',
+              taskQueue: 'main',
+            });
+        } catch (err) {}
+      }
+
+      if (LaunchpadService.enabled()) {
+        try {
+          await this._temporalService.client
+            ?.getRawClient()
+            ?.workflow?.start('launchpadSweepWorkflow', {
+              workflowId: 'launchpad-sweep-workflow',
               taskQueue: 'main',
             });
         } catch (err) {}

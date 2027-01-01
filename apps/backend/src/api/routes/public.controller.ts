@@ -38,6 +38,11 @@ import {
   AiRecommendDto,
   AiRecommendViewDto,
 } from '@post0/nestjs-libraries/dtos/ai-recommend/ai.recommend.dto';
+import { LaunchpadService } from '@post0/nestjs-libraries/database/prisma/launchpad/launchpad.service';
+import {
+  LaunchpadReadDto,
+  LaunchpadWeekDto,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.dto';
 import { Throttle } from '@nestjs/throttler';
 import { ThrottlerRealIpGuard } from '@post0/nestjs-libraries/throttler/throttler.provider';
 
@@ -54,7 +59,8 @@ export class PublicController {
     private _subscriptionService: SubscriptionService,
     private _agentRunService: AgentRunService,
     private _siteCheckService: SiteCheckService,
-    private _aiRecommendService: AiRecommendService
+    private _aiRecommendService: AiRecommendService,
+    private _launchpadService: LaunchpadService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -98,6 +104,27 @@ export class PublicController {
     @Query() query: AiRecommendViewDto
   ) {
     return this._aiRecommendService.get(id, query.brand);
+  }
+
+  // The launch site, for everybody. Launching and voting need an account and
+  // are in launchpad.controller.ts
+  @Get('/launchpad')
+  async getLaunchpadWeek(@Query() query: LaunchpadWeekDto) {
+    return this._launchpadService.getWeek(query.week);
+  }
+
+  // Fills in the launch form. It visits an address a stranger typed, so each
+  // visitor gets a limit
+  @Get('/launchpad/read')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 30, ttl: 3600000 } })
+  async readLaunchpadSite(@Query() query: LaunchpadReadDto) {
+    return this._launchpadService.read(query.url);
+  }
+
+  @Get('/launchpad/products/:slug')
+  async getLaunchpadProduct(@Param('slug') slug: string) {
+    return this._launchpadService.getProduct(slug);
   }
 
   @Get(`/posts/:id`)

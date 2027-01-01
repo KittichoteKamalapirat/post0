@@ -12,6 +12,10 @@ import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.manag
 import { getLogoutLoginUrl } from '@post0/frontend/lib/oauth-account-switch';
 import { POST0_SITE } from '@post0/frontend/components/post0-site/post0-site.config';
 import {
+  isLaunchpadHost,
+  launchpadUrl,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
+import {
   post0AgentLinkHeader,
   post0MarkdownPath,
 } from '@post0/frontend/components/post0-site/post0-agent-urls';
@@ -33,6 +37,13 @@ const devLogos: Record<string, string> = {
   '/logo-white.svg': '/dev/logo-white.svg',
   '/favicon.png': '/dev/favicon.png',
   '/favicon.ico': '/dev/favicon.ico',
+};
+
+// The launch site has its own icons, at the addresses every page links to
+const launchpadIcons: Record<string, string> = {
+  '/favicon.png': '/post0/launchpad/favicon.png',
+  '/favicon.ico': '/post0/launchpad/favicon.png',
+  '/apple-touch-icon.png': '/post0/launchpad/icon.png',
 };
 
 // Held to a list of workspaces (POST0_SEO_ORGS), the backend says whether the
@@ -69,6 +80,14 @@ export async function proxy(request: NextRequest) {
       308
     );
   }
+  if (launchpadIcons[nextUrl.pathname] && isLaunchpadHost(host)) {
+    return NextResponse.rewrite(
+      new URL(launchpadIcons[nextUrl.pathname], nextUrl.href)
+    );
+  }
+  if (nextUrl.pathname === '/apple-touch-icon.png') {
+    return NextResponse.next();
+  }
   if (devLogos[nextUrl.pathname]) {
     return process.env.FRONTEND_URL && !isIndexableHost()
       ? NextResponse.rewrite(new URL(devLogos[nextUrl.pathname], nextUrl.href))
@@ -100,6 +119,40 @@ export async function proxy(request: NextRequest) {
 
   if (!isIndexableHost()) {
     topResponse.headers.set('X-Robots-Tag', 'noindex');
+  }
+
+  // The launch site has its own address, where its pages are at the root and
+  // nothing of the app is. They live in src/app/(app)/launchpad.
+  const launchpad = launchpadUrl();
+  if (isLaunchpadHost(host)) {
+    // files the pages use. A product can be called Post0, and has a badge
+    if (
+      /^\/(icons|post0|uploads)\//.test(nextUrl.pathname) &&
+      !nextUrl.pathname.endsWith('/badge.svg')
+    ) {
+      return topResponse;
+    }
+    const page = nextUrl.pathname === '/' ? '' : nextUrl.pathname;
+    const response = NextResponse.rewrite(
+      new URL(`/launchpad${page}${nextUrl.search}`, nextUrl.href),
+      { request: { headers: requestHeaders } }
+    );
+    if (!isIndexableHost()) {
+      response.headers.set('X-Robots-Tag', 'noindex');
+    }
+    return response;
+  }
+  // The app only keeps the page that signs somebody in there
+  if (
+    launchpad &&
+    /^\/launchpad(\/|$)/.test(nextUrl.pathname) &&
+    nextUrl.pathname !== '/launchpad/signin'
+  ) {
+    return NextResponse.redirect(
+      `${launchpad}${nextUrl.pathname.slice('/launchpad'.length)}${
+        nextUrl.search
+      }`
+    );
   }
 
   // Agents asking for Markdown get the homepage and blog as Markdown
@@ -146,6 +199,9 @@ export async function proxy(request: NextRequest) {
     // Public page that stays out of the sitemap: it answers 404 unless
     // POST0_AGENT_PAGE_ENABLED is on (src/app/(app)/agent/page.tsx).
     nextUrl.pathname === '/agent' ||
+    // The launch site, the same way with POST0_LAUNCHPAD_URL.
+    nextUrl.pathname === '/launchpad' ||
+    nextUrl.pathname.startsWith('/launchpad/') ||
     // Public marketing pages, also listed in src/app/sitemap.ts.
     nextUrl.pathname === '/pricing' ||
     nextUrl.pathname === '/faq' ||
@@ -238,7 +294,10 @@ export async function proxy(request: NextRequest) {
   const url = new URL(nextUrl).search;
   if (!nextUrl.pathname.startsWith('/auth') && !authCookie) {
     const providers = ['google', 'settings'];
-    const findIndex = providers.find((p) => nextUrl.href.indexOf(p) > -1);
+    // the text of a post, see OpenNewPost, can hold these words too
+    const asked = new URL(nextUrl.href);
+    asked.searchParams.delete('text');
+    const findIndex = providers.find((p) => asked.href.indexOf(p) > -1);
     const additional = !findIndex
       ? ''
       : (url.indexOf('?') > -1 ? '&' : '?') +
@@ -338,5 +397,6 @@ export const config = {
     '/logo-white.svg',
     '/favicon.png',
     '/favicon.ico',
+    '/apple-touch-icon.png',
   ],
 };

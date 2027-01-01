@@ -8,6 +8,10 @@ import { getCookieUrlFromDomain } from '@post0/helpers/subdomain/subdomain.manag
 import { HttpForbiddenException } from '@post0/nestjs-libraries/services/exception.filter';
 import { MastraService } from '@post0/nestjs-libraries/chat/mastra.service';
 import { makeSecureId } from '@post0/nestjs-libraries/services/make.secure.id';
+import {
+  isLaunchpadHost,
+  launchpadUrl,
+} from '@post0/nestjs-libraries/dtos/launchpad/launchpad.config';
 import { setSentryUserContext } from '@post0/nestjs-libraries/sentry/initialize.sentry';
 
 const SESSION_COOKIES = ['auth', 'showorg', 'impersonate'];
@@ -82,7 +86,11 @@ export const isTrustedSessionRequest = (req: Request) => {
   if (!origin) {
     return !fetchSite;
   }
-  return trustedOrigins().includes(origin.toLowerCase());
+  return (
+    trustedOrigins().includes(origin.toLowerCase()) ||
+    // the launch site has its own address, trusted for requests to itself only
+    (isLaunchpadHost(req.headers.host) && origin === launchpadUrl())
+  );
 };
 
 @Injectable()

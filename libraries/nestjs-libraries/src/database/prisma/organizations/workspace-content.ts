@@ -48,6 +48,7 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   oauthAuthorizations: { none: {} },
   listeners: { none: {} },
   leagueMember: null,
+  launchpadProducts: { none: {} },
 };
 
 // What a guest workspace brings along when it is merged into an account: the
