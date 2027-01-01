@@ -1,3 +1,4 @@
+import net from 'node:net';
 import { HttpException, Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
@@ -14,18 +15,41 @@ import {
   SeoSetup,
   SeoSetupDraft,
   SeoWebsiteDto,
+  SeoWebsiteIcon,
 } from '@post0/nestjs-libraries/dtos/seo/seo.dto';
 import { SiteCheckResult } from '@post0/nestjs-libraries/dtos/site-check/site.check.dto';
-import { asText } from '@post0/nestjs-libraries/integrations/social/public-link';
+import { ssrfSafeDispatcher } from '@post0/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import {
+  asText,
+  isPlainWebUrl,
+  readPublicUrl,
+} from '@post0/nestjs-libraries/integrations/social/public-link';
 import { OpenaiService } from '@post0/nestjs-libraries/openai/openai.service';
 import { generationError } from '@post0/nestjs-libraries/openai/generation.error';
+import { readPage } from '@post0/nestjs-libraries/site-check/site-check.page';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
+
+const { fileTypeFromBuffer } = require('file-type');
 
 // longer than the reading and both tries of the model
 const SETUP_LOCK_SECONDS = 120;
 // free for the customer, but each one reads a website and asks a model
 const MAX_SETUPS_PER_DAY = 10;
 const MAX_SITE_VISITS_PER_DAY = 60;
+// the icon of a website being typed: somebody is waiting for it, and only the
+// head of the page is needed
+const ICON_SITE_TIMEOUT_MS = 5000;
+const ICON_TIMEOUT_MS = 4000;
+const MAX_ICON_PAGE_BYTES = 512 * 1024;
+const MAX_ICON_BYTES = 100 * 1024;
+const MAX_REDIRECTS = 5;
+const ICON_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/x-icon',
+];
 const UNREAD =
   'We could not read that website. You can still fill in the form yourself.';
 
@@ -136,6 +160,98 @@ export class SeoSiteService {
         429
       );
     }
+  }
+
+  // Follows an address to what it answers. Every step is checked and goes
+  // through the guard, so nothing reaches a private network
+  private async open(start: URL, signal: AbortSignal, maxBytes: number) {
+    let url = start;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      // a bare IP address skips the name lookup that refuses private networks
+      if (
+        !isPlainWebUrl(url) ||
+        net.isIP(url.hostname.replace(/^\[|\]$/g, ''))
+      ) {
+        return undefined;
+      }
+      const response = await readPublicUrl(url, {
+        signal,
+        maxBytes,
+        // anyone may type any name, so the guard stays on even where
+        // DISABLE_SSRF_PROTECTION lets an owner reach a private network
+        dispatcher: ssrfSafeDispatcher,
+      });
+      const location = response?.headers.get('location');
+      if (
+        !response ||
+        response.status < 300 ||
+        response.status >= 400 ||
+        !location
+      ) {
+        return response && { url, ...response };
+      }
+      try {
+        url = new URL(location, url);
+      } catch {
+        return undefined;
+      }
+    }
+    return undefined;
+  }
+
+  // The icon as a data URL, so the customer's browser asks no other site. Only
+  // a small file that is a picture by its own bytes
+  private async picture(address: string, page: URL, signal: AbortSignal) {
+    let url: URL;
+    try {
+      url = new URL(address, page);
+    } catch {
+      return undefined;
+    }
+    const file = await this.open(url, signal, MAX_ICON_BYTES + 1);
+    if (file?.status !== 200 || file.body.length > MAX_ICON_BYTES) {
+      return undefined;
+    }
+    // an SVG is text, which its bytes do not tell apart. It is only ever shown
+    // through <img>, which runs nothing in it
+    const type =
+      /^image\/svg\+xml/i.test(file.headers.get('content-type') ?? '') &&
+      file.body.includes('<svg')
+        ? 'image/svg+xml'
+        : (await fileTypeFromBuffer(file.body))?.mime;
+    return type === 'image/svg+xml' || ICON_TYPES.includes(type)
+      ? `data:${type};base64,${file.body.toString('base64')}`
+      : undefined;
+  }
+
+  // whether the website a customer is typing answers, and its icon. Free, and
+  // nothing is stored
+  async icon(org: string, { domain }: SeoWebsiteDto): Promise<SeoWebsiteIcon> {
+    this._seoService.assertEnabled(org);
+    const { hostname } = this._siteCheckService.address(domain);
+
+    const read = (protocol: string) =>
+      this.open(
+        new URL(`${protocol}://${hostname}`),
+        AbortSignal.timeout(ICON_SITE_TIMEOUT_MS),
+        MAX_ICON_PAGE_BYTES
+      );
+    // some websites have no https
+    const page = (await read('https')) ?? (await read('http'));
+    if (!page) {
+      return { reachable: false };
+    }
+
+    const signal = AbortSignal.timeout(ICON_TIMEOUT_MS);
+    const { icon } = readPage(page.body, page.headers.get('content-type'));
+    for (const address of [icon, '/favicon.ico']) {
+      const found =
+        address && (await this.picture(address, page.url, signal));
+      if (found) {
+        return { reachable: true, icon: found };
+      }
+    }
+    return { reachable: true, icon: null };
   }
 
   // the public tool's check as it is: nothing is charged or stored

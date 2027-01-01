@@ -757,6 +757,12 @@ export class SeoWebsiteDto {
   domain: string;
 }
 
+// whether a website answers, and its icon as a data URL when it has one that
+// can be shown
+export type SeoWebsiteIcon =
+  | { reachable: false }
+  | { reachable: true; icon: string | null };
+
 export class ListSeoLookupsDto {
   @IsIn(SEO_LOOKUP_KINDS)
   kind: SeoLookupKind;

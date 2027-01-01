@@ -264,6 +264,15 @@ export class SeoController {
     return this._seoLookupService.checkRanks(org.id, body);
   }
 
+  // the icon of the website typed on the first visit, free
+  @Get('/website/icon')
+  getWebsiteIcon(
+    @GetOrgFromRequest() org: Organization,
+    @Query() query: SeoWebsiteDto
+  ) {
+    return this._seoSiteService.icon(org.id, query);
+  }
+
   @Post('/setup')
   setup(
     @GetOrgFromRequest() org: Organization,
