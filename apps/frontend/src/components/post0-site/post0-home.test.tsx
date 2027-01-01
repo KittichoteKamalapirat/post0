@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToReadableStream } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Post0PublicHome from '../../app/(app)/page';
 
 import { getSiteAccount } from './site-account';
@@ -148,5 +148,74 @@ describe('Public homepage', () => {
     } finally {
       userAgent.value = '';
     }
+  });
+});
+
+describe('Home page for solo founders', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const switches = [
+    ['POST0_LISTENING_ENABLED', 'questions'],
+    ['POST0_CREATE_ENABLED', 'create'],
+    ['POST0_TOOLS_ENABLED', 'learn'],
+    ['POST0_SEO_ENABLED', 'seo'],
+  ];
+  const renderFounderHome = async (value: string, seoOrgs?: string) => {
+    vi.stubEnv('POST0_FOUNDER_HOME_ENABLED', 'true');
+    switches.forEach(([name]) => vi.stubEnv(name, value));
+    vi.stubEnv('POST0_SEO_ORGS', seoOrgs);
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    return page;
+  };
+
+  it('stays hidden while its switch is off', async () => {
+    vi.stubEnv('POST0_FOUNDER_HOME_ENABLED', 'false');
+    const page = document.createElement('div');
+    page.innerHTML = await renderHome();
+    expect(page.querySelector('h1')?.textContent).toContain('Upload once.');
+  });
+  it('shows a feature only while customers can use it', async () => {
+    const closed = await renderFounderHome('false');
+    expect(closed.querySelector('h1')?.textContent).toBe(
+      'You built it. Now get customers.'
+    );
+    switches.forEach(([, id]) =>
+      expect(closed.querySelector(`#${id}`)).toBeNull()
+    );
+    expect(closed.textContent).not.toContain('Reddit');
+    expect(closed.textContent).not.toContain('The AI marketing tool');
+    expect(closed.textContent).not.toContain('Does AI recommend you?');
+    expect(closed.textContent).toContain(
+      'does not generate or edit images or videos with AI'
+    );
+    const open = await renderFounderHome('true');
+    expect(open.textContent).toContain(
+      'The AI marketing tool for solo founders'
+    );
+    switches.forEach(([, id]) =>
+      expect(open.querySelector(`#${id}`)).toBeTruthy()
+    );
+    expect(open.textContent).not.toContain(
+      'does not generate or edit images or videos with AI'
+    );
+  });
+  it('hides SEO while only some workspaces have it', async () => {
+    const page = await renderFounderHome('true', 'one-workspace');
+    expect(page.querySelector('#seo')).toBeNull();
+    expect(page.textContent).not.toContain('know your app');
+  });
+  it('keeps what the Google and TikTok reviews need', async () => {
+    const page = await renderFounderHome('true');
+    const about = page.querySelector('section#about');
+    expect(about?.textContent).toContain(
+      'social media publishing and scheduling app'
+    );
+    expect(about?.querySelector('a[href="/privacy"]')).toBeTruthy();
+    expect(page.textContent).toContain(
+      'Post0 uses Google APIs only to identify that channel'
+    );
+    expect(page.textContent).toContain(
+      'does not use Google APIs to create, alter or distribute AI-generated content'
+    );
   });
 });

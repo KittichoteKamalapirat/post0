@@ -13,6 +13,7 @@ import {
   post0SecondaryButton,
 } from '@post0/frontend/components/post0-site/post0-site.chrome';
 import {
+  POST0_IPHONE_SCREENS,
   POST0_SHOTS,
   Post0ScreenFrame,
   type Post0Shot,
@@ -26,6 +27,7 @@ import {
   POST0_OVERVIEW,
   post0ComparisonLogo,
 } from '@post0/frontend/components/post0-site/post0-comparisons';
+import { Post0FounderHome } from '@post0/frontend/components/post0-site/post0-founder-home';
 import { Post0Steps } from '@post0/frontend/components/post0-site/post0-steps';
 import { PlatformIcon } from '@post0/frontend/components/ui/platform.icon.component';
 import { Post0AssistantLogos } from '@post0/frontend/components/post0-site/post0-mcp-setup';
@@ -111,24 +113,6 @@ const developerLinks = [
   { href: '/developers#n8n', label: 'n8n node' },
   { href: '/mcp', label: 'MCP server' },
 ];
-
-// Real screens of Post0 for iPhone (simulator captures with the staub.stats
-// demo account), in the device frame Apple provides. Apple's guidelines: show them whole, never
-// tilted, cropped or with an added shadow.
-const iPhoneScreens = {
-  compose: {
-    src: '/post0/iphone/compose.webp',
-    alt: 'Writing a new post with a video in Post0 for iPhone',
-  },
-  calendar: {
-    src: '/post0/iphone/calendar.webp',
-    alt: 'The Post0 calendar on iPhone with scheduled posts',
-  },
-  results: {
-    src: '/post0/iphone/results.webp',
-    alt: 'Post0 for iPhone showing the post went live on Instagram, TikTok and YouTube',
-  },
-};
 
 const IPhoneScreen = ({
   screen,
@@ -244,6 +228,56 @@ export default async function Post0PublicHome() {
   const appLive = !!POST0_SITE.appStoreUrl;
   const onIPhone = appLive && /iPhone|iPad|iPod/.test(userAgent);
   const showBadge = appLive && !/Android/.test(userAgent);
+  const pricing = (
+    <Post0PricingCards
+      prices={{
+        monthly: {
+          price: monthlyPlan.price,
+          amount: monthlyPlan.priceValue,
+          period: monthlyPlan.period,
+          note: monthlyPlan.note,
+        },
+        yearly: {
+          price: yearlyPlan.price,
+          amount: yearlyPlan.priceValue,
+          period: yearlyPlan.period,
+          note: yearlyPlan.note,
+        },
+      }}
+      proBadge={
+        POST0_SITE.appStoreUrl
+          ? undefined
+          : 'Coming with the iPhone app'
+      }
+      freeAction={
+        <Link
+          href={ctaHref}
+          className={`${post0SecondaryButton} w-full`}
+        >
+          {ctaLabel}
+        </Link>
+      }
+      proAction={
+        <Post0PricingLink href="/pricing" pro={true}>
+          See Pro pricing
+        </Post0PricingLink>
+      }
+    />
+  );
+  if (process.env.POST0_FOUNDER_HOME_ENABLED === 'true') {
+    return (
+      <Post0FounderHome
+        ctaHref={ctaHref}
+        ctaLabel={ctaLabel}
+        signedIn={!!account}
+        onIPhone={onIPhone}
+        showBadge={showBadge}
+        platforms={platformIdentifiers}
+        questions={homeQuestions}
+        pricing={pricing}
+      />
+    );
+  }
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0JsonLd
@@ -319,7 +353,7 @@ export default async function Post0PublicHome() {
           {onIPhone ? (
             <div className="mx-auto mt-10 flex max-w-md justify-center rounded-[22px] bg-[#f1e9dd] py-6">
               <IPhoneScreen
-                screen={iPhoneScreens.calendar}
+                screen={POST0_IPHONE_SCREENS.calendar}
                 className="w-[62%] max-w-[240px]"
                 priority
               />
@@ -332,7 +366,7 @@ export default async function Post0PublicHome() {
               />
               {appLive && (
                 <IPhoneScreen
-                  screen={iPhoneScreens.calendar}
+                  screen={POST0_IPHONE_SCREENS.calendar}
                   className="absolute -bottom-10 -right-6 hidden w-[19%] max-w-[228px] lg:block xl:-right-16"
                 />
               )}
@@ -433,9 +467,9 @@ export default async function Post0PublicHome() {
             </div>
             <div className="flex items-center justify-center gap-3 rounded-[22px] bg-[#f1e9dd] px-4 py-12 sm:gap-4 md:py-16">
               {[
-                iPhoneScreens.compose,
-                iPhoneScreens.calendar,
-                iPhoneScreens.results,
+                POST0_IPHONE_SCREENS.compose,
+                POST0_IPHONE_SCREENS.calendar,
+                POST0_IPHONE_SCREENS.results,
               ].map((screen, index) => (
                 <IPhoneScreen
                   key={screen.src}
@@ -544,40 +578,7 @@ export default async function Post0PublicHome() {
               ' It launches with the Post0 iPhone app, coming soon to the App Store.'}
           </p>
           <div className="mx-auto mt-10 max-w-4xl text-left">
-            <Post0PricingCards
-              prices={{
-                monthly: {
-                  price: monthlyPlan.price,
-                  amount: monthlyPlan.priceValue,
-                  period: monthlyPlan.period,
-                  note: monthlyPlan.note,
-                },
-                yearly: {
-                  price: yearlyPlan.price,
-                  amount: yearlyPlan.priceValue,
-                  period: yearlyPlan.period,
-                  note: yearlyPlan.note,
-                },
-              }}
-              proBadge={
-                POST0_SITE.appStoreUrl
-                  ? undefined
-                  : 'Coming with the iPhone app'
-              }
-              freeAction={
-                <Link
-                  href={ctaHref}
-                  className={`${post0SecondaryButton} w-full`}
-                >
-                  {ctaLabel}
-                </Link>
-              }
-              proAction={
-                <Post0PricingLink href="/pricing" pro={true}>
-                  See Pro pricing
-                </Post0PricingLink>
-              }
-            />
+            {pricing}
           </div>
         </div>
       </section>
