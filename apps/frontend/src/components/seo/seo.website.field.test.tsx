@@ -30,7 +30,9 @@ vi.mock('@post0/react/translation/get.transation.service.client', async () => {
 });
 
 const ICON = 'data:image/png;base64,iVBORw0KGgo=';
-const NOT_OPENED = 'We could not open this website. Check the spelling.';
+// true when the name is wrong, and when the website or we were slow or down
+const NOT_OPENED =
+  'We could not open this website. Check the spelling, or try again in a minute.';
 
 const reply = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: async () => body });

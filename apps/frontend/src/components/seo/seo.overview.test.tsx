@@ -877,9 +877,7 @@ describe('the first visit', () => {
     state.icon = () => reply({ reachable: false });
     show();
     expect(
-      await screen.findByText(
-        'We could not open this website. Check the spelling.'
-      )
+      await screen.findByText(/^We could not open this website\./)
     ).toBeTruthy();
 
     await begin();
