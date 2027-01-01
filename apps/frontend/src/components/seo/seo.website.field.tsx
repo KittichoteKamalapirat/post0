@@ -133,7 +133,7 @@ export const SeoWebsiteField: FC<{
           <p id={problem} className="mt-[6px] text-[13px] text-post0-accent">
             {t(
               'seo_first_unreachable',
-              'We could not open this website. Check the spelling.'
+              'We could not open this website. Check the spelling, or try again in a minute.'
             )}
           </p>
         )}

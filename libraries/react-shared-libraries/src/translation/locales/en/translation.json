@@ -1390,7 +1390,7 @@
   "seo_first_website": "Your website",
   "seo_first_found": "Website found",
   "seo_first_clear": "Clear website",
-  "seo_first_unreachable": "We could not open this website. Check the spelling.",
+  "seo_first_unreachable": "We could not open this website. Check the spelling, or try again in a minute.",
   "seo_first_start": "Check my website",
   "seo_first_cost_month_one": "Takes a few minutes. Uses up to {{cost}} of your {{count}} credit this month.",
   "seo_first_cost_month_other": "Takes a few minutes. Uses up to {{cost}} of your {{count}} credits this month.",
