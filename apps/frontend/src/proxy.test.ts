@@ -301,6 +301,17 @@ describe('The launch site on its own address', () => {
     expect(location(file)).toBeNull();
   });
 
+  it('is in search on production only', async () => {
+    for (const [app, robots] of [
+      ['https://post0.ai', null],
+      ['https://dev.post0.ai', 'noindex'],
+    ]) {
+      vi.stubEnv('FRONTEND_URL', app);
+      const page = await at('https://launch.test/tidemark');
+      expect(page.headers.get('x-robots-tag')).toBe(robots);
+    }
+  });
+
   it('leaves only the sign-in page on the address of the app', async () => {
     for (const [path, page] of [
       ['/launchpad', ''],

@@ -23,9 +23,10 @@ export const useOpenComposer = () => {
   const addChannel = useAddProvider(() => void mutate());
 
   const compose: (
-    values: NonNullable<AddEditModalProps['onlyValues']>
+    values: NonNullable<AddEditModalProps['onlyValues']>,
+    onSaved?: AddEditModalProps['onSaved']
   ) => Promise<void> = useCallback(
-    async (values) => {
+    async (values, onSaved) => {
       // the composer shows nothing without a channel
       const integrations = data?.length ? data : await mutate();
       if (!integrations?.length) {
@@ -52,9 +53,10 @@ export const useOpenComposer = () => {
             integrations={integrations}
             allIntegrations={integrations}
             onlyValues={values}
+            onSaved={onSaved}
             date={fromUtc(date)}
             mutate={() => {}}
-            reopenModal={() => compose(values)}
+            reopenModal={() => compose(values, onSaved)}
           />
         ),
         size: '80%',
