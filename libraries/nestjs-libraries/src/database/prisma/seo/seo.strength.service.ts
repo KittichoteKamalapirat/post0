@@ -28,8 +28,9 @@ const FULL = `You can watch up to ${SEO_STRENGTH_MAX_SITES} websites. Remove one
 const NOT_WATCHED = 'Website not found';
 const BUSY = 'Something else is being started. Try again in a moment.';
 const LOCK_SECONDS = 10;
-// Reading one as it is added costs the customer nothing, and counts against the
-// one key the whole install shares. Past this, the sweep reads it
+// A website is read as it is added, free to the customer, with the one key the
+// whole install shares. Each workspace gets this many of those reads a UTC day,
+// which holds back one workspace and not the install. Past it the sweep reads
 const READS_ON_ADD_PER_DAY = 20;
 // the rows one cycle of the sweep takes on, as many as one call can ask about
 const PER_CYCLE = AHREFS_MAX_TARGETS;
