@@ -277,15 +277,12 @@ describe('website strength', () => {
     expect(screen.queryByRole('img')).toBeNull();
   });
 
-  it('draws a line for each website, with its numbers in words', async () => {
+  it('draws a line for each website, told apart by more than colour', async () => {
     read = () => reply(on(TWO));
     show();
     const card = await section();
 
     const graph = screen.getByRole('img');
-    const words = graph.getAttribute('aria-label')!;
-    expect(words).toMatch(/one\.example: .*17.*18.*20/);
-    expect(words).toMatch(/two\.example: .*8\.5.*8\.5/);
     const lines = graph.querySelectorAll('path');
     expect(lines).toHaveLength(2);
     // told apart by more than colour
@@ -297,6 +294,146 @@ describe('website strength', () => {
     expect(row('two.example').getByText('8.5')).toBeTruthy();
     expect(row('two.example').getByText('no change')).toBeTruthy();
     expect(card.textContent).not.toContain('The graph starts tomorrow.');
+  });
+
+  it('says in words where each line starts, ends and how far it moved', async () => {
+    read = () => reply(on(TWO));
+    show();
+    await section();
+
+    const words = screen.getByRole('img').getAttribute('aria-label')!;
+    expect(words).toContain(
+      'one.example: 17 on Dec 1, 20 on Dec 31, change +3'
+    );
+    expect(words).toContain(
+      'two.example: 8.5 on Dec 30, 8.5 on Dec 31, change 0'
+    );
+    // not every reading in between
+    expect(words).not.toContain('18');
+  });
+
+  // `count` days in a row from the first of October
+  const readings = (count: number, rating: (i: number) => number) =>
+    Array.from({ length: count }, (_, i): [string, number] => [
+      new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10),
+      rating(i),
+    ]);
+
+  it('keeps the words short however many readings there are', async () => {
+    read = () =>
+      reply(
+        on([
+          site(
+            'one.example',
+            readings(90, (i) => 10 + (i % 7))
+          ),
+        ])
+      );
+    show();
+    await section();
+
+    expect(
+      screen.getByRole('img').getAttribute('aria-label')!.length
+    ).toBeLessThan(120);
+  });
+
+  const ends = () =>
+    [...screen.getByRole('img').parentElement!.nextElementSibling!.children].map(
+      (p) => p.textContent
+    );
+
+  it.each([
+    [['2026-12-01', '2026-12-31'], ['Dec 1', 'Dec 31']],
+    [['2026-01-02', '2027-01-02'], ['Jan 2, 2026', 'Jan 2, 2027']],
+  ])('dates both ends of a graph from %j', async ([from, to], said) => {
+    read = () =>
+      reply(
+        on([
+          site('one.example', [
+            [from, 15],
+            [to, 17],
+          ]),
+        ])
+      );
+    show();
+    await section();
+
+    expect(ends()).toEqual(said);
+  });
+
+  // the scale stands beside the graph, highest first
+  const scale = () =>
+    [...screen.getByRole('img').previousElementSibling!.children].map(
+      (p) => p.textContent
+    );
+
+  it.each([
+    [0, ['1', '0']],
+    [8.5, ['10', '9', '8', '7']],
+    [100, ['100', '99']],
+  ])('draws websites that never moved from %d', async (rating, ticks) => {
+    read = () =>
+      reply(
+        on([
+          site('one.example', readings(3, () => rating)),
+          site('two.example', readings(3, () => rating)),
+        ])
+      );
+    show();
+    await section();
+
+    expect(scale()).toEqual(ticks);
+    expect(screen.getByRole('img').innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('draws each website over its own days of the same time line', async () => {
+    read = () =>
+      reply(
+        on([
+          site('one.example', [
+            ['2026-12-01', 10],
+            ['2026-12-31', 12],
+          ]),
+          // watched from half way
+          site('two.example', [
+            ['2026-12-16', 10],
+            ['2026-12-31', 12],
+          ]),
+          // read once, long before the others stopped
+          site('three.example', [['2026-12-01', 11]]),
+          site('four.example'),
+        ])
+      );
+    show();
+    await section();
+
+    const lines = [...screen.getByRole('img').querySelectorAll('path')].map(
+      (p) => p.getAttribute('d')!.match(/[ML][\d.]+/g)
+    );
+    expect(lines).toEqual([['M0', 'L100'], ['M50', 'L100'], ['M0']]);
+  });
+
+  it('dots only the latest of a website with more than 31 readings', async () => {
+    read = () =>
+      reply(
+        on([
+          site(
+            'one.example',
+            readings(40, (i) => 10 + i / 10)
+          ),
+          site(
+            'two.example',
+            readings(31, () => 5)
+          ),
+        ])
+      );
+    show();
+    await section();
+
+    const graph = screen.getByRole('img');
+    expect(graph.querySelectorAll('circle')).toHaveLength(1 + 31);
+    const [long] = graph.querySelectorAll('path');
+    expect(long.getAttribute('d')!.match(/[ML][\d.]+/g)).toHaveLength(40);
   });
 
   it('labels the scale with whole numbers around the data', async () => {
