@@ -1,9 +1,10 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { findLast, groupBy, round, uniq } from 'lodash';
+import { chunk, findLast, groupBy, round, uniq } from 'lodash';
 import {
   AHREFS_MAX_TARGETS,
+  AhrefsError,
   AhrefsService,
 } from '@post0/nestjs-libraries/ahrefs/ahrefs.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
@@ -31,6 +32,15 @@ const LOCK_SECONDS = 10;
 const READS_ON_ADD_PER_DAY = 20;
 // the rows one cycle of the sweep takes on, as many as one call can ask about
 const PER_CYCLE = AHREFS_MAX_TARGETS;
+// one website it will not take, like a name on no public ending, fails the whole
+// call with one of these
+const REFUSED = [400, 422];
+// A refused call is asked again in halves until that website is alone. 21 calls
+// find one in a full batch and answer all the others, and 11 reach some single
+// website, so a cycle always gets somewhere
+const CALLS_PER_CYCLE = 24;
+// No call starts after this and each gives up after 15s, so under 45s in all
+const LAST_CALL_MS = 30 * 1000;
 const DAYS_SHOWN = 365;
 const DAYS_COMPARED = 30;
 
@@ -150,15 +160,49 @@ export class SeoStrengthService {
     return { domain };
   }
 
-  // one call for these websites, and what it says is kept for each
+  // asks about these websites and keeps the answer for each
   private async read(sites: { organizationId: string; domain: string }[]) {
-    const ratings = await this._ahrefsService.domainRatings(
-      uniq(sites.map((p) => p.domain))
-    );
+    const started = Date.now();
+    const batches = [uniq(sites.map((p) => p.domain))];
+
+    for (
+      let calls = 0;
+      batches.length &&
+      calls < CALLS_PER_CYCLE &&
+      Date.now() - started < LAST_CALL_MS;
+      calls++
+    ) {
+      const targets = batches.shift()!;
+      let ratings = new Map<string, number>();
+      try {
+        ratings = await this._ahrefsService.domainRatings(targets);
+      } catch (err) {
+        if (!(err instanceof AhrefsError && REFUSED.includes(err.status))) {
+          throw err;
+        }
+        if (targets.length > 1) {
+          batches.unshift(...chunk(targets, Math.ceil(targets.length / 2)));
+          continue;
+        }
+        // alone and still refused: kept below as having no number today
+        console.error('SEO website strength, a website was refused:', err);
+      }
+      await this.keep(sites, targets, ratings);
+    }
+  }
+
+  private async keep(
+    sites: { organizationId: string; domain: string }[],
+    targets: string[],
+    ratings: Map<string, number>
+  ) {
+    const answered = new Set(targets);
     const at = new Date();
     await eachInSweep(
       'website strength',
-      sites.map((site) => ({ ...site, id: site.organizationId })),
+      sites
+        .filter((p) => answered.has(p.domain))
+        .map((site) => ({ ...site, id: site.organizationId })),
       ({ organizationId, domain }) =>
         this._seoStrengthRepository.saveReading(
           organizationId,
