@@ -749,6 +749,41 @@ export class LoadSeoWebsiteDto {
   market: SeoMarket;
 }
 
+// how many websites a workspace can watch the strength of
+export const SEO_STRENGTH_MAX_SITES = 5;
+
+// a website whose strength is watched, as bare as one numbers are loaded for
+export class SeoStrengthDto {
+  @Transform(bareDomain)
+  @IsFQDN()
+  @MaxLength(253)
+  domain: string;
+}
+
+// the Domain Rating, 0 to 100, on one UTC day, written as 2027-01-31
+export type SeoStrengthPoint = { day: string; rating: number };
+
+export type SeoStrengthSite = {
+  domain: string;
+  // the latest, null while there is none
+  rating: number | null;
+  // oldest first
+  points: SeoStrengthPoint[];
+  // against about 30 days ago, or the first point when there is less history
+  change: { by: number; days: number } | null;
+};
+
+export type SeoStrength =
+  // the install has no key for it
+  | { enabled: false }
+  | {
+      enabled: true;
+      max: number;
+      sites: SeoStrengthSite[];
+      // the website to offer first while nothing is watched
+      suggested: string | null;
+    };
+
 // a website to read. "www." stays, some sites only answer there
 export class SeoWebsiteDto {
   @Transform(hostName)
