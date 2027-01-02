@@ -10,6 +10,7 @@ import type {
   SeoLookupKind,
   SeoPlan,
   SeoRankTracking,
+  SeoStrength,
   SeoTodos,
   SeoTrends,
   SeoWebsiteIcon,
@@ -82,6 +83,14 @@ export const useSeoWebsiteIcon = (domain: string | null) => {
 export const useSeoTrends = () => {
   const load = useLoad();
   return useSWR<SeoTrends>('/seo/overview', load);
+};
+
+// the websites the workspace watches and how strong they are
+export const useSeoStrength = () => {
+  const load = useLoad();
+  return useSWR<SeoStrength>('/seo/strength', load, {
+    shouldRetryOnError: (error: Error) => error.message !== '404',
+  });
 };
 
 // this week's plan of the overview, and the lists behind its numbers

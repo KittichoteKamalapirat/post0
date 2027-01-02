@@ -425,6 +425,7 @@ let state: {
   setup: () => Promise<unknown>;
   check: () => Promise<unknown>;
   icon: () => Promise<unknown>;
+  strength: () => Promise<unknown>;
   cost: number;
 };
 
@@ -471,6 +472,7 @@ beforeEach(() => {
     setup: () => reply(SETUP, 201),
     check: () => reply({ id: 'c1' }, 201),
     icon: () => reply({ reachable: true, icon: null }),
+    strength: () => reply({ enabled: false }),
     cost: 1,
   };
   api.createEnabled = true;
@@ -509,6 +511,9 @@ beforeEach(() => {
     }
     if (path === '/seo/website/icon') {
       return state.icon();
+    }
+    if (path === '/seo/strength') {
+      return state.strength();
     }
     if (path === '/seo/audits') {
       return options.method === 'POST'
@@ -1248,6 +1253,59 @@ describe('the first run', () => {
 });
 
 describe('the three answers', () => {
+  it('shows website strength below them, above the rest', async () => {
+    state.strength = () =>
+      reply({
+        enabled: true,
+        max: 5,
+        today: '2026-12-28',
+        sites: [],
+        suggested: null,
+      });
+    show();
+
+    const strength = await region('Website strength');
+
+    const after = (first: Node, second: Node) =>
+      !!(
+        first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    expect(
+      after(screen.getByRole('group', { name: 'Your answers' }), strength)
+    ).toBe(true);
+    expect(
+      after(
+        strength,
+        screen.getByRole('button', { name: /all tools and numbers/ })
+      )
+    ).toBe(true);
+  });
+
+  // the first screen for a website has no such section, an old check does not
+  // bring that screen back
+  it('shows website strength for a website checked long ago', async () => {
+    state.strength = () =>
+      reply({
+        enabled: true,
+        max: 5,
+        today: '2026-12-28',
+        sites: [],
+        suggested: null,
+      });
+    const long = '2026-01-05T06:00:00.000Z';
+    servePlan({
+      verdicts: answers({
+        ai: { ...ANSWERS.ai, date: long } as SeoVerdicts['ai'],
+        google: { ...ANSWERS.google, date: long } as SeoVerdicts['google'],
+        site: { ...ANSWERS.site, date: long } as SeoVerdicts['site'],
+      }),
+    });
+    show();
+
+    expect(await region('Website strength')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your answers' })).toBeTruthy();
+  });
+
   it('says the website, when it was checked and the three answers', async () => {
     show();
 

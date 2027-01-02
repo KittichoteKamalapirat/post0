@@ -27,6 +27,7 @@ import { SeoAuditService } from '@post0/nestjs-libraries/database/prisma/seo/seo
 import { SeoOverviewService } from '@post0/nestjs-libraries/database/prisma/seo/seo.overview.service';
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 import { SeoPlanService } from '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service';
+import { SeoStrengthService } from '@post0/nestjs-libraries/database/prisma/seo/seo.strength.service';
 import {
   BuySeoCreditsDto,
   CheckSeoRanksDto,
@@ -37,6 +38,7 @@ import {
   MarkSeoPlanDoneDto,
   SearchSeoKeywordsDto,
   SeoRankKeywordsDto,
+  SeoStrengthDto,
   SeoWebsiteDto,
   StartSeoCheckDto,
   StartSeoRankTrackerDto,
@@ -59,7 +61,8 @@ export class SeoController {
     private _seoCreditsService: SeoCreditsService,
     private _seoOverviewService: SeoOverviewService,
     private _seoWebsiteService: SeoWebsiteService,
-    private _seoPlanService: SeoPlanService
+    private _seoPlanService: SeoPlanService,
+    private _seoStrengthService: SeoStrengthService
   ) {}
 
   @Get('/plan')
@@ -112,6 +115,29 @@ export class SeoController {
     @Body() body: UpdateSeoWebsiteDto
   ) {
     return this._seoWebsiteService.setWeekly(org.id, body);
+  }
+
+  // the strength of the websites the workspace watches, free
+  @Get('/strength')
+  getStrength(@GetOrgFromRequest() org: Organization) {
+    return this._seoStrengthService.get(org.id);
+  }
+
+  @Post('/strength')
+  watchWebsite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoStrengthDto
+  ) {
+    return this._seoStrengthService.add(org.id, body);
+  }
+
+  // named in the body, which keeps the website out of logged addresses
+  @Delete('/strength')
+  unwatchWebsite(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SeoStrengthDto
+  ) {
+    return this._seoStrengthService.remove(org.id, body);
   }
 
   // packs of extra credits, for who manages billing

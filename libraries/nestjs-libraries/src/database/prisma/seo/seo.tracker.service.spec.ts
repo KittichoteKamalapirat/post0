@@ -478,13 +478,18 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     };
   };
   const ranks = ranking ? rankSide() : null;
+  // the daily website strength numbers, with its own spec
+  const strength = {
+    startDueRuns: jest.fn(async (): Promise<void> => undefined),
+  };
   const tracking = new SeoTrackerService(
     repository as any,
     service,
     provider as any,
     notifications as any,
     (ranks?.service ?? rank) as any,
-    website
+    website,
+    strength as any
   );
 
   // a finished check the customer ran by hand
@@ -572,6 +577,7 @@ const setup = ({ configured = true, ranking = false } = {}) => {
     tracking,
     rank,
     website,
+    strength,
     ranks,
     places,
     trackRanks,
@@ -1560,6 +1566,43 @@ describe('SeoTrackerService', () => {
       await env.sweep();
 
       expect(order).toEqual(['ranks', 'website']);
+    });
+
+    // the paid checks get the time of the activity first
+    it('reads website strength after everything else', async () => {
+      const env = setup();
+      const order: string[] = [];
+      env.rank.startDueRuns.mockImplementation(async () => {
+        order.push('ranks');
+      });
+      env.website.startDueRuns.mockImplementation(async () => {
+        order.push('website');
+      });
+      env.strength.startDueRuns.mockImplementation(async () => {
+        order.push('strength');
+      });
+
+      await env.sweep();
+
+      expect(order).toEqual(['ranks', 'website', 'strength']);
+    });
+
+    it('reads website strength in the same sweep', async () => {
+      const env = setup();
+
+      await env.sweep();
+
+      expect(env.strength.startDueRuns).toHaveBeenCalledTimes(1);
+    });
+
+    // it is free and comes from another provider, so a search data provider
+    // that is not set up must not hold it back
+    it('reads website strength with no search data provider set up', async () => {
+      const env = setup({ configured: false });
+
+      await env.sweep();
+
+      expect(env.strength.startDueRuns).toHaveBeenCalledTimes(1);
     });
 
     it('runs the due rank checks after its own, and their reports after its own', async () => {

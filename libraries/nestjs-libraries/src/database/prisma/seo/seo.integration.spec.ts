@@ -11,6 +11,8 @@ import { SeoLookupService } from './seo.lookup.service';
 import { SeoRankTrackerService } from './seo.rank.tracker.service';
 import { SeoRepository } from './seo.repository';
 import { SeoService } from './seo.service';
+import { SeoStrengthRepository } from './seo.strength.repository';
+import { SeoStrengthService } from './seo.strength.service';
 import { SeoTrackerService } from './seo.tracker.service';
 import { SeoWebsiteService } from './seo.website.service';
 
@@ -19,6 +21,7 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
     incr: async () => 1,
     expire: async () => 1,
     set: async () => 'OK',
+    get: async (): Promise<null> => null,
     del: async () => 1,
   },
 }));
@@ -62,6 +65,9 @@ integration('SEO in PostgreSQL', () => {
     from21To100: 4,
     visits: keywords * 2,
   });
+  let strengthRepository: SeoStrengthRepository;
+  // website strength over the same database, with its own provider
+  let strengths: (ahrefs?: object) => SeoStrengthService;
   let answer: AiAnswer;
   let failing: string[] = [];
   // keywords the provider cannot look up
@@ -182,6 +188,14 @@ integration('SEO in PostgreSQL', () => {
         service,
         new SeoLookupService(repository, service, from as never, subscription),
         from as never
+      );
+    strengthRepository = new SeoStrengthRepository(model, model, model);
+    strengths = (ahrefs: object = { enabled: () => false }) =>
+      new SeoStrengthService(
+        strengthRepository,
+        repository,
+        service,
+        ahrefs as never
       );
     ranking = (
       notifications = {
@@ -820,6 +834,7 @@ integration('SEO in PostgreSQL', () => {
       repository.getRunningRankRuns(1000, []),
       repository.getRankRunsToReport(1000, []),
       repository.getDueWebsites(1000, []),
+      strengthRepository.getDueSites(new Date(), 1000, []),
     ]) {
       expect(await sweep).toEqual([]);
     }
@@ -842,7 +857,8 @@ integration('SEO in PostgreSQL', () => {
       provider,
       notifications as never,
       ranking(),
-      websites()
+      websites(),
+      strengths()
     );
     const { id } = await tracking.start(org, { checkId });
     await db.seoTracker.update({ where: { id }, data: longAgoDue() });
@@ -918,7 +934,8 @@ integration('SEO in PostgreSQL', () => {
         {} as never
       ),
       ranking(),
-      websites()
+      websites(),
+      strengths()
     );
   };
   // a weekly run that has ended and that nobody was told about
@@ -1873,5 +1890,87 @@ integration('SEO in PostgreSQL', () => {
     expect((await repository.claimWebsiteReport(quiet)).count).toBe(0);
     expect((await repository.claimWebsiteReport(org)).count).toBe(1);
     expect((await repository.claimWebsiteReport(org)).count).toBe(0);
+  });
+
+  // a fake provider that gives every website the same number
+  const rated = (rating: () => number) => ({
+    enabled: () => true,
+    domainRatings: jest.fn(
+      async (domains: string[]) =>
+        new Map(domains.map((domain) => [domain, rating()]))
+    ),
+  });
+  const strengthRows = (org: string) =>
+    db.seoStrengthReading.findMany({
+      where: { organizationId: org },
+      orderBy: [{ domain: 'asc' }, { day: 'asc' }],
+      select: { domain: true, rating: true },
+    });
+
+  it('keeps website strength once a day, and removes it with the website', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    let rating = 17.5;
+    const ahrefs = rated(() => rating);
+    const strength = strengths(ahrefs);
+
+    await strength.add(org, { domain: 'one.example' });
+    await strength.add(other, { domain: 'one.example' });
+    await strength.add(org, { domain: 'two.example' });
+    // adding it again neither asks again nor adds a second one
+    await strength.add(org, { domain: 'one.example' });
+    expect(ahrefs.domainRatings).toHaveBeenCalledTimes(3);
+
+    // a second reading the same day replaces the first
+    rating = 19;
+    await strengthRepository.saveReading(org, 'one.example', 19, new Date());
+    expect(await strengthRows(org)).toEqual([
+      { domain: 'one.example', rating: 19 },
+      { domain: 'two.example', rating: 17.5 },
+    ]);
+    expect(await strengthRows(other)).toEqual([
+      { domain: 'one.example', rating: 17.5 },
+    ]);
+
+    await expect(
+      strength.remove(other, { domain: 'two.example' })
+    ).rejects.toMatchObject({ status: 404 });
+    await strength.remove(org, { domain: 'one.example' });
+
+    expect(await strengthRows(org)).toEqual([
+      { domain: 'two.example', rating: 17.5 },
+    ]);
+    expect(await strengthRows(other)).toHaveLength(1);
+    // nothing comes back for a website that was removed while it was asked
+    await strengthRepository.saveReading(org, 'one.example', 20, new Date());
+    expect(await strengthRows(org)).toHaveLength(1);
+  });
+
+  it('asks about a due website once, and not again the same day', async () => {
+    const org = await workspace();
+    const other = await workspace();
+    const gone = await workspace();
+    const domain = `${randomUUID()}.example`;
+    for (const id of [org, other, gone]) {
+      await strengthRepository.addSite(id, domain);
+    }
+    await db.organization.update({
+      where: { id: gone },
+      data: { deletedAt: new Date() },
+    });
+    const ahrefs = rated(() => 12);
+    const strength = strengths(ahrefs);
+
+    await strength.startDueRuns();
+    await strength.startDueRuns();
+
+    const asked = ahrefs.domainRatings.mock.calls.flatMap(([d]) => d);
+    expect(asked.filter((d) => d === domain)).toHaveLength(1);
+    expect(await strengthRows(org)).toEqual([{ domain, rating: 12 }]);
+    expect(await strengthRows(other)).toEqual([{ domain, rating: 12 }]);
+    expect(await strengthRows(gone)).toEqual([]);
+    expect(
+      await db.organization.count({ where: { id: org, ...unusedWorkspace } })
+    ).toBe(0);
   });
 });

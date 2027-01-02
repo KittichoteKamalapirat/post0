@@ -36,6 +36,8 @@ export const unusedWorkspace: Prisma.OrganizationWhereInput = {
   seoRankTrackers: { none: {} },
   seoSiteAudits: { none: {} },
   seoSiteSnapshots: { none: {} },
+  seoStrengthReadings: { none: {} },
+  seoStrengthSites: { none: {} },
   seoTrackers: { none: {} },
   seoWebsite: null,
   signatures: { none: {} },

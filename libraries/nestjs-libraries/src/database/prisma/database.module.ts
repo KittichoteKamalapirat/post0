@@ -82,6 +82,9 @@ import { AdminStatsRepository } from '@post0/nestjs-libraries/database/prisma/ad
 import { AdminStatsService } from '@post0/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
 import { SiteCheckService } from '@post0/nestjs-libraries/site-check/site-check.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
+import { AhrefsService } from '@post0/nestjs-libraries/ahrefs/ahrefs.service';
+import { SeoStrengthRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.strength.repository';
+import { SeoStrengthService } from '@post0/nestjs-libraries/database/prisma/seo/seo.strength.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoLookupService } from '@post0/nestjs-libraries/database/prisma/seo/seo.lookup.service';
@@ -191,6 +194,7 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     AdminStatsRepository,
     AdminStatsService,
     DataforseoService,
+    AhrefsService,
     SiteCheckService,
     SeoRepository,
     SeoService,
@@ -205,6 +209,8 @@ import { ListeningManager } from '@post0/nestjs-libraries/listening/listening.ma
     SeoWebsiteService,
     SeoOverviewService,
     SeoPlanService,
+    SeoStrengthRepository,
+    SeoStrengthService,
     AiRecommendService,
     ListenerRepository,
     ListenerService,

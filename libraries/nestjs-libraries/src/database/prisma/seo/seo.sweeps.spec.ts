@@ -1,4 +1,5 @@
 import { SeoRepository } from './seo.repository';
+import { SeoStrengthRepository } from './seo.strength.repository';
 import { seoMemory } from './seo.website.memory';
 
 // every query a sweep starts from, run against two workspaces that each have
@@ -41,10 +42,16 @@ const setup = () => {
       market: 'us',
       nextRunAt: hoursAgo(1),
     });
+    db.data.seoStrengthSite.push({
+      organizationId: org,
+      domain: 'acme.com',
+      checkedAt: hoursAgo(48),
+      createdAt: hoursAgo(72),
+    });
   }
 
   const model = { model: db.models } as never;
-  return new SeoRepository(
+  const repository = new SeoRepository(
     model,
     model,
     model,
@@ -55,6 +62,15 @@ const setup = () => {
     model,
     model
   );
+  const strength = new SeoStrengthRepository(
+    model,
+    model,
+    db.transaction as never
+  );
+  return Object.assign(repository, {
+    getDueSites: (take: number, orgs?: string[]) =>
+      strength.getDueSites(new Date(), take, orgs),
+  });
 };
 
 const queries = [
@@ -67,6 +83,7 @@ const queries = [
   'getRunningRankRuns',
   'getRankRunsToReport',
   'getDueWebsites',
+  'getDueSites',
 ] as const;
 
 describe('what a sweep reads', () => {

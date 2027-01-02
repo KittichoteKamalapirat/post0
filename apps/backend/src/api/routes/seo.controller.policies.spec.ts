@@ -36,6 +36,10 @@ jest.mock(
   '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service',
   () => ({ SeoPlanService: class {} })
 );
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/seo/seo.strength.service',
+  () => ({ SeoStrengthService: class {} })
+);
 
 import { SeoController } from './seo.controller';
 import { CHECK_POLICIES_KEY } from '@post0/backend/services/auth/permissions/permissions.ability';
@@ -68,5 +72,8 @@ describe('SEO routes that spend money', () => {
     expect(policies('getPlan')).toBeUndefined();
     expect(policies('markPlanDone')).toBeUndefined();
     expect(policies('undoPlanDone')).toBeUndefined();
+    expect(policies('getStrength')).toBeUndefined();
+    expect(policies('watchWebsite')).toBeUndefined();
+    expect(policies('unwatchWebsite')).toBeUndefined();
   });
 });

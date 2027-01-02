@@ -13,6 +13,7 @@ import { AuthMiddleware } from '@post0/backend/services/auth/auth.middleware';
 import { OrganizationService } from '@post0/nestjs-libraries/database/prisma/organizations/organization.service';
 import { UsersService } from '@post0/nestjs-libraries/database/prisma/users/users.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import { SeoStrengthService } from '@post0/nestjs-libraries/database/prisma/seo/seo.strength.service';
 import { SeoController } from './seo.controller';
 
 jest.mock(
@@ -67,12 +68,18 @@ jest.mock(
   '@post0/nestjs-libraries/database/prisma/seo/seo.plan.service',
   () => ({ SeoPlanService: class {} })
 );
+jest.mock(
+  '@post0/nestjs-libraries/database/prisma/seo/seo.strength.service',
+  () => ({ SeoStrengthService: class {} })
+);
 
 // the real routes with the real session check and the real validation, over HTTP
 describe('looking up a typed website over HTTP', () => {
   const env = process.env;
   const icon = jest.fn(async () => ({ reachable: false }));
   const setup = jest.fn(async () => ({}));
+  const add = jest.fn(async () => ({}));
+  const remove = jest.fn(async () => ({}));
   let app: INestApplication;
   let address: string;
 
@@ -86,7 +93,12 @@ describe('looking up a typed website over HTTP', () => {
       Reflect.getMetadata('design:paramtypes', SeoController) as unknown[]
     ).map((provide: any) => ({
       provide,
-      useValue: provide === SeoSiteService ? { icon, setup } : {},
+      useValue:
+        provide === SeoSiteService
+          ? { icon, setup }
+          : provide === SeoStrengthService
+          ? { add, remove }
+          : {},
     }));
 
     @Module({
@@ -129,6 +141,8 @@ describe('looking up a typed website over HTTP', () => {
   beforeEach(() => {
     icon.mockClear();
     setup.mockClear();
+    add.mockClear();
+    remove.mockClear();
   });
   afterAll(async () => {
     process.env = env;
@@ -164,7 +178,7 @@ describe('looking up a typed website over HTTP', () => {
     expect(icon).not.toHaveBeenCalled();
   });
 
-  it.each(['website/icon', 'setup'])(
+  it.each(['website/icon', 'setup', 'strength'])(
     'refuses a POST to %s from another site',
     async (path) => {
       const response = await post(path, ANOTHER, { domain: 'acme.com' });
@@ -172,6 +186,46 @@ describe('looking up a typed website over HTTP', () => {
       expect(response.status).toBe(403);
       expect(icon).not.toHaveBeenCalled();
       expect(setup).not.toHaveBeenCalled();
+      expect(add).not.toHaveBeenCalled();
+    }
+  );
+
+  // a watched website is named in the body, so it stays out of logged addresses
+  const unwatch = (body: object, from: Record<string, string> = OURS) =>
+    fetch(`${address}/seo/strength`, {
+      method: 'DELETE',
+      headers: {
+        ...session(),
+        ...from,
+        'content-type': 'application/json',
+      } as Record<string, string>,
+      body: JSON.stringify(body),
+    });
+
+  it('refuses to remove a watched website from another site', async () => {
+    const response = await unwatch({ domain: 'acme.example' }, ANOTHER);
+
+    expect(response.status).toBe(403);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('cleans a website before it is watched or removed', async () => {
+    const typed = { domain: ' HTTPS://Acme.example/pricing?token=1 ' };
+
+    expect((await post('strength', OURS, typed)).status).toBe(201);
+    expect((await unwatch(typed)).status).toBe(200);
+
+    expect(add).toHaveBeenCalledWith('org', { domain: 'acme.example' });
+    expect(remove).toHaveBeenCalledWith('org', { domain: 'acme.example' });
+  });
+
+  it.each([{}, { domain: 'localhost' }, { domain: '127.0.0.1' }])(
+    'neither watches nor removes %j',
+    async (body) => {
+      expect((await post('strength', OURS, body)).status).toBe(400);
+      expect((await unwatch(body)).status).toBe(400);
+      expect(add).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
     }
   );
 

@@ -13,6 +13,7 @@ const conditions: Record<string, (value: any, want: any) => boolean> = {
   in: (value, want) => want.includes(value),
   not: (value, want) => !same(value, want),
   gte: (value, want) => value !== null && value >= want,
+  lt: (value, want) => value !== null && value < want,
   lte: (value, want) => value !== null && value <= want,
   equals: (value, want) => JSON.stringify(value) === JSON.stringify(want),
 };
@@ -29,6 +30,8 @@ export const seoMemory = () => {
     seoWebsite: [] as Row[],
     seoSiteAudit: [] as Row[],
     seoPlanDone: [] as Row[],
+    seoStrengthSite: [] as Row[],
+    seoStrengthReading: [] as Row[],
     credits: [] as Row[],
   };
   type Model = keyof typeof data;
@@ -47,6 +50,7 @@ export const seoMemory = () => {
     },
     seoSiteSnapshot: { searches: null, searchesAt: null },
     seoWebsite: { nextRunAt: null, skippedReason: null },
+    seoStrengthSite: { checkedAt: null },
   };
 
   const relations: Partial<
@@ -57,6 +61,9 @@ export const seoMemory = () => {
       seoRankTrackers: ['seoRankTracker', (p, o) => o.organizationId === p.id],
     },
     seoWebsite: {
+      organization: ['organizations', (p, o) => o.id === p.organizationId],
+    },
+    seoStrengthSite: {
       organization: ['organizations', (p, o) => o.id === p.organizationId],
     },
     seoTracker: {
@@ -186,9 +193,14 @@ export const seoMemory = () => {
         return { ...add(create) };
       },
       deleteMany: async ({ where }: Row) => {
+        let count = 0;
         for (let index = rows.length - 1; index >= 0; index--) {
-          if (matches(model, rows[index], where)) rows.splice(index, 1);
+          if (matches(model, rows[index], where)) {
+            rows.splice(index, 1);
+            count++;
+          }
         }
+        return { count };
       },
     };
   };

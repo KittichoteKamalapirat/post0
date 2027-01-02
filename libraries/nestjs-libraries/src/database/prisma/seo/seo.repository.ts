@@ -63,7 +63,7 @@ const live = {
 };
 
 // a sweep that SEO holds to a list of workspaces reads only theirs
-const heldTo = (orgs?: string[]) =>
+export const heldTo = (orgs?: string[]) =>
   orgs ? { organizationId: { in: orgs } } : {};
 
 const sweptSelect = {
