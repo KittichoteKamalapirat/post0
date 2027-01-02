@@ -7,13 +7,29 @@ export const AHREFS_MAX_TARGETS = 1000;
 // adding a website waits for it inside a request
 const TIMEOUT = 15 * 1000;
 
-// status is the HTTP status, 0 when nothing came back
+// status is the HTTP status, 0 when nothing came back. retryAfter is how many
+// seconds the answer asked us to wait
 export class AhrefsError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfter?: number
+  ) {
     super(message);
     this.name = 'AhrefsError';
   }
 }
+
+// Retry-After comes as a number of seconds or as a date
+const secondsToWait = (header: string | null) => {
+  if (!header) {
+    return undefined;
+  }
+  const seconds = /^\d+$/.test(header)
+    ? Number(header)
+    : Math.ceil((Date.parse(header) - Date.now()) / 1000);
+  return seconds > 0 ? seconds : undefined;
+};
 
 const Answer = z.object({
   domain_rating: z.object({ targets: z.array(z.unknown()) }),
@@ -59,7 +75,8 @@ export class AhrefsService {
     if (!response.ok) {
       throw new AhrefsError(
         `Ahrefs answered ${response.status}`,
-        response.status
+        response.status,
+        secondsToWait(response.headers.get('retry-after'))
       );
     }
 

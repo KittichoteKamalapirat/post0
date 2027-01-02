@@ -9,6 +9,7 @@ import {
 } from '@post0/nestjs-libraries/ahrefs/ahrefs.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
 import { SeoStrengthRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.strength.repository';
+import { ioRedis } from '@post0/nestjs-libraries/redis/redis.service';
 import {
   eachInSweep,
   SeoService,
@@ -41,10 +42,23 @@ const REFUSED = [400, 422];
 const CALLS_PER_CYCLE = 24;
 // No call starts after this and each gives up after 15s, so under 45s in all
 const LAST_CALL_MS = 30 * 1000;
+// while this is set, Ahrefs is not asked
+const PAUSE_KEY = 'seoStrengthPause';
+const PAUSE_SECONDS = 60 * 60;
+const MAX_PAUSE_SECONDS = 24 * 60 * 60;
 const DAYS_SHOWN = 365;
 const DAYS_COMPARED = 30;
 
 const today = () => dayjs.utc().startOf('day');
+
+// How long to leave Ahrefs alone after a call that failed. A refused key, too
+// many calls or a provider that is down would only answer the same
+const pauseFor = ({ status, retryAfter }: AhrefsError) => {
+  if (status === 429) {
+    return Math.min(retryAfter ?? PAUSE_SECONDS, MAX_PAUSE_SECONDS);
+  }
+  return status === 401 || status === 403 || status >= 500 ? PAUSE_SECONDS : 0;
+};
 
 // since the newest reading at least 30 days before the latest, or since the
 // first one while there is less history
@@ -139,6 +153,7 @@ export class SeoStrengthService {
 
     if (
       read &&
+      !(await ioRedis.get(PAUSE_KEY)) &&
       (await this._seoService.countToday('seoStrength', org)) <=
         READS_ON_ADD_PER_DAY
     ) {
@@ -177,7 +192,14 @@ export class SeoStrengthService {
       try {
         ratings = await this._ahrefsService.domainRatings(targets);
       } catch (err) {
-        if (!(err instanceof AhrefsError && REFUSED.includes(err.status))) {
+        if (!(err instanceof AhrefsError)) {
+          throw err;
+        }
+        if (!REFUSED.includes(err.status)) {
+          const seconds = pauseFor(err);
+          if (seconds) {
+            await ioRedis.set(PAUSE_KEY, '1', 'EX', seconds);
+          }
           throw err;
         }
         if (targets.length > 1) {
@@ -221,6 +243,9 @@ export class SeoStrengthService {
     }
 
     try {
+      if (await ioRedis.get(PAUSE_KEY)) {
+        return;
+      }
       const due = await this._seoStrengthRepository.getDueSites(
         today().toDate(),
         PER_CYCLE,
