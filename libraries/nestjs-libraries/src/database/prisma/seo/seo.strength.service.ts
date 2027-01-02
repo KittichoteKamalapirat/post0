@@ -51,7 +51,7 @@ const changeOf = (points: SeoStrengthPoint[]) => {
   const base = findLast(points, (p) => p.day <= from) ?? points[0];
   return {
     by: round(latest.rating - base.rating, 1),
-    days: dayjs.utc(latest.day).diff(base.day, 'day'),
+    days: dayjs.utc(latest.day).diff(dayjs.utc(base.day), 'day'),
   };
 };
 
