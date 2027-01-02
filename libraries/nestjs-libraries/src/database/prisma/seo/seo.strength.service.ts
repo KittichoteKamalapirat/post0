@@ -1,10 +1,9 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { chunk, findLast, groupBy, round, uniq } from 'lodash';
+import { findLast, groupBy, round, uniq } from 'lodash';
 import {
   AHREFS_MAX_TARGETS,
-  AhrefsError,
   AhrefsService,
 } from '@post0/nestjs-libraries/ahrefs/ahrefs.service';
 import { SeoRepository } from '@post0/nestjs-libraries/database/prisma/seo/seo.repository';
@@ -30,8 +29,8 @@ const LOCK_SECONDS = 10;
 // Reading one as it is added costs the customer nothing, and counts against the
 // one key the whole install shares. Past this, the sweep reads it
 const READS_ON_ADD_PER_DAY = 20;
-// the rows one cycle of the sweep takes on, 5 calls at the most
-const PER_CYCLE = 5 * AHREFS_MAX_TARGETS;
+// the rows one cycle of the sweep takes on, as many as one call can ask about
+const PER_CYCLE = AHREFS_MAX_TARGETS;
 const DAYS_SHOWN = 365;
 const DAYS_COMPARED = 30;
 
@@ -183,19 +182,8 @@ export class SeoStrengthService {
         PER_CYCLE,
         seoOrgs()
       );
-      // a website several workspaces watch is asked about once
-      const domains = uniq(due.map((p) => p.domain));
-      for (const targets of chunk(domains, AHREFS_MAX_TARGETS)) {
-        const asked = new Set(targets);
-        try {
-          await this.read(due.filter((p) => asked.has(p.domain)));
-        } catch (err) {
-          console.error('SEO website strength:', err);
-          // the calls after this one would be asking too often too
-          if (err instanceof AhrefsError && err.status === 429) {
-            return;
-          }
-        }
+      if (due.length) {
+        await this.read(due);
       }
     } catch (err) {
       console.error('SEO website strength:', err);
