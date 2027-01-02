@@ -1281,6 +1281,31 @@ describe('the three answers', () => {
     ).toBe(true);
   });
 
+  // the first screen for a website has no such section, an old check does not
+  // bring that screen back
+  it('shows website strength for a website checked long ago', async () => {
+    state.strength = () =>
+      reply({
+        enabled: true,
+        max: 5,
+        today: '2026-12-28',
+        sites: [],
+        suggested: null,
+      });
+    const long = '2026-01-05T06:00:00.000Z';
+    servePlan({
+      verdicts: answers({
+        ai: { ...ANSWERS.ai, date: long } as SeoVerdicts['ai'],
+        google: { ...ANSWERS.google, date: long } as SeoVerdicts['google'],
+        site: { ...ANSWERS.site, date: long } as SeoVerdicts['site'],
+      }),
+    });
+    show();
+
+    expect(await region('Website strength')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your answers' })).toBeTruthy();
+  });
+
   it('says the website, when it was checked and the three answers', async () => {
     show();
 
