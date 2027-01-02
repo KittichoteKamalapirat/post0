@@ -600,4 +600,127 @@ describe('website strength', () => {
       await expect(service.startDueRuns()).resolves.toBeUndefined();
     });
   });
+
+  describe('a website Ahrefs will not take', () => {
+    const names = (count: number) =>
+      Array.from({ length: count }, (_, n) => `w${n}.example`);
+    // a call with one of these in it is refused as a whole
+    const refuses = (
+      provider: ReturnType<typeof setup>['provider'],
+      bad: (domain: string) => boolean,
+      status = 400
+    ) =>
+      provider.domainRatings.mockImplementation(async (domains: string[]) => {
+        if (domains.some(bad)) {
+          throw new AhrefsError('no', status);
+        }
+        return new Map(domains.map((domain) => [domain, 5]));
+      });
+
+    it.each([400, 422])(
+      'leaves only that one without a number until tomorrow, on a %s',
+      async (status) => {
+        const { service, watching, provider, readings, asked } = setup();
+        watching('ours', 'one.example', 'two.example', 'foo.internal');
+        watching('theirs', 'three.example', 'foo.internal');
+        refuses(provider, (d) => d === 'foo.internal', status);
+
+        await service.startDueRuns();
+
+        expect(readings('ours')).toEqual([
+          ['one.example', '2027-01-02', 5],
+          ['two.example', '2027-01-02', 5],
+        ]);
+        expect(readings('theirs')).toEqual([
+          ['three.example', '2027-01-02', 5],
+        ]);
+
+        const calls = asked().length;
+        await service.startDueRuns();
+        expect(asked()).toHaveLength(calls);
+
+        tomorrow();
+        await service.startDueRuns();
+        expect(asked().slice(calls).flat()).toContain('foo.internal');
+      }
+    );
+
+    it('is found in a full batch in two cycles of at most 12 calls', async () => {
+      const { service, watching, provider, db, asked } = setup();
+      watching('ours', ...names(1000));
+      refuses(provider, (d) => d === 'w700.example');
+
+      await service.startDueRuns();
+      const first = asked().length;
+      expect(first).toBeLessThanOrEqual(12);
+
+      await service.startDueRuns();
+      expect(asked().length - first).toBeLessThanOrEqual(12);
+      expect(db.data.seoStrengthReading).toHaveLength(999);
+
+      const calls = asked().length;
+      await service.startDueRuns();
+      expect(asked()).toHaveLength(calls);
+    });
+
+    it('does not stop a cycle getting somewhere, however many there are', async () => {
+      const { service, watching, provider, db, asked } = setup();
+      watching('ours', ...names(1000));
+      refuses(provider, () => true);
+      const settled = () =>
+        db.data.seoStrengthSite.filter((p) => p.checkedAt).length;
+
+      await service.startDueRuns();
+      const first = settled();
+      expect(first).toBeGreaterThan(0);
+      expect(asked()).toHaveLength(12);
+
+      await service.startDueRuns();
+      expect(settled()).toBeGreaterThan(first);
+      expect(asked()).toHaveLength(24);
+    });
+
+    it('is given no more calls once 30 seconds have gone by', async () => {
+      const { service, watching, provider, asked } = setup();
+      watching('ours', ...names(1000));
+      provider.domainRatings.mockImplementation(async () => {
+        jest.setSystemTime(Date.now() + 14 * 1000);
+        throw new AhrefsError('no', 400);
+      });
+
+      await service.startDueRuns();
+
+      // at 0, 14 and 28 seconds
+      expect(asked()).toHaveLength(3);
+    });
+
+    it.each([0, 200, 401, 429, 500])(
+      'is not looked for when the call failed with %s',
+      async (status) => {
+        const { service, watching, provider, asked } = setup();
+        watching('ours', 'one.example', 'two.example');
+        refuses(provider, () => true, status);
+
+        await service.startDueRuns();
+
+        expect(asked()).toHaveLength(1);
+      }
+    );
+
+    it('is watched with no number when it is refused as it is added', async () => {
+      const { service, provider, asked, site } = setup();
+      refuses(provider, (d) => d === 'foo.internal', 422);
+
+      await expect(
+        service.add('ours', { domain: 'foo.internal' })
+      ).resolves.toEqual({ domain: 'foo.internal' });
+      await service.startDueRuns();
+
+      expect(await site('foo.internal')).toMatchObject({
+        rating: null,
+        points: [],
+      });
+      expect(asked()).toHaveLength(1);
+    });
+  });
 });
