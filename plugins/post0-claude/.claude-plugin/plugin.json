@@ -1,0 +1,32 @@
+{
+  "name": "post0",
+  "displayName": "Post0",
+  "version": "1.0.0",
+  "description": "Post one video or photo set to TikTok, Instagram, YouTube and more from a chat. Claude checks each channel's rules, writes a caption for each one, saves drafts for you to approve, schedules them, and tells you which posts worked.",
+  "author": {
+    "name": "Post0",
+    "email": "hello@post0.ai",
+    "url": "https://post0.ai"
+  },
+  "homepage": "https://post0.ai/mcp",
+  "repository": "https://github.com/KittichoteKamalapirat/post0",
+  "license": "AGPL-3.0",
+  "keywords": [
+    "social media",
+    "scheduler",
+    "cross-posting",
+    "TikTok",
+    "Instagram",
+    "YouTube",
+    "Facebook",
+    "Threads",
+    "LinkedIn",
+    "X",
+    "Pinterest"
+  ],
+  "icon": "./assets/post0.png",
+  "documentationUrl": "https://post0.ai/mcp",
+  "supportUrl": "https://post0.ai/mcp",
+  "privacyPolicyUrl": "https://post0.ai/privacy",
+  "termsOfServiceUrl": "https://post0.ai/terms"
+}
