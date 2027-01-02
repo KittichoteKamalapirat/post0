@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "post0": {
+      "type": "http",
+      "url": "https://post0.ai/api/mcp-oauth-dynamic"
+    }
+  }
+}
