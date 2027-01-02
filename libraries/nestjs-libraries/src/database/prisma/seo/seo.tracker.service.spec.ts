@@ -1568,6 +1568,25 @@ describe('SeoTrackerService', () => {
       expect(order).toEqual(['ranks', 'website']);
     });
 
+    // the paid checks get the time of the activity first
+    it('reads website strength after everything else', async () => {
+      const env = setup();
+      const order: string[] = [];
+      env.rank.startDueRuns.mockImplementation(async () => {
+        order.push('ranks');
+      });
+      env.website.startDueRuns.mockImplementation(async () => {
+        order.push('website');
+      });
+      env.strength.startDueRuns.mockImplementation(async () => {
+        order.push('strength');
+      });
+
+      await env.sweep();
+
+      expect(order).toEqual(['ranks', 'website', 'strength']);
+    });
+
     it('reads website strength in the same sweep', async () => {
       const env = setup();
 
