@@ -13,6 +13,7 @@ describe('AhrefsService', () => {
   const env = process.env;
   const realFetch = global.fetch;
   let fetchMock: jest.Mock;
+  let warn: jest.SpyInstance;
   const service = new AhrefsService();
 
   beforeEach(() => {
@@ -20,11 +21,13 @@ describe('AhrefsService', () => {
     delete process.env.AHREFS_URL;
     fetchMock = jest.fn();
     global.fetch = fetchMock;
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     process.env = env;
     global.fetch = realFetch;
+    jest.restoreAllMocks();
   });
 
   const answer = (body: unknown, status?: number) =>
@@ -89,18 +92,82 @@ describe('AhrefsService', () => {
     expect(await ratings('one.example')).toEqual({ 'one.example': 7 });
   });
 
+  // the shape is only in their docs, so the number may well come as text
   it.each([
-    ['a text', { target: 'one.example', domain_rating: '12' }],
+    ['12.3', 12.3],
+    ['0', 0],
+    ['100', 100],
+  ])('reads a rating written as the text %s', async (text, rating) => {
+    answer(rated({ target: 'one.example', domain_rating: text }));
+
+    expect(await ratings('one.example')).toEqual({ 'one.example': rating });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a word', 'twelve'],
+    ['empty text', ''],
+    ['a number with more around it', '12abc'],
+    ['a number in another notation', '1e1'],
+    ['text above a hundred', '101'],
+    ['below zero', -1],
+    ['above a hundred', 101],
+    ['a list', [12]],
+    ['a nested object', { value: 12 }],
+  ])(
+    'has no number when the rating is %s, and says so without naming anything',
+    async (_, domain_rating) => {
+      answer(
+        rated(
+          { target: 'one.example', domain_rating },
+          { target: 'two.example', domain_rating: 5 }
+        )
+      );
+
+      expect(await ratings('one.example', 'two.example')).toEqual({
+        'two.example': 5,
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+      const [said] = warn.mock.calls[0];
+      expect(said).toContain('1 of 2 entries');
+      expect(said).not.toContain('key-1');
+      expect(said).not.toContain('example');
+    }
+  );
+
+  it.each([
     ['null', { target: 'one.example', domain_rating: null }],
     ['nothing', { target: 'one.example' }],
-    ['below zero', { target: 'one.example', domain_rating: -1 }],
-    ['above a hundred', { target: 'one.example', domain_rating: 101 }],
-  ])('has no number when the rating is %s', async (_, item) => {
-    answer(rated(item, { target: 'two.example', domain_rating: 5 }));
+  ])(
+    'takes a rating of %s as no number, which is not odd',
+    async (_, item) => {
+      answer(rated(item, { target: 'two.example', domain_rating: 5 }));
 
-    expect(await ratings('one.example', 'two.example')).toEqual({
-      'two.example': 5,
-    });
+      expect(await ratings('one.example', 'two.example')).toEqual({
+        'two.example': 5,
+      });
+      expect(warn).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    ['no entries', rated()],
+    ['other names for the fields', rated({ domain: 'one.example', dr: 5 })],
+    ['other websites', rated({ target: 'other.example' })],
+  ])('says so when the answer has %s and none that was asked about', async (_, body) => {
+    answer(body);
+
+    expect(await ratings('one.example')).toEqual({});
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('0 of 1 websites');
+  });
+
+  it('says nothing when one website is left out and another came', async () => {
+    answer(rated({ target: 'two.example', domain_rating: 5 }));
+
+    await ratings('one.example', 'two.example');
+
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('has no number for a domain the answer leaves out, and takes none it was not asked about', async () => {
