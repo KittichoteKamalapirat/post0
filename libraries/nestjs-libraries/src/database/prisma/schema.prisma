@@ -57,6 +57,8 @@ model Organization {
   seoRankTrackers     SeoRankTracker[]
   seoSiteAudits       SeoSiteAudit[]
   seoSiteSnapshots    SeoSiteSnapshot[]
+  seoStrengthReadings SeoStrengthReading[]
+  seoStrengthSites    SeoStrengthSite[]
   seoTrackers         SeoTracker[]
   seoWebsite          SeoWebsite?
   signatures          Signatures[]
@@ -1404,6 +1406,34 @@ model SeoWebsite {
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@index([nextRunAt])
+}
+
+// A website whose strength (Domain Rating, 0 to 100) a workspace watches
+model SeoStrengthSite {
+  id             String       @id @default(uuid())
+  organizationId String
+  domain         String
+  // when the provider last answered about it, with a number or without. It is
+  // asked about once a UTC day. Null: it has not answered yet
+  checkedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, domain])
+}
+
+// The Domain Rating of a watched website on one UTC day
+model SeoStrengthReading {
+  id             String       @id @default(uuid())
+  organizationId String
+  domain         String
+  // midnight UTC of the day it was read
+  day            DateTime
+  rating         Float
+  readAt         DateTime
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, domain, day])
 }
 
 model Listener {
