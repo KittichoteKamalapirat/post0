@@ -1420,6 +1420,7 @@ model SeoStrengthSite {
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@unique([organizationId, domain])
+  @@index([checkedAt])
 }
 
 // The Domain Rating of a watched website on one UTC day

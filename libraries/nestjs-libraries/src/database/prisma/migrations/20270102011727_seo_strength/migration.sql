@@ -25,6 +25,9 @@ CREATE TABLE "SeoStrengthReading" (
 CREATE UNIQUE INDEX "SeoStrengthSite_organizationId_domain_key" ON "SeoStrengthSite"("organizationId", "domain");
 
 -- CreateIndex
+CREATE INDEX "SeoStrengthSite_checkedAt_idx" ON "SeoStrengthSite"("checkedAt");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "SeoStrengthReading_organizationId_domain_day_key" ON "SeoStrengthReading"("organizationId", "domain", "day");
 
 -- AddForeignKey
