@@ -49,6 +49,7 @@ import {
   ToolLinks,
   useSeoFirstRun,
 } from '@post0/frontend/components/seo/seo.first';
+import { SeoStrengthCard } from '@post0/frontend/components/seo/seo.strength';
 import {
   figure,
   SeoClosest,
@@ -1470,6 +1471,7 @@ export const SeoTrendCards: FC<{
           onRetry={() => mutatePlan()}
         />
       )}
+      <SeoStrengthCard />
       <button
         type="button"
         aria-expanded={open}

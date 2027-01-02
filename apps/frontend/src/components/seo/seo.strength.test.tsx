@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -136,7 +137,8 @@ describe('website strength', () => {
     const { container } = show();
 
     await waitFor(() => expect(api.request).toHaveBeenCalled());
-    await Promise.resolve();
+    // long enough for the answer to be in and drawn
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
     expect(container.textContent).toBe('');
   });
