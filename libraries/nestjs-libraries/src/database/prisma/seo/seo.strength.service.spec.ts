@@ -645,19 +645,16 @@ describe('website strength', () => {
       }
     );
 
-    it('is found in a full batch in two cycles of at most 12 calls', async () => {
+    // the last of the batch is the one that takes the most calls to reach
+    it('is found in a full batch in one cycle, and all the others get theirs', async () => {
       const { service, watching, provider, db, asked } = setup();
       watching('ours', ...names(1000));
-      refuses(provider, (d) => d === 'w700.example');
+      refuses(provider, (d) => d === 'w999.example');
 
       await service.startDueRuns();
-      const first = asked().length;
-      expect(first).toBeLessThanOrEqual(12);
 
-      await service.startDueRuns();
-      expect(asked().length - first).toBeLessThanOrEqual(12);
+      expect(asked().length).toBeLessThanOrEqual(24);
       expect(db.data.seoStrengthReading).toHaveLength(999);
-
       const calls = asked().length;
       await service.startDueRuns();
       expect(asked()).toHaveLength(calls);
@@ -673,11 +670,11 @@ describe('website strength', () => {
       await service.startDueRuns();
       const first = settled();
       expect(first).toBeGreaterThan(0);
-      expect(asked()).toHaveLength(12);
+      expect(asked()).toHaveLength(24);
 
       await service.startDueRuns();
       expect(settled()).toBeGreaterThan(first);
-      expect(asked()).toHaveLength(24);
+      expect(asked()).toHaveLength(48);
     });
 
     it('is given no more calls once 30 seconds have gone by', async () => {
