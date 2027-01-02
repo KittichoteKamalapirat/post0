@@ -19,11 +19,16 @@ const Answer = z.object({
   domain_rating: z.object({ targets: z.array(z.unknown()) }),
 });
 
-// each is read on its own, so that one odd entry does not lose the rest
-const Rated = z.object({
-  target: z.string(),
-  domain_rating: z.number().min(0).max(100),
-});
+// the shape is only in their docs, so a number written as text is taken too
+const Rating = z
+  .union([
+    z.number(),
+    z
+      .string()
+      .regex(/^\d+(\.\d+)?$/)
+      .transform(Number),
+  ])
+  .pipe(z.number().min(0).max(100));
 
 @Injectable()
 export class AhrefsService {
@@ -66,17 +71,38 @@ export class AhrefsService {
       );
     }
 
+    const { targets } = answer.data.domain_rating;
+    const asked = new Set(domains);
+    const came = new Set<string>();
     const ratings = new Map<string, number>();
-    for (const item of answer.data.domain_rating.targets) {
-      const rated = Rated.safeParse(item);
-      if (!rated.success) {
+    let unread = 0;
+    // each is read on its own, so that one odd entry does not lose the rest
+    for (const item of targets) {
+      const { target, domain_rating } = Object(item) as Record<string, unknown>;
+      // it can write a website back in another form than it was asked
+      const domain =
+        typeof target === 'string'
+          ? (bareDomain({ value: target }) as string)
+          : '';
+      if (asked.has(domain)) {
+        came.add(domain);
+      }
+      // they have no number for this one
+      if (domain_rating === undefined || domain_rating === null) {
         continue;
       }
-      // it can write a website back in another form than it was asked
-      const domain = bareDomain({ value: rated.data.target }) as string;
-      if (domains.includes(domain)) {
-        ratings.set(domain, rated.data.domain_rating);
+      const rating = Rating.safeParse(domain_rating);
+      if (!rating.success || !domain) {
+        unread++;
+      } else if (asked.has(domain)) {
+        ratings.set(domain, rating.data);
       }
+    }
+    // every website would quietly get no number, should the shape be another
+    if (unread || !came.size) {
+      console.warn(
+        `Ahrefs: could not read ${unread} of ${targets.length} entries, ${came.size} of ${asked.size} websites asked came back`
+      );
     }
     return ratings;
   }
