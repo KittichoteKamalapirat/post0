@@ -1,6 +1,6 @@
 # Directory listings: Post0
 
-Where Post0 is listed (or not) in SaaS launch directories and MCP server directories. Update the row whenever a status changes. Last updated 2026-12-20.
+Where Post0 is listed (or not) in SaaS launch directories and MCP server directories. Update the row whenever a status changes. Last updated 2027-01-02.
 
 Piiman keeps the same tracker in the private yurucook repo (`docs/growth/directories.md`).
 
@@ -26,7 +26,8 @@ MCP server: `https://post0.ai/api/mcp-oauth-dynamic` (streamable HTTP, OAuth wit
 | Glama | Submitted as a hosted endpoint 2026-12-20, in review | Free ($49/mo boost) | Shane has a Glama account. |
 | mcpservers.org | Submitted 2026-12-20, free review (up to 2 weeks) | Free ($39 fast) | Notifications go to hello@piiman.app. |
 | mcp.directory | Submitted from this repo 2026-12-20, "live within 24 hours" | Free | |
-| Claude connectors directory | Check status in claude.ai/directory/manage | Free | |
+| Claude connectors directory | Live at claude.ai/directory/connectors/post0 with the Community label (seen 2027-01-02) | Free | Set the listing's icon by hand: the favicon Google keeps for post0.ai is still the old hand logo. |
+| Claude plugin directory | Package in `plugins/post0-claude`, not submitted (2027-01-02) | Free | Submitted from this repo, folder `plugins/post0-claude`, branch `develop`. Raise `version` in its `plugin.json` with every change. The public page claude.com/marketplace/plugins listed only verified plugins and connectors on 2027-01-02. |
 | ChatGPT app directory | Check status in platform.openai.com | Free | The ChatGPT tool set is frozen; see AGENTS.md. |
 
 ## Traffic tracking
