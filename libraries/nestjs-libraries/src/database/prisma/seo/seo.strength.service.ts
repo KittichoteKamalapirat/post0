@@ -116,6 +116,7 @@ export class SeoStrengthService {
     return {
       enabled: true,
       max: SEO_STRENGTH_MAX_SITES,
+      today: today().format('YYYY-MM-DD'),
       sites: sites.map(({ domain }) => {
         const points = (byDomain[domain] ?? []).map(({ day, rating }) => ({
           day: day.toISOString().slice(0, 10),

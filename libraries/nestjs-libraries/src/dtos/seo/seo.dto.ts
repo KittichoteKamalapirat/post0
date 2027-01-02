@@ -779,6 +779,8 @@ export type SeoStrength =
   | {
       enabled: true;
       max: number;
+      // the UTC day it is, which tells an old reading from a new one
+      today: string;
       sites: SeoStrengthSite[];
       // the website to offer first while nothing is watched
       suggested: string | null;

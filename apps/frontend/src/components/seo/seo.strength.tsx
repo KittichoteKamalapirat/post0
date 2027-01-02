@@ -40,15 +40,22 @@ const DOTS = 31;
 // the readings of each website read out to those who cannot see the lines
 const SPOKEN = 30;
 
+// a number not read for more than this many days is shown with its date
+const FRESH_DAYS = 2;
+
 const figure = (rating: number) => rating.toLocaleString('en-US');
 
 // a reading belongs to a UTC day, whatever the clock of the one looking
-const dayOf = (day: string) =>
+const dayOf = (day: string, withYear?: boolean) =>
   new Date(day).toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
+    ...(withYear && { year: 'numeric' }),
     timeZone: 'UTC',
   });
+const daysBetween = (from: string, to: string) =>
+  (Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000);
+const sameYear = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
 
 // up to five whole numbers just outside what was read, highest first, so that
 // a small rise shows
@@ -187,11 +194,20 @@ const Graph: FC<{ sites: SeoStrengthSite[] }> = ({ sites }) => {
 // one website of the legend: its line, its number and how that moved
 const Website: FC<{
   site: SeoStrengthSite;
+  today: string;
   line: (typeof LINES)[number];
   busy: boolean;
   onRemove: () => void;
-}> = ({ site: { domain, rating, points, change }, line, busy, onRemove }) => {
+}> = ({
+  site: { domain, rating, points, change },
+  today,
+  line,
+  busy,
+  onRemove,
+}) => {
   const t = useT();
+  const read = points[points.length - 1]?.day;
+  const old = !!read && daysBetween(read, today) > FRESH_DAYS;
 
   const moved = () => {
     if (!points.length) {
@@ -199,8 +215,12 @@ const Website: FC<{
     }
     if (!change) {
       const [{ day }] = points;
-      return day === new Date().toISOString().slice(0, 10)
-        ? t('seo_strength_today', 'first reading today')
+      if (day === today) {
+        return t('seo_strength_today', 'first reading today');
+      }
+      // an old one is dated beside its number
+      return old
+        ? null
         : t('seo_strength_first', 'first reading on {{date}}', {
             date: dayOf(day),
             interpolation: plain,
@@ -240,9 +260,19 @@ const Website: FC<{
         <p className="text-[13px] text-post0-muted">{moved()}</p>
       </div>
       {rating !== null && (
-        <span className="text-[22px] font-[700] tabular-nums">
-          {figure(rating)}
-        </span>
+        <div className="flex flex-col items-end">
+          <span className="text-[22px] font-[700] tabular-nums">
+            {figure(rating)}
+          </span>
+          {old && (
+            <span className="text-[12px] text-post0-muted">
+              {t('seo_strength_last', 'last read {{date}}', {
+                date: dayOf(read, !sameYear(read, today)),
+                interpolation: plain,
+              })}
+            </span>
+          )}
+        </div>
       )}
       <RowButton
         aria-label={t('seo_strength_remove_name', 'Remove {{domain}}', {
@@ -261,7 +291,7 @@ const Website: FC<{
 const Watched: FC<{
   data: Extract<SeoStrength, { enabled: true }>;
   onChanged: () => Promise<unknown>;
-}> = ({ data: { sites, suggested, max }, onChanged }) => {
+}> = ({ data: { sites, suggested, max, today }, onChanged }) => {
   const t = useT();
   const fetch = useFetch();
   const [domain, setDomain] = useState('');
@@ -363,6 +393,7 @@ const Watched: FC<{
             <Website
               key={site.domain}
               site={site}
+              today={today}
               line={LINES[index % LINES.length]}
               busy={busy}
               onRemove={() => void remove(site.domain)}
@@ -377,7 +408,7 @@ const Watched: FC<{
           )}
         </p>
       )}
-      {!drawn && sites.some((p) => p.points.length) && (
+      {!drawn && sites.some((p) => p.points[0]?.day === today) && (
         <p className="text-[13px] text-post0-muted">
           {t('seo_strength_tomorrow', 'The graph starts tomorrow.')}
         </p>

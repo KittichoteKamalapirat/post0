@@ -2306,6 +2306,7 @@
   "seo_strength_tomorrow": "The graph starts tomorrow.",
   "seo_strength_today": "first reading today",
   "seo_strength_first": "first reading on {{date}}",
+  "seo_strength_last": "last read {{date}}",
   "seo_strength_none": "no number yet",
   "seo_strength_same": "no change",
   "seo_strength_change_one": "{{change}} in {{count}} day",
