@@ -34,12 +34,12 @@ const LOCK_SECONDS = 10;
 const READS_ON_ADD_PER_DAY = 20;
 // the rows one cycle of the sweep takes on, as many as one call can ask about
 const PER_CYCLE = AHREFS_MAX_TARGETS;
-// one website it will not take, like a name on no public ending, fails the whole
-// call with one of these
+// how it may answer a whole call for one website it does not take, like a name on
+// no public ending
 const REFUSED = [400, 422];
-// A refused call is asked again in halves until that website is alone. 21 calls
-// find one in a full batch and answer all the others, and 11 reach some single
-// website, so a cycle always gets somewhere
+// A refused call is asked again in halves until that website is alone. In a full
+// batch 21 calls find one and answer all the others, and 11 reach some single
+// website, so a cycle settles at least one unless each call takes seconds
 const CALLS_PER_CYCLE = 24;
 // No call starts after this and each gives up after 15s, so under 45s in all
 const LAST_CALL_MS = 30 * 1000;
