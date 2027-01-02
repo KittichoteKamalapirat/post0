@@ -191,16 +191,23 @@ describe('looking up a typed website over HTTP', () => {
   );
 
   // a watched website is named in the body, so it stays out of logged addresses
-  const unwatch = (body: object) =>
+  const unwatch = (body: object, from: Record<string, string> = OURS) =>
     fetch(`${address}/seo/strength`, {
       method: 'DELETE',
       headers: {
         ...session(),
-        ...OURS,
+        ...from,
         'content-type': 'application/json',
       } as Record<string, string>,
       body: JSON.stringify(body),
     });
+
+  it('refuses to remove a watched website from another site', async () => {
+    const response = await unwatch({ domain: 'acme.example' }, ANOTHER);
+
+    expect(response.status).toBe(403);
+    expect(remove).not.toHaveBeenCalled();
+  });
 
   it('cleans a website before it is watched or removed', async () => {
     const typed = { domain: ' HTTPS://Acme.example/pricing?token=1 ' };
