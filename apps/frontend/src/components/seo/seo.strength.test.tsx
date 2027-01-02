@@ -597,6 +597,87 @@ describe('website strength', () => {
     );
   });
 
+  // what held the keyboard is gone with the row, so focus needs a new home
+  it.each([
+    ['one of two', TWO],
+    [
+      'one of a full list',
+      [
+        ...TWO,
+        ...[3, 4, 5].map((n) => site(`site${n}.example`)),
+      ],
+    ],
+  ])(
+    'moves to the add field once %s is removed, and says so',
+    async (_, sites) => {
+      read = () => reply(on(sites));
+      write = (_method, body) => {
+        read = () => reply(on(sites.slice(1)));
+        return reply(body);
+      };
+      show();
+      await section();
+
+      press('Remove one.example');
+
+      await waitFor(() => expect(document.activeElement).toBe(field()));
+      expect(screen.getByRole('status').textContent).toBe(
+        'one.example removed'
+      );
+    }
+  );
+
+  it('says which website was added, as the server wrote it', async () => {
+    show();
+    await section();
+    write = () => reply({ domain: 'one.example' }, 201);
+    const status = screen.getByRole('status');
+    // there before there is anything to say, or it is not read out
+    expect(status.textContent).toBe('');
+
+    add('HTTPS://One.example/pricing');
+
+    await waitFor(() =>
+      expect(status.textContent).toBe('one.example added')
+    );
+  });
+
+  it.each([
+    ['fails', () => reply({}, 500), true],
+    ['is not confirmed', () => reply({}), false],
+  ])(
+    'announces nothing and keeps focus when removing %s',
+    async (_, answer, confirmed) => {
+      read = () => reply(on(TWO));
+      write = answer;
+      api.confirm.mockResolvedValue(confirmed);
+      show();
+      await section();
+
+      press('Remove one.example');
+      await waitFor(() => expect(api.confirm).toHaveBeenCalled());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+      expect(screen.getByRole('status').textContent).toBe('');
+      expect(document.activeElement).not.toBe(field());
+    }
+  );
+
+  it('holds its place while it is loading', async () => {
+    let answer: (value: Awaited<ReturnType<typeof reply>>) => void;
+    read = () => new Promise((resolve) => (answer = resolve));
+    const { container } = show();
+    await waitFor(() => expect(api.request).toHaveBeenCalled());
+
+    expect(container.querySelector('.animate-pulse')).toBeTruthy();
+    expect(container.textContent).toBe('');
+
+    await act(async () => answer(await reply(on(TWO))));
+
+    await section();
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+  });
+
   it('offers another try when it cannot be loaded', async () => {
     read = () => reply({}, 500);
     show();
