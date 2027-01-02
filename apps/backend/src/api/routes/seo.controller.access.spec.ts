@@ -32,6 +32,7 @@ import { SeoPlanService } from '@post0/nestjs-libraries/database/prisma/seo/seo.
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoService } from '@post0/nestjs-libraries/database/prisma/seo/seo.service';
 import { SeoSiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.site.service';
+import { SeoStrengthService } from '@post0/nestjs-libraries/database/prisma/seo/seo.strength.service';
 import { SeoTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.tracker.service';
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
 
@@ -66,7 +67,8 @@ const controller = new SeoController(
   new SeoCreditsService(nothing, nothing),
   new SeoOverviewService(nothing, nothing, seo, nothing),
   new SeoWebsiteService(nothing, seo, nothing, nothing),
-  new SeoPlanService(nothing, nothing, seo)
+  new SeoPlanService(nothing, nothing, seo),
+  new SeoStrengthService(nothing, nothing, seo, nothing)
 );
 
 type Route = Exclude<keyof SeoController, number | symbol>;
@@ -76,6 +78,10 @@ const calls: Record<Route, (org: { id: string }) => unknown> = {
   markPlanDone: (org) => controller.markPlanDone(org as never, {} as never),
   undoPlanDone: (org) => controller.undoPlanDone(org as never, 'id'),
   getOverview: (org) => controller.getOverview(org as never),
+  getStrength: (org) => controller.getStrength(org as never),
+  watchWebsite: (org) => controller.watchWebsite(org as never, {} as never),
+  unwatchWebsite: (org) =>
+    controller.unwatchWebsite(org as never, {} as never),
   loadWebsite: (org) => controller.loadWebsite(org as never, {} as never),
   loadWebsiteHistory: (org) =>
     controller.loadWebsiteHistory(org as never, {} as never),
