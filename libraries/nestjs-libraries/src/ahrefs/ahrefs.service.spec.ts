@@ -211,6 +211,30 @@ describe('AhrefsService', () => {
     }
   );
 
+  it.each([
+    ['a number of seconds', '120', 120],
+    ['a date', 'Sat, 02 Jan 2027 10:05:00 GMT', 300],
+    ['a date gone by', 'Fri, 01 Jan 2027 10:00:00 GMT', undefined],
+    ['nothing that says when', 'soon', undefined],
+    ['nothing', undefined, undefined],
+  ])(
+    'tells how long to wait when Retry-After is %s',
+    async (_, header, seconds) => {
+      jest.useFakeTimers({ now: new Date('2027-01-02T10:00:00Z') });
+      fetchMock.mockResolvedValue(
+        new Response('slow down', {
+          status: 429,
+          headers: header === undefined ? {} : { 'retry-after': header },
+        })
+      );
+
+      await expect(
+        service.domainRatings(['one.example'])
+      ).rejects.toMatchObject({ status: 429, retryAfter: seconds });
+      jest.useRealTimers();
+    }
+  );
+
   it('fails with status 0 when nothing comes back in time', async () => {
     fetchMock.mockRejectedValue(
       Object.assign(new Error('The operation was aborted'), {

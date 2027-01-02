@@ -13,6 +13,8 @@ import { SeoStrengthService } from './seo.strength.service';
 import { seoMemory } from './seo.website.memory';
 
 const mockStore = new Map<string, unknown>();
+// when a key set with 'EX' is gone
+const mockExpiry = new Map<string, number>();
 jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
   ioRedis: {
     set: async (key: string, value: unknown, ...options: unknown[]) => {
@@ -20,8 +22,16 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
         return null;
       }
       mockStore.set(key, value);
+      const ex = options.indexOf('EX');
+      if (ex >= 0) {
+        mockExpiry.set(key, Date.now() + (options[ex + 1] as number) * 1000);
+      }
       return 'OK';
     },
+    get: async (key: string) =>
+      (mockExpiry.get(key) ?? Infinity) > Date.now()
+        ? mockStore.get(key) ?? null
+        : null,
     incr: async (key: string) => {
       mockStore.set(key, ((mockStore.get(key) as number) || 0) + 1);
       return mockStore.get(key);
@@ -154,6 +164,7 @@ beforeEach(() => {
   process.env = { ...env, POST0_SEO_ENABLED: 'true' };
   delete process.env.POST0_SEO_ORGS;
   mockStore.clear();
+  mockExpiry.clear();
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -164,6 +175,8 @@ afterEach(() => {
 });
 
 const tomorrow = () => jest.setSystemTime(new Date('2027-01-03T00:05:00Z'));
+const later = (seconds: number) =>
+  jest.setSystemTime(Date.now() + seconds * 1000);
 
 describe('the domain a website is added with', () => {
   const read = (domain: string) => {
@@ -251,6 +264,7 @@ describe('website strength', () => {
     });
 
     provider.says['one.example'] = 5;
+    later(3601);
     await service.startDueRuns();
 
     expect(asked()).toHaveLength(2);
@@ -598,6 +612,82 @@ describe('website strength', () => {
         .mockRejectedValueOnce(new Error('database'));
 
       await expect(service.startDueRuns()).resolves.toBeUndefined();
+    });
+  });
+
+  describe('after a call that would only fail again', () => {
+    const failsOnce = (
+      provider: ReturnType<typeof setup>['provider'],
+      status: number,
+      retryAfter?: number
+    ) =>
+      provider.domainRatings.mockRejectedValueOnce(
+        new AhrefsError('no', status, retryAfter)
+      );
+    // the calls made once so long has gone by since the failure
+    const callsAfter = async (
+      test: ReturnType<typeof setup>,
+      seconds: number
+    ) => {
+      jest.setSystemTime(new Date(NOW).getTime() + seconds * 1000);
+      await test.service.startDueRuns();
+      return test.asked().length;
+    };
+    const failed = async (status: number, retryAfter?: number) => {
+      const test = setup();
+      test.watching('ours', 'one.example');
+      failsOnce(test.provider, status, retryAfter);
+      await test.service.startDueRuns();
+      return test;
+    };
+
+    it.each([401, 403, 429, 500, 503])(
+      'asks nothing for an hour after a %s',
+      async (status) => {
+        const test = await failed(status);
+
+        expect(await callsAfter(test, 59 * 60)).toBe(1);
+        expect(await callsAfter(test, 61 * 60)).toBe(2);
+      }
+    );
+
+    it.each([
+      ['longer than an hour', 7200, 7200],
+      ['shorter than an hour', 60, 60],
+      ['more than a day, which is cut to a day', 10 * 86400, 86400],
+    ])(
+      'waits as long as a 429 says when that is %s',
+      async (_, retryAfter, waits) => {
+        const test = await failed(429, retryAfter);
+
+        expect(await callsAfter(test, waits - 1)).toBe(1);
+        // a day later the website is due again either way
+        expect(await callsAfter(test, waits + 1)).toBe(2);
+      }
+    );
+
+    it('does not read a website as it is added, the sweep does later', async () => {
+      const { service, provider, asked, readings } = await failed(401);
+      provider.says = { 'one.example': 1, 'two.example': 2 };
+
+      await expect(
+        service.add('ours', { domain: 'two.example' })
+      ).resolves.toEqual({ domain: 'two.example' });
+      expect(asked()).toHaveLength(1);
+
+      later(3601);
+      await service.startDueRuns();
+      expect(readings('ours')).toHaveLength(2);
+    });
+
+    it('also waits when the failure came from adding a website', async () => {
+      const { service, provider, asked } = setup();
+      failsOnce(provider, 403);
+
+      await service.add('ours', { domain: 'one.example' });
+      await service.startDueRuns();
+
+      expect(asked()).toHaveLength(1);
     });
   });
 
