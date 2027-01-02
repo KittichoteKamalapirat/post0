@@ -1,0 +1,167 @@
+import { AhrefsError, AhrefsService } from './ahrefs.service';
+
+const reply = (body: unknown, status = 200) =>
+  new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+    status,
+  });
+
+const rated = (...targets: unknown[]) => ({
+  domain_rating: { license: 'https://license.example', targets },
+});
+
+describe('AhrefsService', () => {
+  const env = process.env;
+  const realFetch = global.fetch;
+  let fetchMock: jest.Mock;
+  const service = new AhrefsService();
+
+  beforeEach(() => {
+    process.env = { ...env, AHREFS_API_KEY: 'key-1' };
+    delete process.env.AHREFS_URL;
+    fetchMock = jest.fn();
+    global.fetch = fetchMock;
+  });
+
+  afterEach(() => {
+    process.env = env;
+    global.fetch = realFetch;
+  });
+
+  const answer = (body: unknown, status?: number) =>
+    fetchMock.mockImplementation(async () => reply(body, status));
+
+  const ratings = async (...domains: string[]) =>
+    Object.fromEntries(await service.domainRatings(domains));
+
+  it('is set up only with a key', () => {
+    expect(service.enabled()).toBe(true);
+    process.env.AHREFS_API_KEY = '';
+    expect(service.enabled()).toBe(false);
+    delete process.env.AHREFS_API_KEY;
+    expect(service.enabled()).toBe(false);
+  });
+
+  it('asks about every domain in one call and returns their ratings', async () => {
+    answer(
+      rated(
+        { target: 'one.example', domain_rating: 12.3 },
+        { target: 'two.example', domain_rating: 0 }
+      )
+    );
+
+    expect(await ratings('one.example', 'two.example')).toEqual({
+      'one.example': 12.3,
+      // a website nobody links to is a real zero
+      'two.example': 0,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.ahrefs.com/v3/public/domain-rating-free');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer key-1');
+    expect(init.headers['Content-Type']).toBe('application/json');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(JSON.parse(init.body)).toEqual({
+      targets: ['one.example', 'two.example'],
+      version: 'dr3',
+    });
+  });
+
+  it('uses another host when one is set', async () => {
+    process.env.AHREFS_URL = 'http://127.0.0.1:9999';
+    answer(rated());
+
+    await service.domainRatings(['one.example']);
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://127.0.0.1:9999/v3/public/domain-rating-free'
+    );
+  });
+
+  it.each([
+    'https://one.example/',
+    'www.one.example',
+    'ONE.example',
+    'one.example/',
+  ])('matches a domain the answer writes as %s', async (target) => {
+    answer(rated({ target, domain_rating: 7 }));
+
+    expect(await ratings('one.example')).toEqual({ 'one.example': 7 });
+  });
+
+  it.each([
+    ['a text', { target: 'one.example', domain_rating: '12' }],
+    ['null', { target: 'one.example', domain_rating: null }],
+    ['nothing', { target: 'one.example' }],
+    ['below zero', { target: 'one.example', domain_rating: -1 }],
+    ['above a hundred', { target: 'one.example', domain_rating: 101 }],
+  ])('has no number when the rating is %s', async (_, item) => {
+    answer(rated(item, { target: 'two.example', domain_rating: 5 }));
+
+    expect(await ratings('one.example', 'two.example')).toEqual({
+      'two.example': 5,
+    });
+  });
+
+  it('has no number for a domain the answer leaves out, and takes none it was not asked about', async () => {
+    answer(
+      rated(
+        { target: 'other.example', domain_rating: 50 },
+        { domain_rating: 60 },
+        null,
+        'one.example'
+      )
+    );
+
+    expect(await ratings('one.example')).toEqual({});
+  });
+
+  it.each([
+    ['not JSON', 'Service unavailable'],
+    ['empty', {}],
+    ['without targets', { domain_rating: {} }],
+    ['with targets that are not a list', { domain_rating: { targets: {} } }],
+    ['null', 'null'],
+  ])('fails an answer that is %s', async (_, body) => {
+    answer(body);
+
+    await expect(service.domainRatings(['one.example'])).rejects.toMatchObject({
+      name: 'AhrefsError',
+      status: 200,
+    });
+  });
+
+  it.each([400, 401, 403, 429, 500, 503])(
+    'fails with the status of an HTTP %s',
+    async (status) => {
+      answer({ error: 'no' }, status);
+
+      const failed = service.domainRatings(['one.example']);
+
+      await expect(failed).rejects.toBeInstanceOf(AhrefsError);
+      await expect(failed).rejects.toMatchObject({ status });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('fails with status 0 when nothing comes back in time', async () => {
+    fetchMock.mockRejectedValue(
+      Object.assign(new Error('The operation was aborted'), {
+        name: 'TimeoutError',
+      })
+    );
+
+    await expect(service.domainRatings(['one.example'])).rejects.toMatchObject({
+      name: 'AhrefsError',
+      status: 0,
+    });
+  });
+
+  it('never puts the key in an error', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Bearer key-1 is not a header'));
+
+    await expect(
+      service.domainRatings(['one.example'])
+    ).rejects.not.toHaveProperty('message', expect.stringContaining('key-1'));
+  });
+});
