@@ -37,7 +37,8 @@ const ALREADY = 'You already have a weekly check. Stop it first.';
 // the most one cycle of the sweep takes on of each kind, the rest waits for the
 // next. With every provider timing out, 8 rounds of 5 stay inside an activity:
 // collect 8 x 38s + report 8 x 22s = 480s, start 8 x (16s paused + 52s due) =
-// 544s, of 900s each
+// 544s, of 900s each. Rank checks, website updates and website strength start
+// after them and add under 180s, 45s and 45s
 const PER_CYCLE = 40;
 
 type Run = NonNullable<
@@ -308,11 +309,14 @@ export class SeoTrackerService {
   }
 
   async startDueRuns() {
-    // The sweep's activities never change, so it comes in here. It is free and
-    // from another provider, so the switch below does not hold it back, and it
-    // never throws
+    await this.startPaidRuns();
+    // The sweep's activities never change, so it comes in here. Last, so that the
+    // paid checks get the activity's time first. It is free and from another
+    // provider, so it goes whether they can or not, and it never throws
     await this._seoStrengthService.startDueRuns();
+  }
 
+  private async startPaidRuns() {
     if (!this.on()) {
       return;
     }
