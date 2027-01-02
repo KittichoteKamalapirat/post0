@@ -25,6 +25,7 @@ import {
   serverMessage,
 } from '@post0/frontend/components/seo/seo.form';
 import { LoadFailed } from '@post0/frontend/components/seo/seo.lookups';
+import { figure } from '@post0/frontend/components/seo/seo.plan';
 
 const plain = { escapeValue: false };
 
@@ -41,8 +42,6 @@ const DOTS = 31;
 
 // a number not read for more than this many days is shown with its date
 const FRESH_DAYS = 2;
-
-const figure = (rating: number) => rating.toLocaleString('en-US');
 
 // a reading belongs to a UTC day, whatever the clock of the one looking
 const dayOf = (day: string, withYear?: boolean) =>

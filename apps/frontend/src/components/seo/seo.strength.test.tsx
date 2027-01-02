@@ -26,6 +26,11 @@ vi.mock('@post0/helpers/utils/custom.fetch', () => ({
 vi.mock('@post0/react/helpers/delete.dialog', () => ({
   deleteDialog: api.confirm,
 }));
+// the card borrows a number format from the plan, which can open the composer
+vi.mock(
+  '@post0/frontend/components/launches/helpers/use.open.composer',
+  () => ({ useOpenComposer: () => vi.fn() })
+);
 vi.mock('@post0/react/translation/get.transation.service.client', async () => {
   const { createInstance } = await import('i18next');
   const en = await import(
