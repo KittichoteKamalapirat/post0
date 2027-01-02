@@ -606,7 +606,7 @@ const hostName = ({ value }: { value: unknown }) => {
 };
 
 // stored without "www.", the same form a cited page's host takes
-const bareDomain = (params: { value: unknown }) => {
+export const bareDomain = (params: { value: unknown }) => {
   const host = hostName(params);
   return typeof host === 'string' ? host.replace(/^www\./, '') : host;
 };
