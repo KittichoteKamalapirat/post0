@@ -51,7 +51,15 @@ const seo = new SeoService(nothing, nothing, nothing, nothing, nothing);
 const controller = new SeoController(
   seo,
   new SeoLookupService(nothing, seo, nothing, nothing),
-  new SeoTrackerService(nothing, seo, nothing, nothing, nothing, nothing),
+  new SeoTrackerService(
+    nothing,
+    seo,
+    nothing,
+    nothing,
+    nothing,
+    nothing,
+    nothing
+  ),
   new SeoSiteService(seo, nothing, nothing),
   new SeoRankTrackerService(nothing, seo, nothing, nothing, nothing, nothing),
   new SeoAuditService(nothing, nothing, nothing, seo, nothing),

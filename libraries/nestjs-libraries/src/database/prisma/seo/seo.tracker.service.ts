@@ -15,6 +15,7 @@ import {
 import { seoOrgs } from '@post0/nestjs-libraries/database/prisma/seo/seo.orgs';
 import { SeoRankTrackerService } from '@post0/nestjs-libraries/database/prisma/seo/seo.rank.tracker.service';
 import { SeoWebsiteService } from '@post0/nestjs-libraries/database/prisma/seo/seo.website.service';
+import { SeoStrengthService } from '@post0/nestjs-libraries/database/prisma/seo/seo.strength.service';
 import { DataforseoService } from '@post0/nestjs-libraries/dataforseo/dataforseo.service';
 import {
   SEO_TRACKED_QUESTIONS,
@@ -66,7 +67,8 @@ export class SeoTrackerService {
     private _dataforseoService: DataforseoService,
     private _notificationService: NotificationService,
     private _seoRankTrackerService: SeoRankTrackerService,
-    private _seoWebsiteService: SeoWebsiteService
+    private _seoWebsiteService: SeoWebsiteService,
+    private _seoStrengthService: SeoStrengthService
   ) {}
 
   async start(org: string, { checkId }: StartSeoTrackerDto) {
@@ -306,6 +308,11 @@ export class SeoTrackerService {
   }
 
   async startDueRuns() {
+    // The sweep's activities never change, so it comes in here. It is free and
+    // from another provider, so the switch below does not hold it back, and it
+    // never throws
+    await this._seoStrengthService.startDueRuns();
+
     if (!this.on()) {
       return;
     }
