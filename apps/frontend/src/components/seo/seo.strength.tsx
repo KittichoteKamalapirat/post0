@@ -1,7 +1,7 @@
 'use client';
 
 import 'reflect-metadata';
-import { FC, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { range, round } from 'lodash';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
@@ -11,6 +11,7 @@ import { Input } from '@post0/react/form/input';
 import {
   pillOutlineClassName,
   RowButton,
+  Skeleton,
 } from '@post0/frontend/components/design/primitives';
 import {
   SeoStrength,
@@ -317,10 +318,23 @@ const Watched: FC<{
   const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [announced, setAnnounced] = useState('');
+  const [refocus, setRefocus] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const title = t('seo_strength_title', 'Website strength');
   const drawn = sites.some((p) => p.points.length > 1);
 
-  // whether it went through, with what went wrong on screen when it did not
+  // the button that had it is gone with its row. A full list has no field until
+  // the shorter one is drawn
+  useEffect(() => {
+    if (refocus && field.current) {
+      field.current.focus();
+      setRefocus(false);
+    }
+  }, [refocus, sites]);
+
+  // the answer when it went through, with what went wrong on screen when it did
+  // not
   const send = async (
     method: 'POST' | 'DELETE',
     website: string,
@@ -339,7 +353,7 @@ const Watched: FC<{
           (response.status === 409 && (await serverMessage(response))) || failed
         );
       }
-      return response.ok;
+      return response.ok && response;
     } catch {
       setProblem(failed);
       return false;
@@ -359,8 +373,15 @@ const Watched: FC<{
       t('seo_strength_save_failed', 'We could not save that. Try again.')
     );
     if (added) {
+      const { domain: watched } = await added.json();
       setDomain('');
       await onChanged();
+      setAnnounced(
+        t('seo_strength_added', '{{domain}} added', {
+          domain: watched,
+          interpolation: plain,
+        })
+      );
     }
   };
 
@@ -389,6 +410,13 @@ const Watched: FC<{
     );
     if (removed) {
       await onChanged();
+      setAnnounced(
+        t('seo_strength_removed', '{{domain}} removed', {
+          domain: website,
+          interpolation: plain,
+        })
+      );
+      setRefocus(true);
     }
   };
 
@@ -464,6 +492,7 @@ const Watched: FC<{
         >
           <div className="min-w-0 flex-1">
             <Input
+              ref={field}
               disableForm
               removeError
               name="strength-website"
@@ -496,6 +525,9 @@ const Watched: FC<{
         </p>
       )}
       <Problem text={problem} />
+      <p role="status" className="sr-only">
+        {announced}
+      </p>
     </section>
   );
 };
@@ -507,8 +539,11 @@ export const SeoStrengthCard: FC = () => {
   const { data, error, mutate } = useSeoStrength();
 
   if (!data) {
+    if (!error) {
+      return <Skeleton className="h-[240px] rounded-[16px]" />;
+    }
     // a server without the route has no such feature either
-    return error && error.message !== '404' ? (
+    return error.message !== '404' ? (
       <LoadFailed
         text={t('seo_strength_load_failed', 'Could not load website strength.')}
         onRetry={() => mutate()}

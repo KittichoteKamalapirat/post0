@@ -2316,6 +2316,8 @@
   "seo_strength_graph_single": "{{domain}}: {{last}} on {{lastDay}}",
   "seo_strength_add_label": "Add a website",
   "seo_strength_add": "Add",
+  "seo_strength_added": "{{domain}} added",
+  "seo_strength_removed": "{{domain}} removed",
   "seo_strength_full": "You can watch up to {{max}} websites.",
   "seo_strength_save_failed": "We could not save that. Try again.",
   "seo_strength_remove": "Remove",
