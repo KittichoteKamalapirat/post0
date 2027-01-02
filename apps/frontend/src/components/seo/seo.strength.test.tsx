@@ -53,10 +53,13 @@ const site = (
   points: ratings.map(([day, rating]) => ({ day, rating })),
   change,
 });
+// the UTC day the server says it is
+const TODAY = '2027-01-02';
 const on = (
   sites: SeoStrengthSite[],
-  suggested: string | null = null
-): SeoStrength => ({ enabled: true, max: 5, sites, suggested });
+  suggested: string | null = null,
+  today = TODAY
+): SeoStrength => ({ enabled: true, max: 5, today, sites, suggested });
 
 const TWO = [
   site(
@@ -118,6 +121,7 @@ const show = () =>
     </SWRConfig>
   );
 const section = () => screen.findByRole('region', { name: 'Website strength' });
+const card = () => screen.getByRole('region', { name: 'Website strength' });
 const field = () => screen.getByRole('textbox', { name: 'Add a website' });
 const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
@@ -188,8 +192,7 @@ describe('website strength', () => {
   });
 
   it('shows one reading as a number, and says when the graph starts', async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    read = () => reply(on([site('one.example', [[today, 17]])]));
+    read = () => reply(on([site('one.example', [[TODAY, 17]])]));
     show();
     await section();
 
@@ -197,6 +200,7 @@ describe('website strength', () => {
     expect(row('one.example').getByText('first reading today')).toBeTruthy();
     expect(screen.getByText('The graph starts tomorrow.')).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
+    expect(card().textContent).not.toContain('last read');
   });
 
   it('does not call an old single reading today', async () => {
@@ -204,10 +208,64 @@ describe('website strength', () => {
     show();
     await section();
 
-    expect(
-      row('one.example').getByText(/^first reading on .*Jan/)
-    ).toBeTruthy();
+    expect(row('one.example').getByText('17')).toBeTruthy();
+    // dated beside the number, and once
+    expect(row('one.example').getByText('last read Jan 5, 2026')).toBeTruthy();
+    expect(row('one.example').queryByText(/first reading/)).toBeNull();
+    // no reading today, so there may be no graph tomorrow
+    expect(screen.queryByText('The graph starts tomorrow.')).toBeNull();
   });
+
+  it('promises no graph tomorrow for a single reading of yesterday', async () => {
+    read = () => reply(on([site('one.example', [['2027-01-01', 17]])]));
+    show();
+    await section();
+
+    expect(
+      row('one.example').getByText('first reading on Jan 1')
+    ).toBeTruthy();
+    expect(screen.queryByText('The graph starts tomorrow.')).toBeNull();
+  });
+
+  it('takes the day from the server, not from this clock', async () => {
+    read = () =>
+      reply(
+        on([site('one.example', [['2026-03-10', 17]])], null, '2026-03-10')
+      );
+    show();
+    await section();
+
+    expect(row('one.example').getByText('first reading today')).toBeTruthy();
+    expect(screen.getByText('The graph starts tomorrow.')).toBeTruthy();
+  });
+
+  it.each([
+    ['2026-12-31', null],
+    ['2026-12-30', 'last read Dec 30, 2026'],
+  ])(
+    'dates a number once it is more than 2 days old: %s',
+    async (day, said) => {
+      read = () =>
+        reply(
+          on([
+            site(
+              'one.example',
+              [
+                ['2026-12-01', 16],
+                [day, 17],
+              ],
+              { by: 1, days: 30 }
+            ),
+          ])
+        );
+      show();
+      await section();
+
+      expect(row('one.example').queryByText(/^last read/)?.textContent ?? null)
+        .toBe(said);
+      expect(row('one.example').getByText('+1 in 30 days')).toBeTruthy();
+    }
+  );
 
   it('shows a website with no number yet', async () => {
     read = () => reply(on([site('one.example')]));

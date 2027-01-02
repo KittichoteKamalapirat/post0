@@ -1255,7 +1255,13 @@ describe('the first run', () => {
 describe('the three answers', () => {
   it('shows website strength below them, above the rest', async () => {
     state.strength = () =>
-      reply({ enabled: true, max: 5, sites: [], suggested: null });
+      reply({
+        enabled: true,
+        max: 5,
+        today: '2026-12-28',
+        sites: [],
+        suggested: null,
+      });
     show();
 
     const strength = await region('Website strength');

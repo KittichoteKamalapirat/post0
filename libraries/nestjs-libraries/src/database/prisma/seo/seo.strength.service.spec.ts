@@ -234,6 +234,20 @@ describe('website strength', () => {
     }
   });
 
+  // the page tells an old reading from a new one by it, not by its own clock
+  it('says which UTC day it is', async () => {
+    const { service } = setup();
+
+    await expect(service.get('ours')).resolves.toMatchObject({
+      today: '2027-01-02',
+    });
+    // 19:05 on the 2nd in New York
+    tomorrow();
+    await expect(service.get('ours')).resolves.toMatchObject({
+      today: '2027-01-03',
+    });
+  });
+
   it('reads a website as it is added, as the point of today', async () => {
     const { service, provider, asked, site } = setup();
     provider.says['one.example'] = 12.3;
