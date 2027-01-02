@@ -26,7 +26,7 @@ const LegalEmail = () => (
 );
 
 export default function PrivacyPage() {
-  const lastUpdated = 'January 1, 2027';
+  const lastUpdated = 'January 2, 2027';
   return (
     <main className="min-h-screen bg-[#fbfaf7] text-[#151515]">
       <Post0SiteHeader />
@@ -144,7 +144,11 @@ export default function PrivacyPage() {
           We send the answers to OpenAI to list the brands and sources in them
           and to suggest what to do next. Our site check reads the public pages
           of the website you enter. When you type a website in the SEO section,
-          we open its home page right away to show its icon. We keep the
+          we open its home page right away to show its icon. When you add a
+          website to &quot;Website strength&quot;, we send only that
+          website&apos;s name to Ahrefs to read its Domain Rating, once when you
+          add it and once a day after. We send Ahrefs nothing about you or your
+          account. We keep the
           results in your workspace so you can see how they change over time.
           If you ask for SEO results from an AI app you connected to Post0,
           such as Claude or ChatGPT, the results are sent to that app and
@@ -472,6 +476,12 @@ export default function PrivacyPage() {
             <strong>With DataForSEO</strong>, when you use the SEO section or
             the free ChatGPT check, to look up what you entered, as described
             in Section 1.
+          </li>
+          <li>
+            <strong>With Ahrefs</strong>, when you add a website to
+            &quot;Website strength&quot;. We send only that website&apos;s name,
+            to read its Domain Rating once when you add it and once a day
+            after, and nothing about you or your account.
           </li>
           <li>
             <strong>When required by law</strong>, such as in response to a
