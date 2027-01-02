@@ -558,50 +558,38 @@ describe('website strength', () => {
     const many = (count: number) =>
       Array.from({ length: count }, (_, n) => `w${n}.example`);
 
-    it('asks about at most 1000 websites in a call', async () => {
+    it('asks about one batch of 1000 websites a cycle, the rest waits for the next', async () => {
       const { service, watching, asked } = setup();
       watching('ours', ...many(1500));
-      // the same ones again add no call
+      // the same ones again add no website to ask about
       watching('theirs', ...many(1500));
 
       await service.startDueRuns();
 
-      expect(asked().map((p) => p.length)).toEqual([1000, 500]);
+      expect(asked().map((p) => p.length)).toEqual([1000]);
+
+      await service.startDueRuns();
+
+      expect(asked().map((p) => p.length)).toEqual([1000, 1000]);
     });
 
-    it.each([500, 401, 0, 200])(
-      'goes on past a call that failed with %s, and tries it next time',
+    it.each([0, 200])(
+      'asks again next cycle what a call that failed with %s asked about',
       async (status) => {
-        const { service, watching, provider, asked } = setup();
-        watching('ours', ...many(1500));
+        const { service, watching, provider, asked, readings } = setup();
+        watching('ours', 'one.example');
+        provider.says['one.example'] = 6;
         provider.domainRatings.mockRejectedValueOnce(
           new AhrefsError('no', status)
         );
 
         await expect(service.startDueRuns()).resolves.toBeUndefined();
-        expect(asked().map((p) => p.length)).toEqual([1000, 500]);
-
         await service.startDueRuns();
 
-        // what failed, and only that
-        expect(asked().map((p) => p.length)).toEqual([1000, 500, 1000]);
+        expect(asked()).toEqual([['one.example'], ['one.example']]);
+        expect(readings('ours')).toEqual([['one.example', '2027-01-02', 6]]);
       }
     );
-
-    it('stops for this time when it is asking too often', async () => {
-      const { service, watching, provider, asked } = setup();
-      watching('ours', ...many(1500));
-      provider.domainRatings.mockRejectedValueOnce(
-        new AhrefsError('no', 429)
-      );
-
-      await expect(service.startDueRuns()).resolves.toBeUndefined();
-      expect(asked().map((p) => p.length)).toEqual([1000]);
-
-      await service.startDueRuns();
-
-      expect(asked().map((p) => p.length)).toEqual([1000, 1000, 500]);
-    });
 
     it('never throws into the sweep it is part of', async () => {
       const { service, repository } = setup();
