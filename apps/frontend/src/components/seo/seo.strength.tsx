@@ -278,21 +278,20 @@ const Website: FC<{
           {domain}
         </p>
         <p className="text-[13px] text-post0-muted">{moved()}</p>
+        {/* beside the number, not under it: there it squeezes the name on a phone */}
+        {old && (
+          <p className="text-[12px] text-post0-muted">
+            {t('seo_strength_last', 'last read {{date}}', {
+              date: dayOf(read, !sameYear(read, today)),
+              interpolation: plain,
+            })}
+          </p>
+        )}
       </div>
       {rating !== null && (
-        <div className="flex flex-col items-end">
-          <span className="text-[22px] font-[700] tabular-nums">
-            {figure(rating)}
-          </span>
-          {old && (
-            <span className="text-[12px] text-post0-muted">
-              {t('seo_strength_last', 'last read {{date}}', {
-                date: dayOf(read, !sameYear(read, today)),
-                interpolation: plain,
-              })}
-            </span>
-          )}
-        </div>
+        <span className="text-[22px] font-[700] tabular-nums">
+          {figure(rating)}
+        </span>
       )}
       <RowButton
         aria-label={t('seo_strength_remove_name', 'Remove {{domain}}', {
