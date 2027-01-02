@@ -21,6 +21,7 @@ jest.mock('@post0/nestjs-libraries/redis/redis.service', () => ({
     incr: async () => 1,
     expire: async () => 1,
     set: async () => 'OK',
+    get: async (): Promise<null> => null,
     del: async () => 1,
   },
 }));
