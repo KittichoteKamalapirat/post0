@@ -1,3 +1,6 @@
+/**
+ * @jest-environment ./jest/new-york.environment.js
+ */
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
@@ -184,6 +187,10 @@ describe('the domain a website is added with', () => {
 });
 
 describe('website strength', () => {
+  it('is tested west of UTC, where a day read as local time shows', () => {
+    expect(new Date(NOW).getTimezoneOffset()).toBe(300);
+  });
+
   it('says it is off with no key, and stores and asks nothing', async () => {
     const { service, db, provider } = setup({ key: false });
 
