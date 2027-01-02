@@ -3,7 +3,7 @@
 import 'reflect-metadata';
 import { FC, useState } from 'react';
 import clsx from 'clsx';
-import { range } from 'lodash';
+import { range, round } from 'lodash';
 import { useFetch } from '@post0/helpers/utils/custom.fetch';
 import { useT } from '@post0/react/translation/get.transation.service.client';
 import { deleteDialog } from '@post0/react/helpers/delete.dialog';
@@ -37,8 +37,6 @@ const LINES: { colour: string; dash?: string }[] = [
 ];
 // a dot on every reading while they can be told apart, then only on the latest
 const DOTS = 31;
-// the readings of each website read out to those who cannot see the lines
-const SPOKEN = 30;
 
 // a number not read for more than this many days is shown with its date
 const FRESH_DAYS = 2;
@@ -56,6 +54,7 @@ const dayOf = (day: string, withYear?: boolean) =>
 const daysBetween = (from: string, to: string) =>
   (Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000);
 const sameYear = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
+const signed = (by: number) => `${by > 0 ? '+' : ''}${figure(by)}`;
 
 // up to five whole numbers just outside what was read, highest first, so that
 // a small rise shows
@@ -83,6 +82,33 @@ const Graph: FC<{ sites: SeoStrengthSite[] }> = ({ sites }) => {
   const x = (day: string) =>
     ((Date.parse(day) - Date.parse(first)) / width) * 100;
   const y = (rating: number) => ((top - rating) / height) * 100;
+  const years = !sameYear(first, last);
+
+  // one line in words, for those who cannot see it: where it starts and ends
+  const said = ({ domain, points }: SeoStrengthSite) => {
+    const from = points[0];
+    const to = points[points.length - 1];
+    const values = {
+      domain,
+      first: figure(from.rating),
+      firstDay: dayOf(from.day, years),
+      last: figure(to.rating),
+      lastDay: dayOf(to.day, years),
+      change: signed(round(to.rating - from.rating, 1)),
+      interpolation: plain,
+    };
+    return points.length > 1
+      ? t(
+          'seo_strength_graph_span',
+          '{{domain}}: {{first}} on {{firstDay}}, {{last}} on {{lastDay}}, change {{change}}',
+          values
+        )
+      : t(
+          'seo_strength_graph_single',
+          '{{domain}}: {{last}} on {{lastDay}}',
+          values
+        );
+  };
 
   return (
     // time runs left to right in every language
@@ -106,17 +132,11 @@ const Graph: FC<{ sites: SeoStrengthSite[] }> = ({ sites }) => {
           role="img"
           aria-label={t(
             'seo_strength_graph',
-            'Website strength over time, oldest first. {{values}}',
+            'Website strength over time. {{values}}',
             {
               values: sites
                 .filter((p) => p.points.length)
-                .map(
-                  ({ domain, points }) =>
-                    `${domain}: ${points
-                      .slice(-SPOKEN)
-                      .map((p) => `${dayOf(p.day)} ${figure(p.rating)}`)
-                      .join(', ')}`
-                )
+                .map(said)
                 .join('. '),
               interpolation: plain,
             }
@@ -184,8 +204,8 @@ const Graph: FC<{ sites: SeoStrengthSite[] }> = ({ sites }) => {
         aria-hidden="true"
         className="flex justify-between gap-[8px] ps-[32px] text-[11px] text-post0-muted tabular-nums"
       >
-        <span>{dayOf(first)}</span>
-        <span>{dayOf(last)}</span>
+        <span>{dayOf(first, years)}</span>
+        <span>{dayOf(last, years)}</span>
       </div>
     </div>
   );
@@ -230,7 +250,7 @@ const Website: FC<{
       return t('seo_strength_same', 'no change');
     }
     return t('seo_strength_change', '{{change}} in {{count}} days', {
-      change: `${change.by > 0 ? '+' : ''}${figure(change.by)}`,
+      change: signed(change.by),
       count: change.days,
     });
   };
